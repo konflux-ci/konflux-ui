@@ -28,22 +28,54 @@ The `route-chunks` entry covers named route chunks (via `webpackChunkName`) and 
 
 ## Local verification
 
+Use Node.js 24. On Node.js 20, `yarn size-limit` exits before it measures anything.
+
+Commit or stash local changes before `git checkout origin/main`. That checkout replaces tracked files in the worktree.
+
+Compare two builds manually using a **clean `dist/`** for each side ( `dist/` is gitignored, so checking out `main` without deleting it reuses the previous branch’s artifacts and produces bogus deltas):
+
+Size Limit resolves `path` globs relative to the config file. Keep that file at the repository root so it measures this repo's `dist/`, not `/tmp/dist`.
+
 ```bash
+nvm use 24
+cp .size-limit.json /tmp/size-limit.pr.json
+git fetch origin main
+git show origin/main:.size-limit.json > /tmp/size-limit.base.json
+node .github/scripts/merge-size-limit-config.mjs /tmp/size-limit.base.json /tmp/size-limit.pr.json .size-limit.local.json
+
+# PR branch
+rm -rf dist
 yarn build
-yarn size-limit
+yarn size-limit --config .size-limit.local.json --json > /tmp/pr-size-limit.json
+
+# Base branch (same machine). Keep .size-limit.local.json at the repo root.
+# Commit or stash first. This checkout replaces tracked files.
+git checkout origin/main
+yarn install --immutable
+rm -rf dist
+yarn build
+yarn size-limit --config .size-limit.local.json --json > /tmp/base-size-limit.json
+
+git checkout -
+node .github/scripts/compare-bundle-delta.mjs /tmp/base-size-limit.json /tmp/pr-size-limit.json \
+  --config .size-limit.local.json \
+  --base-config /tmp/size-limit.base.json \
+  --pr-config /tmp/size-limit.pr.json
 ```
 
-To inspect what contributes to bundle size manually:
+To inspect what contributes to bundle size, reinstall and rebuild first. `git checkout -` restores the PR source, but `dist/` is still the base build and `node_modules` still matches the base lockfile.
 
 ```bash
+yarn install --immutable
+rm -rf dist
+yarn build
 yarn analyze          # source-map-explorer
 yarn analyze:webpack  # webpack-bundle-analyzer
 ```
 
-## Updating budgets
+## Exceptions
 
-When a chunk legitimately grows beyond its limit:
+Both gates still run. Changing one does not turn off the other.
 
-1. Run `yarn build && yarn size-limit` locally to confirm the new size.
-2. Update the corresponding `limit` in `.size-limit.json`.
-3. Explain the size increase in the PR description.
+- **Chunk ceiling:** raise that check's `limit` in `.size-limit.json` and explain the new size in the PR description. CI uses the PR's `limit` when it is set. Deleting `limit` does not remove the ceiling; the base limit is used instead. Removing or renaming a check fails the job.
+- **2 kB total growth:** shrink the change, or request a one-off exception with maintainers. Change `BUNDLE_MAX_GROWTH_BYTES` in [`.github/workflows/main.yaml`](../.github/workflows/main.yaml) in this PR so the waiver is visible in review.
