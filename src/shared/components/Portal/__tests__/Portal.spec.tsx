@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { Portal } from '~/shared/components/Portal/Portal';
+import { Portal } from '~/shared/components/Portal';
 
 describe('Portal', () => {
   it('renders children on document.body, outside the app root', () => {

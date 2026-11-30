@@ -1,11 +1,10 @@
-import * as React from 'react';
-import * as ReactDOM from 'react-dom';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 type PortalProps = {
-  children: React.ReactNode;
+  children: ReactNode;
   container?: Element;
 };
 
-/** Renders children into a DOM node outside the current stacking context. */
-export const Portal: React.FC<PortalProps> = ({ children, container = document.body }) =>
-  ReactDOM.createPortal(children, container);
+export const Portal = ({ children, container = document.body }: PortalProps) =>
+  createPortal(children, container);
