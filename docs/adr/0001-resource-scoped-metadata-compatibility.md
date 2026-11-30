@@ -162,7 +162,7 @@ When a query plan contains `clientFilters`, server-side `limit` / page size no l
 - A server page may yield fewer (or zero) matching items after client filtering. The caller must keep fetching pages until it has enough matches or the source is exhausted, and must expose "loading more" honestly rather than reporting an empty result.
 - Optimisations that rely on `limit: 1` (for example "latest run for a version") are invalid while the field is client-filtered and must scan instead, bounded by an explicit page budget.
 - `hasNextPage` reflects the server cursor, not the filtered result.
-- Prefer pushing the condition to Tekton Results CEL where that backend is in use, which removes the client filter entirely.
+- Where Tekton Results is in use, push `in` (exact-match) conditions to CEL so Tekton Results returns only matching items. Kubernetes and KubeArchive items still need those client filters, so keep applying them to the merged result. `contains` conditions stay client-side for every backend, as stated in section 3, because CEL `.contains()` is case-sensitive.
 
 The upstream fix is to make `build.konflux-ci.dev/version` (or an equivalent) a label so it becomes selector-safe; this ADR does not depend on that change.
 
