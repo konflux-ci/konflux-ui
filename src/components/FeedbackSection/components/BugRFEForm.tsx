@@ -29,6 +29,7 @@ export interface BugRFESectionProps {
   heading: string;
   description: React.ReactElement | string;
   isAdditionalInfo?: boolean;
+  descriptionTooltip?: string;
 }
 
 const BugRFESection: React.FC<BugRFESectionProps> = ({
@@ -38,6 +39,7 @@ const BugRFESection: React.FC<BugRFESectionProps> = ({
   heading,
   description: sectionDescription,
   isAdditionalInfo = false,
+  descriptionTooltip,
 }) => {
   const [additionalInfo, setAdditionalInfo] = React.useState<boolean>(false);
   const [title, setTitle] = React.useState<string>('');
@@ -99,7 +101,7 @@ const BugRFESection: React.FC<BugRFESectionProps> = ({
             label={
               <>
                 Please provide detailed description{' '}
-                <Tooltip content="more info">
+                <Tooltip content={descriptionTooltip}>
                   <OutlinedQuestionCircleIcon />
                 </Tooltip>
               </>
