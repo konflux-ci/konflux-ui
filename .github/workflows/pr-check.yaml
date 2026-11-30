@@ -3,7 +3,7 @@ name: PR Check Test
 # Runs from the default branch, so a fork cannot change who is allowed to start E2E.
 # A repository member's own pull request starts E2E from PR Check Prepare.
 # Everyone else needs a member to comment `/ok-to-test <full-sha>` for the current head.
-# The merge queue only records a successful check. It does not run E2E again.
+# The merge queue requires the deploy-konfux-ui check. That job succeeds there without running E2E.
 on:
   workflow_run:
     workflows: ["PR Check Prepare"]
@@ -24,6 +24,7 @@ permissions:
 
 jobs:
   merge-queue:
+    name: PR Check Test / merge-queue
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     steps:
@@ -172,7 +173,7 @@ jobs:
 
   deploy-konfux-ui:
     needs: check-org-membership
-    if: ${{ needs.check-org-membership.outputs.run_e2e == 'true' }}
+    if: ${{ always() && !cancelled() && (github.event_name == 'merge_group' || needs.check-org-membership.outputs.run_e2e == 'true') }}
     runs-on: ubuntu-latest
     # actions: write is what uploads the log artifact. pr_check.sh clears the token first.
     permissions:
@@ -196,7 +197,12 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       JOB_TYPE: 'on-pr'
     steps:
+      - name: Record the merge queue check
+        if: github.event_name == 'merge_group'
+        run: echo "E2E already ran on the pull request."
+
       - name: Checkout the approved commit
+        if: github.event_name != 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository }}
@@ -205,6 +211,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout trusted workflow files
+        if: github.event_name != 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository }}
@@ -213,6 +220,7 @@ jobs:
           persist-credentials: false
 
       - name: Confirm the approved commit
+        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -255,9 +263,11 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Enable Corepack 📦
+        if: github.event_name != 'merge_group'
         run: corepack enable
 
       - name: Disc space stats
+        if: github.event_name != 'merge_group'
         run: |
           set -x
           df -h --total
@@ -265,6 +275,7 @@ jobs:
 
       # Redirect Cypress Cache to /mnt to free up disk space on /dev/root
       - name: Redirect Cypress Cache to /mnt
+        if: github.event_name != 'merge_group'
         run: |
           sudo mkdir -p /mnt/cypress_cache
           sudo chown -R runner:docker /mnt/cypress_cache
@@ -273,6 +284,7 @@ jobs:
           ln -s /mnt/cypress_cache ~/.cache/Cypress
 
       - name: Force Docker to /mnt
+        if: github.event_name != 'merge_group'
         run: |
           # Stop Docker completely
           sudo systemctl stop docker.socket
@@ -288,6 +300,7 @@ jobs:
           sudo systemctl start docker
 
       - name: Move npm/yarn cache to /mnt
+        if: github.event_name != 'merge_group'
         run: |
           sudo mkdir -p /mnt/npm_cache
           sudo chown -R runner:docker /mnt/npm_cache
@@ -298,6 +311,7 @@ jobs:
           export YARN_CACHE_FOLDER=/mnt/yarn_cache
 
       - name: Redirect Podman Storage to /mnt
+        if: github.event_name != 'merge_group'
         run: |
           # 1. Create the new storage directory
           sudo mkdir -p /mnt/podman_storage
@@ -316,11 +330,13 @@ jobs:
 
       - name: Deploy konflux-ci
         id: pr-check-action
+        if: github.event_name != 'merge_group'
         uses: ./trusted/.github/actions/konflux-ui-deploy-test
         with:
           job-type: ${{ env.JOB_TYPE }}
 
       - name: Disc space stats after deploy
+        if: github.event_name != 'merge_group'
         run: |
           set -x
           df -h --total
@@ -328,12 +344,13 @@ jobs:
           kubectl describe nodes
 
       - name: Konflux-ui e2e test
+        if: github.event_name != 'merge_group'
         uses: ./trusted/.github/actions/konflux-ui-e2e-test
         with:
           send-report: 'false'
 
       - name: Restore trusted workflow files
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name != 'merge_group' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository }}
@@ -343,7 +360,7 @@ jobs:
           persist-credentials: false
 
       - name: Upload e2e coverage to Codecov
-        if: ${{ success() && env.CODECOV_TOKEN != '' }}
+        if: ${{ success() && github.event_name != 'merge_group' && env.CODECOV_TOKEN != '' }}
         env:
           APPROVED_SHA: ${{ needs.check-org-membership.outputs.head_sha }}
         run: |
@@ -356,7 +373,7 @@ jobs:
           "$GITHUB_WORKSPACE/trusted/pr_check.sh" upload-coverage
 
       - name: Disc space stats after e2e test
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name != 'merge_group' }}
         run: |
           unset CYPRESS_GH_TOKEN GH_APP_ID GH_APP_PRIVATE_KEY GH_APP_WEBHOOK_SECRET \
             QUAY_TEST_ORG QUAY_TOKEN_TEST SMEE_URL CYPRESS_USERNAME CYPRESS_PASSWORD \
@@ -369,7 +386,7 @@ jobs:
           du -h / --max-depth=2 2>/dev/null | sort -hr | head -n 10
 
       - name: Generate error logs
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name != 'merge_group' }}
         uses: ./trusted/.github/actions/generate-error-logs
         env:
           CYPRESS_GH_TOKEN: ""
