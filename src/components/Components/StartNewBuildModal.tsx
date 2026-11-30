@@ -85,16 +85,15 @@ export const StartNewBuildModal: React.FC<React.PropsWithChildren<StartNewBuildM
     <Flex direction={{ default: 'column' }}>
       <FlexItem>Select the versions to build:</FlexItem>
       <FlexItem>
-        <div data-test="start-build-version-select">
-          <SelectDropdown
-            toggleText={selected.length ? `${selected.length} selected` : 'Select versions'}
-            options={versionNames.map((version) => ({ value: version, label: version }))}
-            selected={selected}
-            onSelect={toggleVersion}
-            hasCheckbox
-            multiple
-          />
-        </div>
+        <SelectDropdown
+          toggleText={selected.length ? `${selected.length} selected` : 'Select versions'}
+          options={versionNames.map((version) => ({ value: version, label: version }))}
+          selected={selected}
+          onSelect={toggleVersion}
+          hasCheckbox
+          multiple
+          data-test="start-build-version-select"
+        />
       </FlexItem>
       {selected.length > 0 && (
         <FlexItem>
