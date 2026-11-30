@@ -13,6 +13,7 @@ runs:
       id: e2e
       run: |
         : Run Konflux UI E2E tests
+        unset GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN
         if [[ ${{ env.JOB_TYPE }} == 'periodic-stage' ]]; then
           echo "Running test suite against stage backend..."
           ./pr_check.sh test-stage

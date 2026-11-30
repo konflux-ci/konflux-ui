@@ -42,10 +42,12 @@ jobs:
             const pattern = /^(feat|fix|chore|refactor|docs|test|ci|build|perf|style|revert)\(([A-Z]+-\d+|#\d+)\): .+$/;
             const valid = pattern.test(title);
 
+            // This job stays green. workflow_run is attached to the default branch.
+            // Branch protection reads the check created here on the pull request head.
             await github.rest.checks.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              name: 'PR Title Check',
+              name: 'PR Title Check / check-pr-title',
               head_sha: sha,
               status: 'completed',
               conclusion: valid ? 'success' : 'failure',

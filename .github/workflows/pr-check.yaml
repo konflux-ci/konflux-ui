@@ -3,21 +3,33 @@ name: PR Check Test
 # Runs from the default branch, so a fork cannot change who is allowed to start E2E.
 # A repository member's own pull request starts E2E from PR Check Prepare.
 # Everyone else needs a member to comment `/ok-to-test <full-sha>` for the current head.
+# The merge queue only records a successful check. It does not run E2E again.
 on:
   workflow_run:
     workflows: ["PR Check Prepare"]
     types: [completed]
   issue_comment:
     types: [created]
+  merge_group:
+    types: [checks_requested]
 
+# Review comments share this workflow, but they must not cancel a running test.
+# Only /ok-to-test and a new prepare run use the pull request group.
 concurrency:
-  group: pr-check-${{ github.event.issue.number || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha }}
+  group: pr-check-${{ github.event.issue.number || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha || github.event.merge_group.head_sha || github.ref }}${{ github.event_name == 'issue_comment' && !startsWith(github.event.comment.body, '/ok-to-test') && format('-{0}', github.event.comment.id) || '' }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  merge-queue:
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record the merge queue check
+        run: echo "E2E already ran on the pull request."
+
   check-org-membership:
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success') ||
@@ -162,6 +174,7 @@ jobs:
     needs: check-org-membership
     if: ${{ needs.check-org-membership.outputs.run_e2e == 'true' }}
     runs-on: ubuntu-latest
+    # actions: write is what uploads the log artifact. pr_check.sh clears the token first.
     permissions:
       actions: write
       contents: read
