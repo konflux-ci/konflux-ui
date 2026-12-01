@@ -1,5 +1,5 @@
 # .fullsend/harness/code.yaml
-base: https://raw.githubusercontent.com/fullsend-ai/agents/62f25ace461b9c11a712bf5762f6e881892e4b74/harness/code.yaml#sha256=2cf45a3a4409bee748cf0f0d5f1fb6cd7287677145f5f44d0b9e9b1fd19e93db # v0.56.1
+base: https://raw.githubusercontent.com/fullsend-ai/agents/ea29de9bb8b1729b04c0597b48a5c7aae62deb71/harness/code.yaml#sha256=cfa49d4677cc4d6544fcf878e05b0f95620bbb62907289dbc5a22681a7679976 # v0.57.1
 
 trigger: >
   event.entity.kind == "work_item"
