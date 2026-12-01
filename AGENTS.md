@@ -50,6 +50,14 @@ Conventional Commits enforced by commitlint: `feat:`, `fix:`, `chore:`, etc. Hus
 - Read `docs/pr-review-guidelines.md` before reviewing or creating PRs.
 - Fill every section of `.github/PULL_REQUEST_TEMPLATE.md` when creating a PR.
 
+## Review noise policy
+
+A finding must name what a user, operator, or future maintainer observes
+differently because of the change. Mark `actionable: true` only when that
+consequence exists. Do not report preferences, restatements of documented
+behavior, hypothetical callers, or issues already caught by lint, types, or
+tests.
+
 ## TanStack CLI
 
 When working with TanStack libraries, use the TanStack CLI for documentation lookup and project scaffolding. The CLI is available via `npx @tanstack/cli`.
