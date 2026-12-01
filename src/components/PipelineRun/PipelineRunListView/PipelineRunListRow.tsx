@@ -16,6 +16,7 @@ import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useKarchScanResults } from '~/hooks/useScanResults';
 import {
   PIPELINE_RUNS_DETAILS_PATH,
+  NAMESPACE_PIPELINE_RUN_DETAILS_PATH,
   COMPONENT_DETAILS_PATH,
   SNAPSHOT_DETAILS_PATH,
 } from '~/routes/paths';
@@ -35,6 +36,21 @@ import { pipelineRunTableColumnClasses, getDynamicColumnClasses } from './Pipeli
 import { PipelineRunTestResultCell } from './PipelineRunTestResultCell';
 import { ScanStatus } from './ScanStatus';
 
+const pipelineRunDetailsPath = (pipelineRun: PipelineRunKind, namespace: string): string => {
+  const applicationName = pipelineRun.metadata?.labels?.[PipelineRunLabel.APPLICATION];
+  const pipelineRunName = pipelineRun.metadata?.name;
+  return applicationName
+    ? PIPELINE_RUNS_DETAILS_PATH.createPath({
+        workspaceName: namespace,
+        applicationName,
+        pipelineRunName,
+      })
+    : NAMESPACE_PIPELINE_RUN_DETAILS_PATH.createPath({
+        workspaceName: namespace,
+        pipelineRunName,
+      });
+};
+
 type PipelineRunListRowProps = RowFunctionArgs<
   PipelineRunKind,
   {
@@ -45,6 +61,7 @@ type PipelineRunListRowProps = RowFunctionArgs<
     release?: ReleaseKind;
     releaseName?: string;
     integrationTestName?: string;
+    versionName?: string;
   }
 >;
 
@@ -169,8 +186,6 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
   if (!obj.metadata?.labels) {
     obj.metadata.labels = {};
   }
-  const labels = obj.metadata.labels;
-  const applicationName = labels?.[PipelineRunLabel.APPLICATION];
   const commit = createCommitObjectFromPLR(obj);
 
   const queryString = releaseName
@@ -183,11 +198,7 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
     <>
       <TableData className={pipelineRunTableColumnClasses.name}>
         <Link
-          to={`${PIPELINE_RUNS_DETAILS_PATH.createPath({
-            workspaceName: namespace,
-            applicationName,
-            pipelineRunName: obj.metadata?.name,
-          })}${queryString}`}
+          to={`${pipelineRunDetailsPath(obj, namespace)}${queryString}`}
           title={obj.metadata?.name}
         >
           {isFinished && <PipelineRunAttestation pipelineRun={obj} />}
@@ -342,7 +353,8 @@ const DynamicPipelineRunListRow: React.FC<
   const capitalize = (label: string) => {
     return label && label.charAt(0).toUpperCase() + label.slice(1);
   };
-  const { releaseName, integrationTestName, releasePlan, release } = customData || {};
+  const { releaseName, integrationTestName, releasePlan, release, versionName } = customData || {};
+  const applicationName = obj.metadata?.labels?.[PipelineRunLabel.APPLICATION];
   const shouldShowScan = shouldShowScanResults(obj);
   const { scanResults, scanLoaded, scanError } = usePipelineRunScanResults(
     obj,
@@ -356,26 +368,22 @@ const DynamicPipelineRunListRow: React.FC<
   if (!obj.metadata?.labels) {
     obj.metadata.labels = {};
   }
-  const labels = obj.metadata.labels;
-  const applicationName = labels?.[PipelineRunLabel.APPLICATION];
   const commit = createCommitObjectFromPLR(obj);
 
   const queryString = releaseName
     ? `?releaseName=${encodeURIComponent(releaseName)}`
     : integrationTestName
       ? `?integrationTestName=${encodeURIComponent(integrationTestName)}`
-      : '';
+      : versionName && !applicationName
+        ? `?version=${encodeURIComponent(versionName)}`
+        : '';
 
   return (
     <>
       {visibleColumns.has('name') && (
         <TableData className={dynamicClasses.name}>
           <Link
-            to={`${PIPELINE_RUNS_DETAILS_PATH.createPath({
-              workspaceName: namespace,
-              applicationName,
-              pipelineRunName: obj.metadata?.name,
-            })}${queryString}`}
+            to={`${pipelineRunDetailsPath(obj, namespace)}${queryString}`}
             title={obj.metadata?.name}
           >
             {isFinished && <PipelineRunAttestation pipelineRun={obj} />}

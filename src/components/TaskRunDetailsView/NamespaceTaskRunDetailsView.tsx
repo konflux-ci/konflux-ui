@@ -54,7 +54,20 @@ const NamespaceTaskRunDetailsView = () => {
       />
     );
   }
-  const parentCrumbs = parent && getPipelineRunBreadcrumbs(parent);
+ const searchParams = new URLSearchParams(location.search);
+  const integrationTestName = searchParams.get('integrationTestName') ?? '';
+  const snapshotName = searchParams.get('snapshotName') ?? '';
+  const groupNameFromQuery = searchParams.get('groupName') ?? '';
+  const versionFromQuery = searchParams.get('version') ?? '';
+  const parentCrumbs =
+    parent &&
+    getPipelineRunBreadcrumbs(
+      parent,
+      integrationTestName,
+      snapshotName,
+      groupNameFromQuery,
+      versionFromQuery,
+    );
   const breadcrumbs = parentCrumbs && [
     ...parentCrumbs,
     { name: 'Task runs', path: `${getPipelineRunDetailsPath(parent)}/taskruns` },

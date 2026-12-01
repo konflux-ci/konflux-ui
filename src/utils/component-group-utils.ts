@@ -1,6 +1,6 @@
 import { pluralize } from '@patternfly/react-core';
-import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { ComponentReference, ComponentState, PipelineRunKind } from '~/types';
+import { getPipelineRunComponentName, getPipelineRunVersion } from '~/utils/pipeline-utils';
 
 export const getComponentGroupVersionMap = (
   components: ComponentReference[],
@@ -25,9 +25,8 @@ export const filterPipelineRunsByComponentVersions = (
   versions: ReadonlyMap<string, ReadonlySet<string>>,
 ): PipelineRunKind[] =>
   pipelineRuns.filter((run) => {
-    const labels = run.metadata?.labels;
-    const component = labels?.[PipelineRunLabel.COMPONENT];
-    const version = labels?.[PipelineRunLabel.COMPONENT_VERSION];
+    const component = getPipelineRunComponentName(run);
+    const version = getPipelineRunVersion(run);
     return !!component && !!version && versions.get(component)?.has(version);
   });
 

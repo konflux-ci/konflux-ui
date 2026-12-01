@@ -1,6 +1,6 @@
 import { RunStatus } from '@patternfly/react-topology';
 import { curry, merge } from 'lodash-es';
-import { runStatus, SucceedConditionReason } from '~/consts/pipelinerun';
+import { PipelineRunLabel, runStatus, SucceedConditionReason } from '~/consts/pipelinerun';
 import { preferredNameAnnotation } from '../consts/pipeline';
 import { PipelineRunModel } from '../models';
 import {
@@ -15,6 +15,31 @@ import {
 } from '../types';
 import { GitOpsDeploymentHealthStatus } from '../types/gitops-deployment';
 import { isCVEScanResult, ScanResults } from './scan/scan-utils';
+
+export const getPipelineRunComponentName = (pipelineRun?: PipelineRunKind): string | undefined =>
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT] ||  //old label
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.BUILD_COMPONENT]; //new label
+
+export const getPipelineRunVersion = (pipelineRun?: PipelineRunKind): string | undefined =>
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT_VERSION] ||
+  pipelineRun?.metadata?.annotations?.[PipelineRunLabel.BUILD_VERSION_ANNOTATION];
+
+export const getPipelineRunType = (pipelineRun?: PipelineRunKind): string | undefined =>
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] ||  //old label
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE_KONFLUX]; //new label
+
+export const mergePipelineRuns = (
+  ...lists: Array<PipelineRunKind[] | undefined>
+): PipelineRunKind[] => {
+  const byName = new Map<string, PipelineRunKind>();
+  for (const list of lists) {
+    for (const run of list ?? []) {
+      const name = run.metadata?.name;
+      if (name) byName.set(name, run);
+    }
+  }
+  return [...byName.values()];
+};
 
 export const COMPONENT_DESC =
   'A component is an image built from code in a source repository. Applications are sets of components that run together on environments.';

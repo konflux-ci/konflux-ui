@@ -189,6 +189,21 @@ export const startNewBuild = (component: ComponentKind) =>
     ],
   });
 
+/** Requests a push build of the version's current source. The controller clears the action. */
+export const triggerVersionPushBuild = (component: ComponentKind, version: string) =>
+  K8sQueryPatchResource({
+    model: ComponentModelV2,
+    queryOptions: {
+      name: component.metadata.name,
+      ns: component.metadata.namespace,
+    },
+    patches: [
+      component.spec?.actions
+        ? { op: 'add', path: '/spec/actions/trigger-push-build', value: version }
+        : { op: 'add', path: '/spec/actions', value: { 'trigger-push-build': version } },
+    ],
+  });
+
 export const useComponentBuildStatus = (component: ComponentKind): ComponentBuildStatus =>
   React.useMemo(() => getComponentBuildStatus(component), [component]);
 

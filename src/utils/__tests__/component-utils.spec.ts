@@ -11,6 +11,7 @@ import {
   useComponentBuildStatus,
   BUILD_STATUS_ANNOTATION,
   startNewBuild,
+  triggerVersionPushBuild,
   startNewBuildV2,
   BUILD_REQUEST_ANNOTATION,
   BuildRequest,
@@ -101,6 +102,36 @@ describe('component-utils', () => {
           value: BuildRequest.triggerPACBuild,
         },
       ],
+    });
+  });
+
+  it('sets trigger-push-build to the component version', () => {
+    const component = {
+      metadata: { name: 'api', namespace: 'test-ns' },
+      spec: { actions: { 'create-pipeline-configuration-pr': { version: 'main' } } },
+    } as ComponentKind;
+
+    void triggerVersionPushBuild(component, 'main');
+
+    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
+      model: ComponentModelV2,
+      queryOptions: { name: 'api', ns: 'test-ns' },
+      patches: [{ op: 'add', path: '/spec/actions/trigger-push-build', value: 'main' }],
+    });
+  });
+
+  it('creates spec.actions when requesting the first version push build', () => {
+    const component = {
+      metadata: { name: 'api', namespace: 'test-ns' },
+      spec: {},
+    } as ComponentKind;
+
+    void triggerVersionPushBuild(component, 'release');
+
+    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
+      model: ComponentModelV2,
+      queryOptions: { name: 'api', ns: 'test-ns' },
+      patches: [{ op: 'add', path: '/spec/actions', value: { 'trigger-push-build': 'release' } }],
     });
   });
 

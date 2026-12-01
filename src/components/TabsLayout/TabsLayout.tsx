@@ -50,11 +50,11 @@ export const TabsLayout: React.FC<TabsLayoutProps> = ({
       if (activeTabKey !== newTab) {
         navigate(
           // maintain traling slash consistency, prevent addition of extra slash
-          `${basePath}${basePath[basePath.length - 1] !== '/' ? '/' : ''}${newTab ? `${getRouteFromKey(newTab)}` : ''}`,
+          `${basePath}${basePath[basePath.length - 1] !== '/' ? '/' : ''}${newTab ? `${getRouteFromKey(newTab)}` : ''}${location.search}${location.hash}`,
         );
       }
     },
-    [activeTabKey, navigate, basePath],
+    [activeTabKey, navigate, basePath, location.search, location.hash],
   );
 
   const activeTab: TabProps = React.useMemo(
