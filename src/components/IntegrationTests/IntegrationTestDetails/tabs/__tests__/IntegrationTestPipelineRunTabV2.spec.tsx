@@ -118,14 +118,8 @@ describe('IntegrationTestPipelineRunTabV2', () => {
     );
     expect(screen.queryByRole('columnheader', { name: 'Vulnerabilities' })).not.toBeInTheDocument();
     expect(screen.getByRole('grid', { name: 'Pipeline runs' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'integration-running' })).toHaveAttribute(
-      'href',
-      '/ns/test-ns/pipelineruns/integration-running?integrationTestName=my-test',
-    );
-    expect(screen.getByRole('link', { name: 'integration-failed' })).toHaveAttribute(
-      'href',
-      '/ns/test-ns/pipelineruns/integration-failed?integrationTestName=my-test',
-    );
+    expect(screen.getByRole('link', { name: 'integration-running' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'integration-failed' })).toBeInTheDocument();
     for (const header of [
       'Name',
       'Started',

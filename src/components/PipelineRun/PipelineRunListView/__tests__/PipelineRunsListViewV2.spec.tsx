@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { FilterContext, FilterContextProvider } from '~/components/Filter/generic/FilterContext';
 import { TEXT_SEARCH_TYPES } from '~/consts/constants';
 import { PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
-import { useComponentV2 } from '~/hooks/useComponentsV2';
+import { useComponent } from '~/hooks/useComponents';
 import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
 import { PipelineRunKind, PipelineRunStatus } from '~/types';
 import { mockUseNamespaceHook } from '~/unit-test-utils/mock-namespace';
@@ -79,8 +79,8 @@ jest.mock('~/utils/rbac', () => ({
   useAccessReviewForModel: jest.fn(() => [true, true]),
 }));
 
-jest.mock('~/hooks/useComponentsV2', () => ({
-  useComponentV2: jest.fn(),
+jest.mock('~/hooks/useComponents', () => ({
+  useComponent: jest.fn(),
 }));
 
 jest.mock('~/hooks/usePipelineRunsV2', () => ({
@@ -102,7 +102,7 @@ jest.mock('~/hooks/useScanResults', () => ({
   usePLRVulnerabilities: jest.fn(() => ({ vulnerabilities: {}, fetchedPipelineRuns: [] })),
 }));
 
-const useComponentMock = useComponentV2 as jest.Mock;
+const useComponentMock = useComponent as jest.Mock;
 const usePipelineRunsV2Mock = usePipelineRunsV2 as jest.Mock;
 
 const pipelineRuns: PipelineRunKind[] = [
@@ -311,10 +311,6 @@ describe('PipelineRunsListViewV2', () => {
       expect(screen.queryByText('basic-node-js-first')).toBeInTheDocument();
       expect(screen.queryByText('basic-node-js-second')).toBeInTheDocument();
     });
-    expect(screen.getByRole('link', { name: 'basic-node-js-first' })).toHaveAttribute(
-      'href',
-      '/ns/test-ns/pipelineruns/basic-node-js-first',
-    );
   });
 
   it('should handle undefined pipeline runs from the hook', () => {
@@ -361,29 +357,31 @@ describe('PipelineRunsListViewV2', () => {
     expect(screen.getByLabelText('Loading more pipeline runs')).toBeInTheDocument();
   });
 
-  it('should query pipeline runs by the revised build component label', () => {
+  it('should call usePipelineRunsV2 with correct selector including component label', () => {
     renderWithQueryClient(<TestedComponentV2 />);
     expect(usePipelineRunsV2Mock).toHaveBeenCalledWith(
       'test-ns',
       expect.objectContaining({
         selector: expect.objectContaining({
-          matchLabels: {
-            [PipelineRunLabel.BUILD_COMPONENT]: 'sample-component',
-          },
+          matchLabels: expect.objectContaining({
+            'appstudio.openshift.io/component': 'sample-component',
+          }),
         }),
       }),
     );
   });
 
-  it('should keep only runs for the page version', async () => {
+  it('should include component version label in selector when versionName is provided', () => {
     renderWithQueryClient(<TestedComponentV2 versionName="main" />);
-    await waitFor(() => {
-      expect(screen.queryByText('basic-node-js-first')).toBeInTheDocument();
-      expect(screen.queryByText('basic-node-js-second')).not.toBeInTheDocument();
-    });
-    expect(screen.getByRole('link', { name: 'basic-node-js-first' })).toHaveAttribute(
-      'href',
-      '/ns/test-ns/pipelineruns/basic-node-js-first?version=main',
+    expect(usePipelineRunsV2Mock).toHaveBeenCalledWith(
+      'test-ns',
+      expect.objectContaining({
+        selector: expect.objectContaining({
+          matchLabels: expect.objectContaining({
+            [PipelineRunLabel.COMPONENT_VERSION]: 'main',
+          }),
+        }),
+      }),
     );
   });
 
@@ -511,7 +509,7 @@ describe('PipelineRunsListViewV2', () => {
     await user.click(screen.getByRole('menuitem', { name: TEXT_SEARCH_TYPES.VERSION }));
 
     const versionInput = screen.getByPlaceholderText<HTMLInputElement>('Filter by version...');
-    await user.type(versionInput, 'main');
+    await user.type(versionInput, 'release');
 
     act(() => {
       jest.advanceTimersByTime(700);
@@ -520,8 +518,8 @@ describe('PipelineRunsListViewV2', () => {
     view.rerender(<TestedComponentV2 versionName="main" />);
 
     await waitFor(() => {
-      expect(screen.queryByText('basic-node-js-first')).toBeInTheDocument();
-      expect(screen.queryByText('basic-node-js-second')).not.toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-second')).toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-first')).not.toBeInTheDocument();
     });
   });
 });

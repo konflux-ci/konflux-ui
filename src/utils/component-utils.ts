@@ -189,7 +189,7 @@ export const startNewBuild = (component: ComponentKind) =>
     ],
   });
 
-/** Requests a push build of the version's current source. The controller clears the action. */
+/** Requests a build of the version's current source. The controller clears the action. */
 export const triggerVersionPushBuild = (component: ComponentKind, version: string) =>
   K8sQueryPatchResource({
     model: ComponentModelV2,

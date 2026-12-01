@@ -13,30 +13,25 @@ import NamespacePipelineRunDetailsView from '../NamespacePipelineRunDetailsView'
 
 jest.mock('~/hooks/usePipelineRunsV2', () => ({ usePipelineRunV2: jest.fn() }));
 jest.mock('~/hooks/useStatusOnFavicon', () => ({ useStatusOnFavicon: jest.fn() }));
-const mockDetailsActions = jest.fn();
-
 jest.mock('~/components/PipelineRun/PipelineRunListView/pipelinerun-actions', () => ({
-  usePipelineRunDetailsPageActions: (...args: unknown[]) => {
-    mockDetailsActions(...args);
-    return [
-      { key: 'rerun', label: 'Rerun', isDisabled: true, onClick: jest.fn() },
-      {
-        key: 'pipelinerun-stop',
-        label: 'Stop',
-        isDisabled: true,
-        disabledTooltip: "You don't have access to stop this pipeline",
-        onClick: jest.fn(),
-      },
-      {
-        key: 'pipelinerun-cancel',
-        label: 'Cancel',
-        isDisabled: true,
-        disabledTooltip: "You don't have access to cancel this pipeline",
-        onClick: jest.fn(),
-      },
-      { key: 'download-pipelinerun-yaml', label: 'Download YAML', onClick: jest.fn() },
-    ];
-  },
+  usePipelineRunDetailsPageActions: () => [
+    { key: 'rerun', label: 'Rerun', isDisabled: true, onClick: jest.fn() },
+    {
+      key: 'pipelinerun-stop',
+      label: 'Stop',
+      isDisabled: true,
+      disabledTooltip: "You don't have access to stop this pipeline",
+      onClick: jest.fn(),
+    },
+    {
+      key: 'pipelinerun-cancel',
+      label: 'Cancel',
+      isDisabled: true,
+      disabledTooltip: "You don't have access to cancel this pipeline",
+      onClick: jest.fn(),
+    },
+    { key: 'download-pipelinerun-yaml', label: 'Download YAML', onClick: jest.fn() },
+  ],
 }));
 
 describe('NamespacePipelineRunDetailsView', () => {
@@ -57,66 +52,8 @@ describe('NamespacePipelineRunDetailsView', () => {
     window.history.replaceState({}, '', '/ns/team/pipelineruns/build-1');
   });
 
-  it('sends rerun back to the component named on the run', () => {
-    const componentRun = {
-      ...run,
-      metadata: {
-        ...run.metadata,
-        labels: {
-          [PipelineRunLabel.BUILD_COMPONENT]: 'devfile-sample-code-with-quarkus',
-          [PipelineRunLabel.COMPONENT_GROUP]: 'group',
-        },
-      },
-    };
-    jest.mocked(usePipelineRunV2).mockReturnValue([componentRun, true, undefined]);
-    renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsView />);
-    const listPath = '/ns/team/components/devfile-sample-code-with-quarkus/activity/pipelineruns';
-    expect(screen.getByRole('link', { name: 'Pipeline runs' })).toHaveAttribute('href', listPath);
-    expect(mockDetailsActions).toHaveBeenCalledWith(componentRun, listPath);
-  });
-
-  it('sends rerun back to the component version named in the query', () => {
-    const componentRun = {
-      ...run,
-      metadata: {
-        ...run.metadata,
-        labels: {
-          [PipelineRunLabel.BUILD_COMPONENT]: 'devfile-sample-code-with-quarkus',
-          [PipelineRunLabel.COMPONENT_GROUP]: 'group',
-          [PipelineRunLabel.COMPONENT_VERSION]: 'other',
-        },
-      },
-    };
-    jest.mocked(usePipelineRunV2).mockReturnValue([componentRun, true, undefined]);
-    window.history.replaceState({}, '', '/ns/team/pipelineruns/build-1?version=main');
-    renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsView />);
-    const listPath =
-      '/ns/team/components/devfile-sample-code-with-quarkus/versions/main/activity/pipelineruns';
-    expect(screen.getByRole('link', { name: 'Pipeline runs' })).toHaveAttribute('href', listPath);
-    expect(mockDetailsActions).toHaveBeenCalledWith(componentRun, listPath);
-  });
-
-  it('sends rerun back to the group named in the query', () => {
-    const unlabeledRun = { ...run, metadata: { ...run.metadata, labels: {} } };
-    jest.mocked(usePipelineRunV2).mockReturnValue([unlabeledRun, true, undefined]);
-    window.history.replaceState({}, '', '/ns/team/pipelineruns/build-1?groupName=djanaki-samples');
-    renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsView />);
-    const listPath = '/ns/team/groups/djanaki-samples/pipelineruns';
-    expect(screen.getByRole('link', { name: 'Pipeline runs' })).toHaveAttribute('href', listPath);
-    expect(mockDetailsActions).toHaveBeenCalledWith(unlabeledRun, listPath);
-  });
-
-  it('sends rerun back to the group snapshot pipeline runs', () => {
-    window.history.replaceState({}, '', '/ns/team/pipelineruns/build-1?snapshotName=snap-1');
-    renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsView />);
-    const listPath = '/ns/team/groups/group/snapshots/snap-1/pipelineruns';
-    expect(screen.getByRole('link', { name: 'Pipeline runs' })).toHaveAttribute('href', listPath);
-    expect(mockDetailsActions).toHaveBeenCalledWith(run, listPath);
-  });
-
   it('renders group breadcrumbs and navigates to namespace logs', async () => {
     const user = userEvent.setup();
-    window.history.replaceState({}, '', '/ns/team/pipelineruns/build-1?groupName=group');
     renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsView />);
     expect(screen.getByRole('link', { name: 'Groups' })).toHaveAttribute('href', '/ns/team/groups');
     expect(screen.getByRole('tab', { name: 'Task runs' })).toBeInTheDocument();

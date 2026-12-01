@@ -2,8 +2,6 @@ import { DataState, testPipelineRuns } from '~/__data__/pipelinerun-data';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { TaskRunKind, TektonResourceLabel } from '~/types';
 import {
-  getGroupSnapshotPipelineRunsPath,
-  getIntegrationTestPipelineRunsPath,
   getPipelineRunDetailsPath,
   getPipelineRunBreadcrumbs,
   getTaskRunDetailsPath,
@@ -76,90 +74,7 @@ describe('pipeline run navigation', () => {
     expect(getPipelineRunDetailsPath(run())).toBe('/ns/team/pipelineruns/build-1');
   });
 
-  it('returns a group integration test to that test pipeline run list', () => {
-    const groupRun = run({
-      [PipelineRunLabel.COMPONENT_GROUP]: 'checkout',
-      [PipelineRunLabel.APPLICATION]: 'app',
-    });
-    expect(getIntegrationTestPipelineRunsPath(groupRun, 'team', 'enterprise-contract')).toBe(
-      '/ns/team/groups/checkout/integrationtests/enterprise-contract/pipelineruns',
-    );
-    expect(getPipelineRunBreadcrumbs(groupRun, 'enterprise-contract')?.[2]).toEqual({
-      name: 'Pipeline runs',
-      path: '/ns/team/groups/checkout/integrationtests/enterprise-contract/pipelineruns',
-    });
-  });
-
-  it('returns a group snapshot run to that snapshot pipeline run list', () => {
-    const groupRun = run({
-      [PipelineRunLabel.COMPONENT_GROUP]: 'checkout',
-      [PipelineRunLabel.APPLICATION]: 'app',
-    });
-    expect(getGroupSnapshotPipelineRunsPath(groupRun, 'team', 'snap-1')).toBe(
-      '/ns/team/groups/checkout/snapshots/snap-1/pipelineruns',
-    );
-    expect(getPipelineRunBreadcrumbs(groupRun, undefined, 'snap-1')?.[2]).toEqual({
-      name: 'Pipeline runs',
-      path: '/ns/team/groups/checkout/snapshots/snap-1/pipelineruns',
-    });
-  });
-
-  it('does not build a group snapshot list for an application snapshot', () => {
-    expect(
-      getGroupSnapshotPipelineRunsPath(
-        run({ [PipelineRunLabel.APPLICATION]: 'app' }),
-        'team',
-        'snap-1',
-      ),
-    ).toBeUndefined();
-  });
-
-  it('returns an application integration test to the application pipeline run list', () => {
-    expect(
-      getIntegrationTestPipelineRunsPath(
-        run({ [PipelineRunLabel.APPLICATION]: 'app' }),
-        'team',
-        'enterprise-contract',
-      ),
-    ).toBe('/ns/team/applications/app/integrationtests/enterprise-contract/pipelineruns');
-  });
-
-  it('uses the build component name when the old component label is absent', () => {
-    expect(
-      getPipelineRunBreadcrumbs(
-        run({ [PipelineRunLabel.BUILD_COMPONENT]: 'devfile-sample-code-with-quarkus' }),
-      ),
-    ).toEqual([
-      { name: 'Components', path: '/ns/team/components' },
-      {
-        name: 'devfile-sample-code-with-quarkus',
-        path: '/ns/team/components/devfile-sample-code-with-quarkus',
-      },
-      {
-        name: 'Pipeline runs',
-        path: '/ns/team/components/devfile-sample-code-with-quarkus/activity/pipelineruns',
-      },
-      { name: 'build-1', path: '/ns/team/pipelineruns/build-1' },
-    ]);
-  });
-
-  it('uses the queried group when the run has no group label', () => {
-    expect(
-      getPipelineRunBreadcrumbs(
-        run({ [PipelineRunLabel.COMPONENT]: 'api' }),
-        undefined,
-        undefined,
-        'djanaki-samples',
-      ),
-    ).toEqual([
-      { name: 'Groups', path: '/ns/team/groups' },
-      { name: 'djanaki-samples', path: '/ns/team/groups/djanaki-samples' },
-      { name: 'Pipeline runs', path: '/ns/team/groups/djanaki-samples/pipelineruns' },
-      { name: 'build-1', path: '/ns/team/pipelineruns/build-1' },
-    ]);
-  });
-
-  it('uses the component activity list when a group label has no group query', () => {
+  it('prefers group breadcrumbs over component breadcrumbs', () => {
     expect(
       getPipelineRunBreadcrumbs(
         run({
@@ -168,66 +83,9 @@ describe('pipeline run navigation', () => {
         }),
       ),
     ).toEqual([
-      { name: 'Components', path: '/ns/team/components' },
-      { name: 'api', path: '/ns/team/components/api' },
-      { name: 'Pipeline runs', path: '/ns/team/components/api/activity/pipelineruns' },
-      { name: 'build-1', path: '/ns/team/pipelineruns/build-1' },
-    ]);
-  });
-
-  it('uses the queried group when the run also has a component and a group label', () => {
-    expect(
-      getPipelineRunBreadcrumbs(
-        run({
-          [PipelineRunLabel.COMPONENT_GROUP]: 'group',
-          [PipelineRunLabel.COMPONENT]: 'api',
-        }),
-        undefined,
-        undefined,
-        'djanaki-samples',
-      ),
-    ).toEqual([
       { name: 'Groups', path: '/ns/team/groups' },
-      { name: 'djanaki-samples', path: '/ns/team/groups/djanaki-samples' },
-      { name: 'Pipeline runs', path: '/ns/team/groups/djanaki-samples/pipelineruns' },
-      { name: 'build-1', path: '/ns/team/pipelineruns/build-1' },
-    ]);
-  });
-
-  it('keeps the group list when the details link also carries a version', () => {
-    expect(
-      getPipelineRunBreadcrumbs(
-        run({ [PipelineRunLabel.COMPONENT]: 'api' }),
-        undefined,
-        undefined,
-        'djanaki-samples',
-        'main',
-      )?.[2],
-    ).toEqual({
-      name: 'Pipeline runs',
-      path: '/ns/team/groups/djanaki-samples/pipelineruns',
-    });
-  });
-
-  it('uses the version activity list when the details link carries a version', () => {
-    expect(
-      getPipelineRunBreadcrumbs(
-        run({
-          [PipelineRunLabel.COMPONENT]: 'api',
-          [PipelineRunLabel.COMPONENT_VERSION]: 'other',
-        }),
-        undefined,
-        undefined,
-        undefined,
-        'main',
-      ),
-    ).toEqual([
-      { name: 'Components', path: '/ns/team/components' },
-      { name: 'api', path: '/ns/team/components/api' },
-      {
-        name: 'Pipeline runs',
-        path: '/ns/team/components/api/versions/main/activity/pipelineruns',
-      },
+      { name: 'group', path: '/ns/team/groups/group' },
+      { name: 'Pipeline runs', path: '/ns/team/groups/group/pipelineruns' },
       { name: 'build-1', path: '/ns/team/pipelineruns/build-1' },
     ]);
   });

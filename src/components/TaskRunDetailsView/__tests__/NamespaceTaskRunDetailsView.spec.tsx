@@ -47,24 +47,10 @@ describe('NamespaceTaskRunDetailsView', () => {
     jest.mocked(useTaskRunV2).mockReturnValue([task, true, undefined]);
   });
 
-  it('omits breadcrumbs when the parent has only a group label and no group query', () => {
-    renderWithQueryClientAndRouter(<NamespaceTaskRunDetailsView />);
-    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
-  });
-
-  it('extends the group breadcrumbs from the query and navigates to nested logs', async () => {
+  it('extends the parent breadcrumbs and navigates to nested logs', async () => {
     const user = userEvent.setup();
-    window.history.replaceState(
-      {},
-      '',
-      '/ns/team/pipelineruns/build/taskruns/compile?groupName=checkout',
-    );
     renderWithQueryClientAndRouter(<NamespaceTaskRunDetailsView />);
     expect(screen.getByRole('link', { name: 'Groups' })).toHaveAttribute('href', '/ns/team/groups');
-    expect(screen.getByRole('link', { name: 'Pipeline runs' })).toHaveAttribute(
-      'href',
-      '/ns/team/groups/checkout/pipelineruns',
-    );
     expect(screen.getByRole('link', { name: 'build' })).toHaveAttribute(
       'href',
       '/ns/team/pipelineruns/build',

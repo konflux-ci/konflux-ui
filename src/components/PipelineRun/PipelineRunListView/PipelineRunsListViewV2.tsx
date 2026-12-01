@@ -8,7 +8,7 @@ import {
   PipelineRunsFilterState,
 } from '~/components/Filter/utils/pipelineruns-filter-utils';
 import { SESSION_STORAGE_KEYS, TEXT_SEARCH_TYPES } from '~/consts/constants';
-import { useComponentV2 } from '~/hooks/useComponentsV2';
+import { useComponent } from '~/hooks/useComponents';
 import { useVisibleColumns } from '~/hooks/useVisibleColumns';
 import { getErrorState } from '~/shared/utils/error-utils';
 import {
@@ -26,7 +26,7 @@ import ColumnManagement from '../../../shared/components/table/ColumnManagement'
 import { useNamespace } from '../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../types';
 import { statuses } from '../../../utils/commits-utils';
-import { getPipelineRunVersion, pipelineRunStatus } from '../../../utils/pipeline-utils';
+import { pipelineRunStatus } from '../../../utils/pipeline-utils';
 import { pipelineRunTypes } from '../../../utils/pipelinerun-utils';
 import PipelineRunEmptyStateV2 from '../PipelineRunEmptyStateV2';
 import { getPipelineRunListHeader } from './PipelineRunListHeader';
@@ -63,40 +63,35 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
   );
   const [isColumnManagementOpen, setIsColumnManagementOpen] = React.useState(false);
 
-  const [component, compLoaded, compError] = useComponentV2(namespace, componentName, true);
+  const [component, compLoaded, compError] = useComponent(namespace, componentName, true);
 
-  const listNamespace = compLoaded && !compError ? namespace : null;
-  const sharedSelector = React.useMemo(
-    () => ({
-      filterByCreationTimestampAfter: component?.metadata?.creationTimestamp,
-      filterByName: nameFilter || undefined,
-    }),
-    [component?.metadata?.creationTimestamp, nameFilter],
-  );
   const [pipelineRuns, plrLoaded, plrError, getNextPage, { isFetchingNextPage, hasNextPage }] =
     usePipelineRunsV2(
-      listNamespace,
+      compLoaded && !compError ? namespace : null,
       React.useMemo(
         () => ({
           selector: {
-            ...sharedSelector,
+            filterByCreationTimestampAfter: component?.metadata?.creationTimestamp,
+            filterByName: nameFilter || undefined,
             matchLabels: {
-              [PipelineRunLabel.BUILD_COMPONENT]: componentName,
+              [PipelineRunLabel.COMPONENT]: componentName,
+              ...(versionName && {
+                [PipelineRunLabel.COMPONENT_VERSION]: versionName,
+              }),
             },
           },
         }),
-        [componentName, sharedSelector],
+        [component?.metadata?.creationTimestamp, componentName, nameFilter, versionName],
       ),
     );
 
   const sortedPipelineRuns = React.useMemo((): PipelineRunKind[] => {
-    const runs = (pipelineRuns ?? []).filter(
-      (run) => !versionName || getPipelineRunVersion(run) === versionName,
-    );
-    return [...runs].sort((a, b) =>
+    if (!pipelineRuns) return [];
+
+    return [...pipelineRuns].sort((a, b) =>
       String(b.status?.startTime || '').localeCompare(String(a.status?.startTime || '')),
     );
-  }, [pipelineRuns, versionName]);
+  }, [pipelineRuns]);
 
   const statusFilterObj = React.useMemo(
     () => createFilterObj(sortedPipelineRuns, (plr) => pipelineRunStatus(plr), statuses),
@@ -170,14 +165,14 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
         unfilteredData={sortedPipelineRuns}
         EmptyMsg={isFiltered ? EmptyMsg : NoDataEmptyMsg}
         aria-label="Pipeline run List"
-        customData={{ ...vulnerabilities, versionName }}
+        customData={vulnerabilities}
         Header={getPipelineRunListHeader(visibleColumns)}
         Row={(props) => (
           // TODO: use new rows which use the new component model
           <PipelineRunListRowWithColumns
             obj={props.obj as PipelineRunKind}
             columns={props.columns || []}
-            customData={{ ...vulnerabilities, versionName }}
+            customData={vulnerabilities}
             index={props.index}
             visibleColumns={visibleColumns}
           />

@@ -74,6 +74,36 @@ describe('component-utils', () => {
     });
   });
 
+  it('requests trigger-push-build for the named version', () => {
+    const component = {
+      metadata: { name: 'human-resources', namespace: 'test-ns' },
+      spec: { source: { versions: [{ name: 'main', revision: 'abc' }] } },
+    } as ComponentKind;
+
+    void triggerVersionPushBuild(component, 'main');
+
+    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
+      model: ComponentModelV2,
+      queryOptions: { name: 'human-resources', ns: 'test-ns' },
+      patches: [{ op: 'add', path: '/spec/actions', value: { 'trigger-push-build': 'main' } }],
+    });
+  });
+
+  it('replaces an existing trigger-push-build action', () => {
+    const component = {
+      metadata: { name: 'human-resources', namespace: 'test-ns' },
+      spec: { actions: { 'trigger-push-build': 'old' } },
+    } as ComponentKind;
+
+    void triggerVersionPushBuild(component, '1.0');
+
+    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
+      model: ComponentModelV2,
+      queryOptions: { name: 'human-resources', ns: 'test-ns' },
+      patches: [{ op: 'add', path: '/spec/actions/trigger-push-build', value: '1.0' }],
+    });
+  });
+
   it('should start a new simple build when PAC is not enabled', () => {
     const createComponent = (buildState: string | undefined): ComponentKind => {
       const result = {
@@ -102,36 +132,6 @@ describe('component-utils', () => {
           value: BuildRequest.triggerPACBuild,
         },
       ],
-    });
-  });
-
-  it('sets trigger-push-build to the component version', () => {
-    const component = {
-      metadata: { name: 'api', namespace: 'test-ns' },
-      spec: { actions: { 'create-pipeline-configuration-pr': { version: 'main' } } },
-    } as ComponentKind;
-
-    void triggerVersionPushBuild(component, 'main');
-
-    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
-      model: ComponentModelV2,
-      queryOptions: { name: 'api', ns: 'test-ns' },
-      patches: [{ op: 'add', path: '/spec/actions/trigger-push-build', value: 'main' }],
-    });
-  });
-
-  it('creates spec.actions when requesting the first version push build', () => {
-    const component = {
-      metadata: { name: 'api', namespace: 'test-ns' },
-      spec: {},
-    } as ComponentKind;
-
-    void triggerVersionPushBuild(component, 'release');
-
-    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
-      model: ComponentModelV2,
-      queryOptions: { name: 'api', ns: 'test-ns' },
-      patches: [{ op: 'add', path: '/spec/actions', value: { 'trigger-push-build': 'release' } }],
     });
   });
 

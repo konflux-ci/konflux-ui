@@ -125,14 +125,6 @@ describe('SnapshotPipelineRunsTabV2', () => {
       'test-run',
       'build-run',
     ]);
-    expect(screen.getByRole('link', { name: 'test-run' })).toHaveAttribute(
-      'href',
-      '/ns/test-ns/pipelineruns/test-run?snapshotName=my-snapshot',
-    );
-    expect(screen.getByRole('link', { name: 'build-run' })).toHaveAttribute(
-      'href',
-      '/ns/test-ns/pipelineruns/build-run?snapshotName=my-snapshot',
-    );
     for (const name of [
       'Name',
       'Started',

@@ -151,19 +151,6 @@ describe('component group pipeline run filtering', () => {
     expect(runs).toEqual(original);
   });
 
-  it('keeps a revised-model run identified by the build component label and version annotation', () => {
-    const revised = run('revised-build');
-    revised.metadata.labels = {
-      [PipelineRunLabel.BUILD_COMPONENT]: 'frontend',
-      [PipelineRunLabel.PIPELINE_TYPE_KONFLUX]: PipelineRunType.BUILD,
-    };
-    revised.metadata.annotations = { [PipelineRunLabel.BUILD_VERSION_ANNOTATION]: 'main' };
-
-    expect(
-      filterPipelineRunsByComponentVersions([revised], getComponentGroupVersionMap(components)),
-    ).toEqual([revised]);
-  });
-
   it('rejects missing labels and returns no runs for an empty group', () => {
     const runs = [
       run('missing-version', 'frontend'),

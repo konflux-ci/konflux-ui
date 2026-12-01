@@ -133,7 +133,7 @@ describe('ComponentGroupPipelineRunsTab', () => {
     expect(screen.getByRole('grid', { name: 'Pipeline runs' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'component-build' })).toHaveAttribute(
       'href',
-      '/ns/test-ns/pipelineruns/component-build?groupName=test-group',
+      '/ns/test-ns/pipelineruns/component-build',
     );
     expect(screen.getByRole('link', { name: 'integration-test' })).toBeInTheDocument();
     for (const header of [
@@ -345,7 +345,7 @@ describe('ComponentGroupPipelineRunsTab', () => {
     renderTab('?type=%5B%22final%22%5D');
     expect(screen.getByText('No results found')).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Clear all filters' })[0]);
-    expect(mockUsePipelineRuns).toHaveBeenCalledWith(
+    expect(mockUsePipelineRuns).toHaveBeenLastCalledWith(
       'test-ns',
       expect.objectContaining({
         selector: {

@@ -4,13 +4,17 @@ import { renderHook, act } from '@testing-library/react-hooks';
 import { DataState, testPipelineRuns } from '~/__data__/pipelinerun-data';
 import { TrackEvents } from '~/analytics';
 import { downloadYaml } from '~/utils/common-utils';
-import { PipelineRunEventType, PipelineRunLabel, runStatus } from '../../../../consts/pipelinerun';
+import {
+  PipelineRunEventType,
+  PipelineRunLabel,
+  PipelineRunType,
+  runStatus,
+} from '../../../../consts/pipelinerun';
 import { useComponent } from '../../../../hooks/useComponents';
 import { useComponentV2 } from '../../../../hooks/useComponentsV2';
 import { useSnapshot } from '../../../../hooks/useSnapshots';
 import { k8sQueryGetResource } from '../../../../k8s';
-import { ComponentModel, ComponentModelV2 } from '../../../../models';
-import { ComponentKind, PipelineRunKind } from '../../../../types';
+import { PipelineRunKind } from '../../../../types';
 import { startNewBuild, triggerVersionPushBuild } from '../../../../utils/component-utils';
 import { useAccessReviewForModel } from '../../../../utils/rbac';
 import { createK8sWatchResourceMock } from '../../../../utils/test-utils';
@@ -47,16 +51,16 @@ jest.mock('../../../../utils/component-utils', () => {
   };
 });
 
+jest.mock('../../../../hooks/useComponentsV2', () => ({
+  useComponentV2: jest.fn(() => [undefined, true, undefined]),
+}));
+
 jest.mock('../../../../hooks/useSnapshots', () => ({
   useSnapshot: jest.fn(),
 }));
 
 jest.mock('../../../../hooks/useComponents', () => ({
   useComponent: jest.fn(),
-}));
-
-jest.mock('../../../../hooks/useComponentsV2', () => ({
-  useComponentV2: jest.fn(() => [null, true, { code: 404 }]),
 }));
 
 jest.mock('~/analytics/hooks', () => ({
@@ -176,7 +180,6 @@ describe('usePipelinerunActions', () => {
     mockUseSnapshots.mockReturnValue([{ metadata: { name: 'snp1' } }, true]);
     mockWatchResource.mockReturnValue([[], false]);
     useComponentMock.mockReturnValue([mockComponent, true]);
-    useComponentV2Mock.mockReturnValue([null, true, { code: 404 }]);
   });
 
   it('should contain enabled actions', () => {
@@ -615,10 +618,6 @@ describe('usePipelinerunActionsLazy', () => {
 describe('usePipelinererunAction', () => {
   let navigateMock: jest.Mock;
 
-  beforeEach(() => {
-    useComponentV2Mock.mockReturnValue([null, true, { code: 404 }]);
-  });
-
   it('disables rerun when the pipeline run has no labels', () => {
     useComponentMock.mockReturnValue([undefined, true, undefined]);
     const { result } = renderHook(() =>
@@ -628,6 +627,91 @@ describe('usePipelinererunAction', () => {
       }),
     );
     expect(result.current.isDisabled).toBe(true);
+  });
+
+  it('requests trigger-push-build for the version identified by the pipeline run', async () => {
+    useAccessReviewForModelMock.mockReturnValue([true, true]);
+    const revisedComponent = {
+      ...mockComponent,
+      spec: {
+        ...mockComponent.spec,
+        source: { versions: [{ name: 'main', revision: 'abc' }] },
+      },
+    };
+    useComponentMock.mockReturnValue([undefined, true, { code: 404 }]);
+    useComponentV2Mock.mockReturnValue([revisedComponent, true, undefined]);
+    const run = {
+      metadata: {
+        name: 'build-1',
+        labels: {
+          [PipelineRunLabel.PIPELINE_TYPE_KONFLUX]: PipelineRunType.BUILD,
+          [PipelineRunLabel.BUILD_COMPONENT]: 'human-resources',
+          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+        },
+        annotations: {
+          [PipelineRunLabel.BUILD_VERSION_ANNOTATION]: 'main',
+        },
+      },
+    } as unknown as PipelineRunKind;
+
+    const { result } = renderHook(() => usePipelinererunAction(run, '/activity'));
+
+    expect(result.current.isDisabled).toBe(false);
+    await act(async () => result.current.cta());
+    expect(triggerVersionPushBuild).toHaveBeenCalledWith(revisedComponent, 'main');
+    expect(startNewBuild).not.toHaveBeenCalled();
+  });
+
+  it('keeps pull request build reruns on /retest guidance', () => {
+    useAccessReviewForModelMock.mockReturnValue([true, true]);
+    useComponentV2Mock.mockReturnValue([
+      {
+        ...mockComponent,
+        spec: {
+          ...mockComponent.spec,
+          source: { versions: [{ name: 'main', revision: 'abc' }] },
+        },
+      },
+      true,
+      undefined,
+    ]);
+    const { result } = renderHook(() =>
+      usePipelinererunAction({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE_KONFLUX]: PipelineRunType.BUILD,
+            [PipelineRunLabel.BUILD_COMPONENT]: 'human-resources',
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PULL,
+          },
+          annotations: { [PipelineRunLabel.BUILD_VERSION_ANNOTATION]: 'main' },
+        },
+      } as unknown as PipelineRunKind),
+    );
+
+    expect(result.current).toEqual(
+      expect.objectContaining({
+        isDisabled: true,
+        disabledTooltip:
+          'To rerun the build pipeline for the latest commit in this PR, comment `/retest` on the pull request',
+      }),
+    );
+  });
+
+  it('leaves unsupported run types unavailable', () => {
+    useAccessReviewForModelMock.mockReturnValue([true, true]);
+    const { result } = renderHook(() =>
+      usePipelinererunAction({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE_KONFLUX]: PipelineRunType.RELEASE,
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+          },
+        },
+      } as unknown as PipelineRunKind),
+    );
+
+    expect(result.current.isDisabled).toBe(true);
+    expect(result.current.disabledTooltip).toBe('Cannot re-run pipeline run for the type release');
   });
 
   it('returns to the supplied destination after rerunning a build without an application', async () => {
@@ -654,157 +738,15 @@ describe('usePipelinererunAction', () => {
     expect(navigateMock).toHaveBeenCalledWith('/ns/test-ns/components/api/activity/pipelineruns');
   });
 
-  const revisedComponent = {
-    ...mockComponent,
-    spec: {
-      ...mockComponent.spec,
-      source: { versions: [{ name: 'main', revision: 'main' }] },
-    },
-  } as ComponentKind;
-
-  it('requests a version push build from the revised component when the old API has none', async () => {
-    jest.mocked(startNewBuild).mockClear();
-    jest.mocked(triggerVersionPushBuild).mockClear();
-    useAccessReviewForModelMock.mockReturnValue([true, true]);
-    useComponentV2Mock.mockReturnValue([revisedComponent, true]);
-    useComponentMock.mockReturnValue([null, true, { code: 404 }]);
-    const run = {
-      metadata: {
-        name: 'build-1',
-        labels: {
-          [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
-          [PipelineRunLabel.COMPONENT]: 'human-resources',
-          [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-        },
-      },
-      status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-    } as unknown as PipelineRunKind;
-
-    const { result } = renderHook(() => usePipelinererunAction(run));
-    expect(result.current.isDisabled).toBe(false);
-    await act(async () => result.current.cta());
-
-    expect(triggerVersionPushBuild).toHaveBeenCalledWith(revisedComponent, 'main');
-    expect(startNewBuild).not.toHaveBeenCalled();
-  });
-
-  it('requests a version push build and returns to the component activity list', async () => {
-    jest.mocked(startNewBuild).mockClear();
-    jest.mocked(triggerVersionPushBuild).mockClear();
-    useAccessReviewForModelMock.mockReturnValue([true, true]);
-    useComponentMock.mockReturnValue([revisedComponent, true]);
-    mockUseLocation.mockReturnValue(createMockLocation('/ns/test-ns/pipelineruns/build-1'));
-    const run = {
-      metadata: {
-        name: 'build-1',
-        labels: {
-          [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
-          [PipelineRunLabel.COMPONENT]: 'human-resources',
-          [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-        },
-      },
-      status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-    } as unknown as PipelineRunKind;
-
-    const { result } = renderHook(() => usePipelinererunAction(run));
-    expect(result.current.isDisabled).toBe(false);
-    await act(async () => result.current.cta());
-
-    expect(triggerVersionPushBuild).toHaveBeenCalledWith(revisedComponent, 'main');
-    expect(startNewBuild).not.toHaveBeenCalled();
-    expect(navigateMock).toHaveBeenCalledWith(
-      '/ns/test-ns/components/human-resources/activity/pipelineruns',
-    );
-  });
-
-  it('stays on the component page after requesting a version push build', async () => {
-    jest.mocked(triggerVersionPushBuild).mockClear();
-    useAccessReviewForModelMock.mockReturnValue([true, true]);
-    useComponentMock.mockReturnValue([revisedComponent, true]);
-    mockUseLocation.mockReturnValue(
-      createMockLocation(
-        '/ns/test-ns/components/human-resources/versions/main/activity/pipelineruns',
-      ),
-    );
-    const run = {
-      metadata: {
-        labels: {
-          [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
-          [PipelineRunLabel.COMPONENT]: 'human-resources',
-          [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-        },
-      },
-      status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-    } as unknown as PipelineRunKind;
-
-    const { result } = renderHook(() => usePipelinererunAction(run));
-    await act(async () => result.current.cta());
-
-    expect(triggerVersionPushBuild).toHaveBeenCalledWith(revisedComponent, 'main');
-    expect(navigateMock).not.toHaveBeenCalled();
-  });
-
-  it('disables build rerun when the revised component has no matching version', () => {
-    useAccessReviewForModelMock.mockReturnValue([true, true]);
-    useComponentMock.mockReturnValue([revisedComponent, true]);
-    const { result } = renderHook(() =>
-      usePipelinererunAction({
-        metadata: {
-          labels: {
-            [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
-            [PipelineRunLabel.COMPONENT_VERSION]: 'deleted',
-          },
-        },
-        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-      } as unknown as PipelineRunKind),
-    );
-
-    expect(result.current).toEqual(
-      expect.objectContaining({
-        isDisabled: true,
-        disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
-      }),
-    );
-  });
-
-  it('returns an integration test rerun to the snapshot application when no redirect path is set', async () => {
-    useAccessReviewForModelMock.mockReturnValue([true, true]);
-    mockUseSnapshots.mockReturnValue([
-      { metadata: { name: 'snp1', namespace: 'test-ns' }, spec: { application: 'test-app' } },
-      true,
-      null,
-    ]);
-    mockUseLocation.mockReturnValue(createMockLocation('/ns/test-ns/pipelineruns/test-1'));
-    const run = {
-      metadata: {
-        labels: {
-          [PipelineRunLabel.PIPELINE_TYPE]: 'test',
-          [PipelineRunLabel.SNAPSHOT]: 'snp1',
-          [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
-          [PipelineRunLabel.COMPONENT_GROUP]: 'checkout',
-        },
-      },
-      status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-    } as unknown as PipelineRunKind;
-
-    const { result } = renderHook(() => usePipelinererunAction(run));
-    await act(async () => result.current.cta());
-
-    expect(navigateMock).toHaveBeenCalledWith(
-      '/ns/test-ns/applications/test-app/activity/pipelineruns',
-    );
-  });
-
   beforeEach(() => {
     navigateMock = jest.fn();
     trackEventMock = jest.fn();
     useTrackAnalyticsEventMock.mockReturnValue(trackEventMock);
     useNavigateMock.mockImplementation(() => navigateMock);
     mockUseSnapshots.mockReturnValue([[{ metadata: { name: 'snp1' } }], true, null]);
+    useComponentV2Mock.mockReturnValue([undefined, true, undefined]);
+    (startNewBuild as jest.Mock).mockClear();
+    (triggerVersionPushBuild as jest.Mock).mockClear();
   });
 
   it('should contain disabled rerurn action & tooltip for build plr without access', () => {
@@ -825,48 +767,6 @@ describe('usePipelinererunAction', () => {
     );
 
     expect(action.cta).toBeDefined();
-  });
-
-  it('enables a build rerun when the user can patch the component but not a snapshot', () => {
-    mockRerunPatchAccess({ component: true, snapshot: false });
-    useComponentMock.mockReturnValue([revisedComponent, true]);
-    const { result } = renderHook(() =>
-      usePipelinererunAction({
-        metadata: {
-          labels: {
-            [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
-            [PipelineRunLabel.COMPONENT]: 'human-resources',
-            [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-          },
-        },
-        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-      } as unknown as PipelineRunKind),
-    );
-
-    expect(result.current).toEqual(
-      expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
-    );
-  });
-
-  it('enables a test rerun when the user can patch the snapshot but not a component', () => {
-    mockRerunPatchAccess({ component: false, snapshot: true });
-    const { result } = renderHook(() =>
-      usePipelinererunAction({
-        metadata: {
-          labels: {
-            [PipelineRunLabel.PIPELINE_TYPE]: 'test',
-            [PipelineRunLabel.SNAPSHOT]: 'snp1',
-            [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
-          },
-        },
-        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-      } as unknown as PipelineRunKind),
-    );
-
-    expect(result.current).toEqual(
-      expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
-    );
   });
 
   it('should contain enabled rerun action & tooltip for test plr', () => {
@@ -1460,6 +1360,48 @@ describe('usePipelinererunAction', () => {
       expect(navigateMock).toHaveBeenCalled();
     });
   });
+
+  it('enables a build rerun when the user can patch the component but not a snapshot', () => {
+    mockRerunPatchAccess({ component: true, snapshot: false });
+    useComponentMock.mockReturnValue([mockComponent, true]);
+    const { result } = renderHook(() =>
+      usePipelinererunAction({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE]: 'build',
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+            [PipelineRunLabel.COMPONENT]: 'human-resources',
+          },
+        },
+        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
+      } as unknown as PipelineRunKind),
+    );
+
+    expect(result.current).toEqual(
+      expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
+    );
+  });
+
+  it('enables a test rerun when the user can patch the snapshot but not a component', () => {
+    mockRerunPatchAccess({ component: false, snapshot: true });
+    mockUseSnapshots.mockReturnValue([{ metadata: { name: 'snp1' } }, true]);
+    const { result } = renderHook(() =>
+      usePipelinererunAction({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE]: 'test',
+            [PipelineRunLabel.SNAPSHOT]: 'snp1',
+            [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+          },
+        },
+        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
+      } as unknown as PipelineRunKind),
+    );
+
+    expect(result.current).toEqual(
+      expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
+    );
+  });
 });
 
 describe('useStopCancelActionsLazy', () => {
@@ -1720,7 +1662,7 @@ describe('useRerunActionLazy', () => {
         status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
       } as unknown as PipelineRunKind;
 
-      k8sQueryGetResourceMock.mockRejectedValue(new Error('Component not found'));
+      k8sQueryGetResourceMock.mockRejectedValueOnce(new Error('Component not found'));
 
       const { result } = renderHook(() => useRerunActionLazy(pipelineRun));
 
@@ -1741,14 +1683,11 @@ describe('useRerunActionLazy', () => {
       );
 
       // verify component fetch was attempted
-      expect(k8sQueryGetResourceMock).toHaveBeenNthCalledWith(1, {
-        model: ComponentModelV2,
+      expect(k8sQueryGetResourceMock).toHaveBeenCalledWith({
+        model: expect.any(Object),
         queryOptions: { ns: 'test-ns', name: 'test-component' },
       });
-      expect(k8sQueryGetResourceMock).toHaveBeenNthCalledWith(2, {
-        model: ComponentModel,
-        queryOptions: { ns: 'test-ns', name: 'test-component' },
-      });
+      expect(k8sQueryGetResourceMock).toHaveBeenCalledTimes(1);
     });
 
     it('should catch 404 error when component is not found', async () => {
@@ -1766,7 +1705,7 @@ describe('useRerunActionLazy', () => {
 
       const httpError = new Error('Not Found') as Error & { code?: number };
       httpError.code = 404;
-      k8sQueryGetResourceMock.mockRejectedValue(httpError);
+      k8sQueryGetResourceMock.mockRejectedValueOnce(httpError);
 
       const { result } = renderHook(() => useRerunActionLazy(pipelineRun));
 
@@ -1820,89 +1759,28 @@ describe('useRerunActionLazy', () => {
 
       // verify component fetch was called successfully
       expect(k8sQueryGetResourceMock).toHaveBeenCalledWith({
-        model: ComponentModelV2,
+        model: expect.any(Object),
         queryOptions: { ns: 'test-ns', name: 'test-component' },
       });
     });
-
-    it('requests a version push build for a revised component', async () => {
-      const component = {
-        ...mockComponent,
-        spec: {
-          ...mockComponent.spec,
-          source: { versions: [{ name: 'main', revision: 'main' }] },
-        },
-      };
-      const pipelineRun = {
-        metadata: {
-          labels: {
-            [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-            [PipelineRunLabel.COMPONENT]: 'test-component',
-            [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
-          },
-        },
-        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-      } as unknown as PipelineRunKind;
-      k8sQueryGetResourceMock.mockResolvedValueOnce(component);
-      useNavigateMock.mockReturnValue(jest.fn());
-
-      const { result } = renderHook(() => useRerunActionLazy(pipelineRun));
-      await act(async () => {
-        result.current[1](true);
-        await Promise.resolve();
-      });
-
-      await act(async () => {
-        await (result.current[0][0].cta as () => Promise<void>)();
-      });
-
-      expect(triggerVersionPushBuild).toHaveBeenCalledWith(component, 'main');
-      expect(startNewBuild).not.toHaveBeenCalled();
-    });
-  });
-
-  it('shows the retest message for a GitLab merge request build', async () => {
-    const pipelineRun = {
-      metadata: {
-        labels: {
-          [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.MERGE_REQUEST,
-        },
-      },
-      status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-    } as unknown as PipelineRunKind;
-
-    const { result } = renderHook(() => useRerunActionLazy(pipelineRun));
-    await act(async () => {
-      result.current[1](true);
-      await Promise.resolve();
-    });
-
-    expect(result.current[0][0]).toEqual(
-      expect.objectContaining({
-        disabled: true,
-        disabledTooltip:
-          'To rerun the build pipeline for the latest commit in this PR, comment `/retest` on the pull request',
-      }),
-    );
   });
 
   it('enables a build rerun when the user can patch the component but not a snapshot', async () => {
     mockRerunPatchAccess({ component: true, snapshot: false });
-    k8sQueryGetResourceMock.mockResolvedValueOnce(mockComponent);
-    const pipelineRun = {
-      metadata: {
-        labels: {
-          [PipelineRunLabel.PIPELINE_TYPE]: 'build',
-          [PipelineRunLabel.COMPONENT]: 'test-component',
-          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+    k8sQueryGetResourceMock.mockResolvedValue(mockComponent);
+    const { result } = renderHook(() =>
+      useRerunActionLazy({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE]: 'build',
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+            [PipelineRunLabel.COMPONENT]: 'test-component',
+          },
         },
-      },
-      status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-    } as unknown as PipelineRunKind;
+        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
+      } as unknown as PipelineRunKind),
+    );
 
-    const { result } = renderHook(() => useRerunActionLazy(pipelineRun));
     await act(async () => {
       result.current[1](true);
       await Promise.resolve();
@@ -1915,19 +1793,20 @@ describe('useRerunActionLazy', () => {
 
   it('enables a test rerun when the user can patch the snapshot but not a component', async () => {
     mockRerunPatchAccess({ component: false, snapshot: true });
-    k8sQueryGetResourceMock.mockResolvedValueOnce(mockSnapshot);
-    const pipelineRun = {
-      metadata: {
-        labels: {
-          [PipelineRunLabel.PIPELINE_TYPE]: 'test',
-          [PipelineRunLabel.SNAPSHOT]: 'snp1',
-          [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+    k8sQueryGetResourceMock.mockResolvedValue(mockSnapshot);
+    const { result } = renderHook(() =>
+      useRerunActionLazy({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE]: 'test',
+            [PipelineRunLabel.SNAPSHOT]: 'snp1',
+            [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+          },
         },
-      },
-      status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
-    } as unknown as PipelineRunKind;
+        status: { conditions: [{ type: 'Succeeded', status: runStatus.Running }] },
+      } as unknown as PipelineRunKind),
+    );
 
-    const { result } = renderHook(() => useRerunActionLazy(pipelineRun));
     await act(async () => {
       result.current[1](true);
       await Promise.resolve();
@@ -1935,6 +1814,67 @@ describe('useRerunActionLazy', () => {
 
     expect(result.current[0][0]).toEqual(
       expect.objectContaining({ disabled: false, disabledTooltip: null }),
+    );
+  });
+
+  it('requests trigger-push-build for the pipeline run version and keeps other build types unavailable', async () => {
+    useAccessReviewForModelMock.mockReturnValue([true, true]);
+    const revisedComponent = {
+      ...mockComponent,
+      spec: {
+        ...mockComponent.spec,
+        actions: { 'trigger-push-build': 'previous' },
+        source: { versions: [{ name: '1.0', revision: 'def' }] },
+      },
+    };
+    k8sQueryGetResourceMock.mockResolvedValueOnce(revisedComponent);
+    const run = {
+      metadata: {
+        labels: {
+          [PipelineRunLabel.PIPELINE_TYPE_KONFLUX]: PipelineRunType.BUILD,
+          [PipelineRunLabel.BUILD_COMPONENT]: 'human-resources',
+          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+          [PipelineRunLabel.APPLICATION]: 'test-app',
+        },
+        annotations: { [PipelineRunLabel.BUILD_VERSION_ANNOTATION]: '1.0' },
+      },
+    } as unknown as PipelineRunKind;
+
+    const { result } = renderHook(() => useRerunActionLazy(run));
+    await act(async () => {
+      result.current[1](true);
+      await Promise.resolve();
+    });
+
+    expect(k8sQueryGetResourceMock).toHaveBeenCalledWith({
+      model: expect.objectContaining({ apiGroup: 'konflux-ci.dev' }),
+      queryOptions: { ns: 'test-ns', name: 'human-resources' },
+    });
+    await act(async () => {
+      await (result.current[0][0].cta as () => Promise<void>)();
+    });
+    expect(triggerVersionPushBuild).toHaveBeenCalledWith(revisedComponent, '1.0');
+    expect(startNewBuild).not.toHaveBeenCalled();
+
+    const unsupported = renderHook(() =>
+      useRerunActionLazy({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.TENANT,
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+          },
+        },
+      } as unknown as PipelineRunKind),
+    );
+    await act(async () => {
+      unsupported.result.current[1](true);
+      await Promise.resolve();
+    });
+    expect(unsupported.result.current[0][0]).toEqual(
+      expect.objectContaining({
+        disabled: true,
+        disabledTooltip: 'Cannot re-run pipeline run for the type tenant',
+      }),
     );
   });
 });
@@ -2039,7 +1979,6 @@ describe('usePipelineRunDetailsPageActions', () => {
     useNavigateMock.mockImplementation(() => navigateMock);
     useAccessReviewForModelMock.mockReturnValue([true, true]);
     useComponentMock.mockReturnValue([mockComponent, true]);
-    useComponentV2Mock.mockReturnValue([null, true, { code: 404 }]);
     mockUseSnapshots.mockReturnValue([{ metadata: { name: 'snp1' } }, true]);
     mockUseLocation.mockReturnValue({
       pathname: '/ns/test-ns',

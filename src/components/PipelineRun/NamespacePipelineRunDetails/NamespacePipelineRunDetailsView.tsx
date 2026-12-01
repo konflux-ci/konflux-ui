@@ -23,14 +23,7 @@ const NamespacePipelineRunDetailsView = () => {
     workspaceName: namespace,
     pipelineRunName,
   });
-  const searchParams = new URLSearchParams(location.search);
-  const integrationTestName = searchParams.get('integrationTestName') ?? '';
-  const snapshotName = searchParams.get('snapshotName') ?? '';
-  const groupName = searchParams.get('groupName') ?? '';
-  const versionName = searchParams.get('version') ?? '';
-  const breadcrumbs = run
-    ? getPipelineRunBreadcrumbs(run, integrationTestName, snapshotName, groupName, versionName)
-    : undefined;
+  const breadcrumbs = run ? getPipelineRunBreadcrumbs(run) : undefined;
   const actions = usePipelineRunDetailsPageActions(run, breadcrumbs?.[2]?.path ?? baseURL);
   const status = loaded && run && !error ? pipelineRunStatus(run) : null;
   useStatusOnFavicon(status);

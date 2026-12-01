@@ -1,10 +1,6 @@
+import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { PipelineRunKind } from '~/types';
-import {
-  getPipelineRunComponentName,
-  getPipelineRunType,
-  getPipelineRunVersion,
-  pipelineRunStatus,
-} from '~/utils/pipeline-utils';
+import { pipelineRunStatus } from '~/utils/pipeline-utils';
 import { textMatch } from '~/utils/text-filter-utils';
 
 export type PipelineRunsFilterState = {
@@ -24,13 +20,14 @@ export const filterPipelineRuns = (
 
   return pipelineRuns
     .filter((plr) => {
-      const runType = getPipelineRunType(plr);
+      const runType = plr?.metadata.labels[PipelineRunLabel.PIPELINE_TYPE];
       return (
         textMatch(plr.metadata.name, name) &&
-        (!componentName || textMatch(getPipelineRunComponentName(plr), componentName)) &&
+        (!componentName ||
+          textMatch(plr.metadata.labels?.[PipelineRunLabel.COMPONENT], componentName)) &&
         (!status?.length || status.includes(pipelineRunStatus(plr))) &&
         (!type?.length || type.includes(runType)) &&
-        (!version || textMatch(getPipelineRunVersion(plr), version))
+        (!version || textMatch(plr?.metadata.labels[PipelineRunLabel.COMPONENT_VERSION], version))
       );
     })
     .filter((plr) => !customFilter || customFilter(plr));

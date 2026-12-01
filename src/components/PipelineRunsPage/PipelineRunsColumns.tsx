@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Skeleton, Tooltip } from '@patternfly/react-core';
 import { ClipboardCheckIcon } from '@patternfly/react-icons/dist/esm/icons/clipboard-check-icon';
 import { ExclamationTriangleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
@@ -17,7 +17,6 @@ import {
 import { usePipelineRunTestOutputResult } from '~/hooks/usePipelineRunTestOutputResult';
 import { useKarchScanResults } from '~/hooks/useScanResults';
 import { COMPONENT_DETAILS_PATH } from '~/routes/paths';
-import { RouterParams } from '~/routes/utils';
 import ActionMenu from '~/shared/components/action-menu/ActionMenu';
 import { Duration } from '~/shared/components/duration';
 import { ColumnDefinition } from '~/shared/components/TableV2';
@@ -26,11 +25,7 @@ import { PipelineRunKind } from '~/types';
 import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
-import {
-  getPipelineRunComponentName,
-  getPipelineRunType,
-  pipelineRunStatus,
-} from '~/utils/pipeline-utils';
+import { pipelineRunStatus } from '~/utils/pipeline-utils';
 import { PLRStatus } from '~/utils/plr-status-config';
 import PipelineRunStatusCell from './PipelineRunStatus';
 
@@ -59,7 +54,7 @@ const PipelineRunAttestation: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => 
 };
 
 const shouldShowScanResults = (plr: PipelineRunKind): boolean =>
-  getPipelineRunType(plr) === PipelineRunType.BUILD &&
+  plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD &&
   !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr)) &&
   plr.status?.completionTime !== undefined;
 
@@ -107,28 +102,6 @@ const ActionCell: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => {
   return <ActionMenu actions={actions} onOpen={onOpen} />;
 };
 
-const PipelineRunNameCell: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => {
-  const { integrationTestName, groupName, snapshotName } = useParams<RouterParams>();
-  const pipelineRunName = plr.metadata?.name ?? '';
-  const isFinished = !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr));
-  const applicationName = plr.metadata?.labels?.[PipelineRunLabel.APPLICATION];
-  let query = '';
-  if (integrationTestName) {
-    query = `?integrationTestName=${encodeURIComponent(integrationTestName)}`;
-  } else if (groupName && snapshotName) {
-    query = `?snapshotName=${encodeURIComponent(snapshotName)}`;
-  } else if (groupName && !applicationName) {
-    query = `?groupName=${encodeURIComponent(groupName)}`;
-  }
-
-  return (
-    <>
-      <Link to={`${getPipelineRunDetailsPath(plr)}${query}`}>{pipelineRunName}</Link>
-      {isFinished && <PipelineRunAttestation plr={plr} />}
-    </>
-  );
-};
-
 export const plrNameColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'name',
   header: 'Name',
@@ -137,7 +110,17 @@ export const plrNameColumn: ColumnDefinition<PipelineRunKind> = {
   nonHidable: true,
   sortable: true,
   size: 3,
-  cell: (info) => <PipelineRunNameCell plr={info.row.original} />,
+  cell: (info) => {
+    const plr = info.row.original;
+    const pipelineRunName = plr.metadata?.name ?? '';
+    const isFinished = !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr));
+    return (
+      <>
+        <Link to={getPipelineRunDetailsPath(plr)}>{pipelineRunName}</Link>
+        {isFinished && <PipelineRunAttestation plr={plr} />}
+      </>
+    );
+  },
 };
 
 export const plrStartedColumn: ColumnDefinition<PipelineRunKind> = {
@@ -202,7 +185,7 @@ export const plrTestOutputColumn: ColumnDefinition<PipelineRunKind> = {
 export const plrTypeColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'type',
   header: 'Type',
-  accessorFn: (row) => getPipelineRunType(row) ?? '',
+  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => <>{capitalize(info.getValue() as string) || '-'}</>,
@@ -211,12 +194,12 @@ export const plrTypeColumn: ColumnDefinition<PipelineRunKind> = {
 export const plrComponentColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'component',
   header: 'Component',
-  accessorFn: (row) => getPipelineRunComponentName(row) ?? '',
+  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.COMPONENT] ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => {
     const plr = info.row.original;
-    const componentName = getPipelineRunComponentName(plr);
+    const componentName = plr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
     const applicationName = plr.metadata?.labels?.[PipelineRunLabel.APPLICATION];
     const namespace = plr.metadata?.namespace ?? '';
     if (!componentName) {
