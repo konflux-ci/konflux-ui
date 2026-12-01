@@ -17,7 +17,7 @@ roles:
 agents:
     - name: triage
       source: harness/triage.yaml
-      trigger: event.entity.kind == "work_item" && event.transition.kind == "comment_added" && has(event.transition.comment.command) && event.transition.comment.command == "/fs-triage" && event.actor.kind == "human"
+      trigger: event.transition.kind == "comment_added" && has(event.transition.comment.command) && event.transition.comment.command == "/fs-triage" && event.actor.kind == "human"
     - name: code
       source: harness/code.yaml
     - name: review
