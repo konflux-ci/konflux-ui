@@ -34,3 +34,4 @@ Use these links to find guidance for the work at hand. Read only the relevant do
 | [Status registry](./status-registry.md) | Configuring status display, filters, or mappings |
 | [E2E coverage](./e2e-coverage.md) | Measuring Cypress coverage through Istanbul |
 | [E2E test documentation](../e2e-tests/test-docs/README.md) | Writing test purposes, status markers, or doc-first E2E tests |
+| [Architecture decision records](./adr/) | Understanding past architectural decisions and their context |

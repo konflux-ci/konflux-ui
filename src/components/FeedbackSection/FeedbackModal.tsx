@@ -28,6 +28,12 @@ export interface SubmitClicked {
   submitClicked: boolean;
 }
 
+const bugDescriptionTooltip =
+  'Please include steps to reproduce, expected vs actual behavior, and any relevant environment details e.g. browser, OS';
+
+const featureDescriptionTooltip =
+  'Describe the desired outcome, who would benefit, and any examples or context that would help evaluate the request';
+
 const FeedbackModal: React.FC<React.PropsWithChildren<ComponentProps>> = ({ onClose }) => {
   const [currentSection, setCurrentSection] = React.useState<FeedbackSections>(
     FeedbackSections.BeginningSection,
@@ -114,6 +120,7 @@ const FeedbackModal: React.FC<React.PropsWithChildren<ComponentProps>> = ({ onCl
                 </>
               }
               isAdditionalInfo
+              descriptionTooltip={bugDescriptionTooltip}
             />
           )}
           {currentSection === FeedbackSections.FeatureSection && (
@@ -123,6 +130,7 @@ const FeedbackModal: React.FC<React.PropsWithChildren<ComponentProps>> = ({ onCl
               onBack={onBack}
               heading="Request a new feature"
               description="Please provide detailed description of the feature"
+              descriptionTooltip={featureDescriptionTooltip}
               onSubmit={handleFeatureSubmit}
             />
           )}
