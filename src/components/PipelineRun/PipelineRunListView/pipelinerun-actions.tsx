@@ -53,14 +53,23 @@ const pipelineRunType = (pipelineRun?: PipelineRunKind): string | undefined =>
 const isRevisedComponent = (component?: ComponentKind | null): boolean =>
   Boolean(component?.spec?.source?.versions?.length);
 
-const versionIsCurrent = (component: ComponentKind | null | undefined, version?: string): boolean =>
-  !isRevisedComponent(component) ||
+const isKonfluxComponent = (component?: ComponentKind | null): boolean =>
+  Boolean(component?.apiVersion?.startsWith(`${ComponentModelV2.apiGroup}/`));
+
+const versionMatches = (component: ComponentKind | null | undefined, version?: string): boolean =>
   Boolean(version && component?.spec?.source?.versions?.some((item) => item.name === version));
 
-const requestCurrentSourceBuild = (component: ComponentKind, version?: string) =>
-  isRevisedComponent(component) && version
-    ? triggerVersionPushBuild(component, version)
-    : startNewBuild(component);
+const versionIsCurrent = (component: ComponentKind | null | undefined, version?: string): boolean =>
+  isKonfluxComponent(component)
+    ? versionMatches(component, version)
+    : !isRevisedComponent(component) || versionMatches(component, version);
+
+const requestCurrentSourceBuild = (component: ComponentKind, version?: string) => {
+  if (isKonfluxComponent(component) || isRevisedComponent(component)) {
+    return version ? triggerVersionPushBuild(component, version) : Promise.resolve();
+  }
+  return startNewBuild(component);
+};
 
 // [TODO]: remove this once Snapshot details page is added
 
@@ -112,13 +121,20 @@ export const usePipelinererunAction = (
   const [canPatchSnapshot] = useAccessReviewForModel(SnapshotModel, 'patch');
   const trackEvent = useTrackAnalyticsEvent();
 
-  const componentName = pipelineRunComponentName(pipelineRun);
   const version = pipelineRunVersionName(pipelineRun);
-  const [componentV1, componentV1Loaded, componentV1Error] = useComponent(namespace, componentName);
-  const [componentV2, componentV2Loaded, componentV2Error] = useComponentV2(namespace, componentName);
-  const component = isRevisedComponent(componentV2) ? componentV2 : componentV1;
-  const componentLoaded = componentV1Loaded && componentV2Loaded;
-  const componentError = component ? undefined : componentV1Error || componentV2Error;
+  const legacyName = pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+  const revisedName = pipelineRun?.metadata?.labels?.[PipelineRunLabel.BUILD_COMPONENT];
+  const [componentV1, componentV1Loaded, componentV1Error] = useComponent(
+    namespace,
+    legacyName ?? '',
+  );
+  const [componentV2, componentV2Loaded, componentV2Error] = useComponentV2(
+    namespace,
+    revisedName ?? '',
+  );
+  const component = revisedName ? componentV2 : componentV1;
+  const componentLoaded = revisedName ? componentV2Loaded : componentV1Loaded;
+  const componentError = component ? undefined : revisedName ? componentV2Error : componentV1Error;
 
   const snapShotLabel = pipelineRun?.metadata?.labels?.[PipelineRunLabel.SNAPSHOT];
   const status = pipelineRunStatus(pipelineRun);
@@ -331,8 +347,18 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
       let snapshot: Snapshot | null = null;
 
       if (runType === PipelineRunType.BUILD && isPushBuildType && componentName) {
+        const revisedName = labels[PipelineRunLabel.BUILD_COMPONENT];
         const legacyName = labels[PipelineRunLabel.COMPONENT];
-        if (legacyName) {
+        if (revisedName) {
+          try {
+            component = await k8sQueryGetResource<ComponentKind>({
+              model: ComponentModelV2,
+              queryOptions: { ns: namespace, name: revisedName },
+            });
+          } catch {
+            component = null;
+          }
+        } else if (legacyName) {
           try {
             component = await k8sQueryGetResource<ComponentKind>({
               model: ComponentModel,
@@ -340,20 +366,6 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
             });
           } catch {
             component = null;
-          }
-        }
-        const revisedName = labels[PipelineRunLabel.BUILD_COMPONENT];
-        if (revisedName && !isRevisedComponent(component)) {
-          try {
-            const revised = await k8sQueryGetResource<ComponentKind>({
-              model: ComponentModelV2,
-              queryOptions: { ns: namespace, name: revisedName },
-            });
-            if (isRevisedComponent(revised) || !component) {
-              component = revised;
-            }
-          } catch {
-            component = component ?? null;
           }
         }
       }

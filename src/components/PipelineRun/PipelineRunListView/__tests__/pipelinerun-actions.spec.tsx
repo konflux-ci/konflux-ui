@@ -662,6 +662,41 @@ describe('usePipelinererunAction', () => {
     expect(startNewBuild).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['with an empty versions list', { versions: [] }],
+    ['without versions', {}],
+  ])('disables build rerun for a versionless konflux component %s', (_label, source) => {
+    useAccessReviewForModelMock.mockReturnValue([true, true]);
+    const versionless = {
+      ...mockComponent,
+      apiVersion: 'konflux-ci.dev/v1alpha1',
+      spec: { ...mockComponent.spec, source },
+    };
+    useComponentMock.mockReturnValue([mockComponent, true, undefined]);
+    useComponentV2Mock.mockReturnValue([versionless, true, undefined]);
+    const { result } = renderHook(() =>
+      usePipelinererunAction({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE_KONFLUX]: PipelineRunType.BUILD,
+            [PipelineRunLabel.BUILD_COMPONENT]: 'human-resources',
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+          },
+          annotations: { [PipelineRunLabel.BUILD_VERSION_ANNOTATION]: 'main' },
+        },
+      } as unknown as PipelineRunKind),
+    );
+
+    expect(result.current).toEqual(
+      expect.objectContaining({
+        isDisabled: true,
+        disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+      }),
+    );
+    expect(startNewBuild).not.toHaveBeenCalled();
+    expect(triggerVersionPushBuild).not.toHaveBeenCalled();
+  });
+
   it('keeps pull request build reruns on /retest guidance', () => {
     useAccessReviewForModelMock.mockReturnValue([true, true]);
     useComponentV2Mock.mockReturnValue([
@@ -1361,6 +1396,41 @@ describe('usePipelinererunAction', () => {
     });
   });
 
+  it('reruns a legacy push build from the V1 component when a same-named V2 component exists', async () => {
+    useAccessReviewForModelMock.mockReturnValue([true, true]);
+    useComponentMock.mockReturnValue([mockComponent, true, undefined]);
+    useComponentV2Mock.mockReturnValue([
+      {
+        ...mockComponent,
+        apiVersion: 'konflux-ci.dev/v1alpha1',
+        spec: {
+          ...mockComponent.spec,
+          source: { versions: [{ name: 'main', revision: 'abc' }] },
+        },
+      },
+      true,
+      undefined,
+    ]);
+    const { result } = renderHook(() =>
+      usePipelinererunAction({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD,
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+            [PipelineRunLabel.COMPONENT]: 'human-resources',
+          },
+        },
+      } as unknown as PipelineRunKind),
+    );
+
+    expect(useComponentMock).toHaveBeenCalledWith('test-ns', 'human-resources');
+    expect(useComponentV2Mock).toHaveBeenCalledWith('test-ns', '');
+    expect(result.current.isDisabled).toBe(false);
+    await act(async () => result.current.cta());
+    expect(startNewBuild).toHaveBeenCalledWith(mockComponent);
+    expect(triggerVersionPushBuild).not.toHaveBeenCalled();
+  });
+
   it('enables a build rerun when the user can patch the component but not a snapshot', () => {
     mockRerunPatchAccess({ component: true, snapshot: false });
     useComponentMock.mockReturnValue([mockComponent, true]);
@@ -1815,6 +1885,50 @@ describe('useRerunActionLazy', () => {
     expect(result.current[0][0]).toEqual(
       expect.objectContaining({ disabled: false, disabledTooltip: null }),
     );
+  });
+
+  it('disables lazy build rerun for a versionless konflux component', async () => {
+    useAccessReviewForModelMock.mockReturnValue([true, true]);
+    k8sQueryGetResourceMock.mockResolvedValueOnce({
+      ...mockComponent,
+      apiVersion: 'konflux-ci.dev/v1alpha1',
+      spec: { ...mockComponent.spec, source: { versions: [] } },
+    });
+    const { result } = renderHook(() =>
+      useRerunActionLazy({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE_KONFLUX]: PipelineRunType.BUILD,
+            [PipelineRunLabel.BUILD_COMPONENT]: 'human-resources',
+            [PipelineRunLabel.COMPONENT]: 'human-resources',
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+          },
+          annotations: { [PipelineRunLabel.BUILD_VERSION_ANNOTATION]: 'main' },
+        },
+      } as unknown as PipelineRunKind),
+    );
+
+    await act(async () => {
+      result.current[1](true);
+      await Promise.resolve();
+    });
+
+    expect(k8sQueryGetResourceMock).toHaveBeenCalledTimes(1);
+    expect(k8sQueryGetResourceMock).toHaveBeenCalledWith({
+      model: expect.objectContaining({ apiGroup: 'konflux-ci.dev' }),
+      queryOptions: { ns: 'test-ns', name: 'human-resources' },
+    });
+    expect(result.current[0][0]).toEqual(
+      expect.objectContaining({
+        disabled: true,
+        disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+      }),
+    );
+    await act(async () => {
+      await (result.current[0][0].cta as () => Promise<void>)();
+    });
+    expect(startNewBuild).not.toHaveBeenCalled();
+    expect(triggerVersionPushBuild).not.toHaveBeenCalled();
   });
 
   it('requests trigger-push-build for the pipeline run version and keeps other build types unavailable', async () => {
