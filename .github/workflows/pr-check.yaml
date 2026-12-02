@@ -3,17 +3,24 @@ name: PR Check Test
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  issue_comment:
+    types: [created]
   merge_group:
     types: [checks_requested]
 
-# Cancel in-progress runs when new commits are pushed
+# Cancel in-progress runs when new commits are pushed.
+# Comment runs use a separate group so /ok-to-test does not cancel or wait on E2E.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}${{ github.event_name == 'issue_comment' && '-comment' || '' }}
   cancel-in-progress: true
 
 jobs:
   check-ok-to-test-label:
-    if: ${{ github.event_name != 'merge_group' }}
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/ok-to-test'))
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
@@ -29,9 +36,59 @@ jobs:
           if [[ "$EVENT_ACTION" == "synchronize" ]]; then
             gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "ok-to-test"
           fi
+
+      - name: Approve or reject ok-to-test
+        if: >-
+          github.event_name == 'issue_comment' ||
+          (github.event.action == 'labeled' && github.event.label.name == 'ok-to-test')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          PR_NUMBER: ${{ github.event.issue.number || github.event.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+
+          has_write() {
+            local user="$1"
+            local result
+            result=$(gh api "repos/${REPO}/collaborators/${user}/permission" --jq '
+              if .permission == "admin" or .permission == "write" then "yes"
+              elif .role_name == "admin" or .role_name == "maintain" or .role_name == "write" then "yes"
+              elif .user.permissions.admin == true or .user.permissions.maintain == true or .user.permissions.push == true then "yes"
+              else "no" end
+            ' 2>/dev/null || echo "no")
+            [[ "$result" == "yes" ]]
+          }
+
+          if [[ "$EVENT_NAME" == "issue_comment" ]]; then
+            first_line="${COMMENT_BODY%%$'\n'*}"
+            first_line="${first_line%%$'\r'*}"
+            first_line="${first_line#"${first_line%%[![:space:]]*}"}"
+            first_line="${first_line%"${first_line##*[![:space:]]}"}"
+            if [[ "$first_line" != "/ok-to-test" ]]; then
+              exit 0
+            fi
+            if ! has_write "$COMMENTER"; then
+              echo "User ${COMMENTER} cannot add ok-to-test."
+              exit 0
+            fi
+            gh pr edit "$PR_NUMBER" --repo "$REPO" --add-label "ok-to-test"
+            exit 0
+          fi
+
+          # GITHUB_TOKEN label adds show up as github-actions[bot] on the follow-up labeled run.
+          if [[ "$ACTOR" == "github-actions[bot]" ]] || has_write "$ACTOR"; then
+            exit 0
+          fi
+          echo "Removed ok-to-test added by ${ACTOR} (write access required)."
+          gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "ok-to-test"
   check-org-membership:
     needs: check-ok-to-test-label
-    if: ${{ github.event_name != 'merge_group' }}
+    if: ${{ github.event_name == 'pull_request_target' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checking rights to run a PR checks

@@ -73,7 +73,7 @@ We welcome contributions of all kinds! Follow these steps to get started:
    - Please tag at least one or two active maintainers who are responsible for reviewing PRs.
    - You can also tag the [konflux-ui team](https://github.com/orgs/konflux-ci/teams/konflux-ui) for broader visibility if needed.
    - If you’re unsure who to tag, check recent contributors.
-   - The reviewer reviews the code. If the code is safe to run, reviewer may add `ok-to-test` label to enable the E2E tests on this PR.
+   - The reviewer reviews the code. If the code is safe to run, a reviewer with write access may add the `ok-to-test` label, or comment `/ok-to-test` as the first line of a comment, to enable the E2E tests on this PR. A new push removes the label.
 
 9. Once your PR is ready:
 
