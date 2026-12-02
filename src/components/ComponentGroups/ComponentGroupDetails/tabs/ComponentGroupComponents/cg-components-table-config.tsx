@@ -7,6 +7,8 @@ import {
 } from '@routes/paths';
 import SpecComponentTypeLabel from '~/components/ComponentGroups/SpecComponentTypeLabel';
 import ComponentActionsCell from '~/components/Components/ComponentActionsCell';
+import VersionOnboardingCell from '~/components/Components/VersionOnboarding/VersionOnboardingCell';
+import VersionOnboardingStatusLegend from '~/components/Components/VersionOnboarding/VersionOnboardingStatusLegend';
 import GitRepoLink from '~/components/GitLink/GitRepoLink';
 import LatestPushBuildSection from '~/components/LatestBuild/LatestPushBuildSection';
 import { defineFilters } from '~/shared/components/Filter';
@@ -133,6 +135,21 @@ export const cgComponentsTableColumns: ColumnDefinition<CgComponentListItem>[] =
       );
     },
   },
+  {
+    id: 'version-onboarding',
+    header: (
+      <>
+        Version onboarding <VersionOnboardingStatusLegend />
+      </>
+    ),
+    sortable: false,
+    cell: (info) => (
+      <VersionOnboardingCell
+        component={info.row.original.component}
+        version={info.row.original.version}
+      />
+    ),
+  },
   // TODO: add build logs modal
   {
     id: 'actions',
@@ -142,6 +159,7 @@ export const cgComponentsTableColumns: ColumnDefinition<CgComponentListItem>[] =
       <ComponentActionsCell
         component={info.row.original.component}
         version={info.row.original.versionName}
+        showRequestConfigPrAction
       />
     ),
   },

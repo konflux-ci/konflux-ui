@@ -1,0 +1,26 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { VersionOnboardingState } from '~/utils/version-onboarding-utils';
+import { LABEL_VISUALS } from '../VersionOnboardingLabel';
+import VersionOnboardingStatusLegend from '../VersionOnboardingStatusLegend';
+
+describe('VersionOnboardingStatusLegend', () => {
+  it('renders a help trigger', () => {
+    render(<VersionOnboardingStatusLegend />);
+    expect(
+      screen.getByRole('button', { name: 'Version onboarding statuses explained' }),
+    ).toBeInTheDocument();
+  });
+
+  it('lists every status and its meaning when opened', async () => {
+    const user = userEvent.setup();
+    render(<VersionOnboardingStatusLegend />);
+    await user.click(screen.getByRole('button', { name: 'Version onboarding statuses explained' }));
+
+    Object.values(VersionOnboardingState).forEach((state) => {
+      expect(screen.getByText(LABEL_VISUALS[state].text)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/config PR was merged/)).toBeInTheDocument();
+    expect(screen.getByText(/Merge it to finish onboarding/)).toBeInTheDocument();
+  });
+});
