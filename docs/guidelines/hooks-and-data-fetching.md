@@ -191,7 +191,7 @@ Consumers use `useOptionalSecretEditSensitive()` to access the context, and `use
 
 ### Documenting exported hooks and utilities
 
-Place TSDoc at the declaration so callers can read it in their editor. Give each parameter a named `@param` block and each non-void result an `@returns` block. For a tuple, describe each position in order. Explain defaults, empty values, and error behavior when they affect the caller. Type annotations stay in the signature.
+Write TSDoc above the exported declaration. Use `@param name - description` to explain each input and any default that affects the caller. For a non-void result, use a single [`@returns` block](https://tsdoc.org/pages/tags/returns/) to explain how to interpret the value. For tuples, pair each label with its type in the TypeScript signature and explain each position in order in the comment.
 
 ### Building Custom Hooks
 
@@ -199,14 +199,17 @@ Every domain hook wrapping `useK8sWatchResource` follows a consistent pattern:
 
 ```ts
 /**
- * Watches resources that are not pending deletion.
+ * Lists resources that are not pending deletion.
  *
- * @param namespace - Kubernetes namespace whose resources to watch.
- * @returns `[resources, loaded, error]`. The list is empty before data arrives.
- * `loaded` is false during initial loading and true after success or failure.
- * Check `error` to distinguish a failed fetch from a successful empty list.
+ * @param namespace - Kubernetes namespace to list resources from.
+ * @returns A tuple with the following entries in order:
+ * - `resources` contains the matching resources, or an empty list before data arrives.
+ * - `loaded` is false during the initial fetch. It is true even if the fetch failed.
+ * - `error` holds the fetch error on failure. Check it before showing an empty state.
  */
-export const useMyResources = (namespace: string): [MyKind[], boolean, unknown] => {
+export const useMyResources = (
+  namespace: string,
+): [resources: MyKind[], loaded: boolean, error: unknown] => {
   const { data, isLoading, error } = useK8sWatchResource<MyKind[]>(
     { groupVersionKind: MyGroupVersionKind, namespace, isList: true },
     MyModel,
