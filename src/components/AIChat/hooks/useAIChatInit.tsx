@@ -10,9 +10,6 @@ type UseAIChatInitResult = {
   retryInit: () => void;
 };
 
-/**
- * Runs Lightspeed client `init()` once under the Red Hat AI state provider.
- */
 export const useAIChatInit = (): UseAIChatInitResult => {
   const { getState } = React.useContext(AIStateContext);
   const isInitializing = useIsInitializing();
@@ -36,5 +33,14 @@ export const useAIChatInit = (): UseAIChatInitResult => {
     retryInit();
   }, [retryInit]);
 
-  return { initError, isInitializing: !initError && isInitializing, retryInit };
+  const resolvedIsInitializing = !initError && isInitializing;
+
+  return React.useMemo(
+    () => ({
+      initError,
+      isInitializing: resolvedIsInitializing,
+      retryInit,
+    }),
+    [initError, resolvedIsInitializing, retryInit],
+  );
 };
