@@ -24,7 +24,7 @@ spec:
       description: The ORAS container used to store all test artifacts.
     - name: artifact-browser-url
       description: 'URL to the artifact browser deployment. If provided, a link will be added to PR comments.'
-      default: 'https://app-artifact-browser.apps.rosa.konflux-qe.zmr9.p3.openshiftapps.com'
+      default: 'https://app-artifact-browser.apps.rosa.konflux-qe.zmr9.p3.openshiftapps.com/konflux-ui'
       type: string
     - name: github-credentials-secret
       description: 'Secret name containing GitHub token'
@@ -350,6 +350,10 @@ spec:
           value: '$(tasks.status)'
         - name: junit-report-name
           value: e2e-report.xml
+        - name: e2e-log-name
+          value: e2e-tests.log
+        - name: cluster-provision-log-name
+          value: kind-aws-provision.log
         - name: enable-test-results-analysis
           value: 'true'
         - name: artifact-browser-url
