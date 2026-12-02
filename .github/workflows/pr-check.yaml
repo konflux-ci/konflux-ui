@@ -66,6 +66,8 @@ jobs:
           COMMENTER: ${{ github.event.comment.user.login }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           PREPARE_METADATA_DIR: ${{ runner.temp }}/pr-check-prepare
+          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: |
           set -euo pipefail
 
@@ -160,6 +162,17 @@ jobs:
           fi
           if [[ ! "$pinned_sha" =~ ^[0-9a-f]{40}$ ]]; then
             echo "Prepare metadata has an invalid head_sha."
+            finish
+          fi
+
+          # Artifact is untrusted (Prepare runs from the PR). Confirm it matches this workflow_run.
+          associated_pr="$WORKFLOW_PR_NUMBER"
+          if [[ -z "$associated_pr" ]]; then
+            associated_pr=$(gh api "repos/${REPO}/commits/${WORKFLOW_HEAD_SHA}/pulls" \
+              --jq '[.[] | select(.state == "open")] | .[0].number // empty' || true)
+          fi
+          if [[ -z "$associated_pr" || "$associated_pr" != "$pr_number" ]]; then
+            echo "Artifact PR ${pr_number} does not match Prepare run association (${associated_pr:-none})."
             finish
           fi
 
