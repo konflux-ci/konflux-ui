@@ -1,6 +1,7 @@
 name: PR Check Prepare
 
 # Tells the E2E workflow that a pull request changed. This file has no secrets.
+# Uploads the PR head SHA (not the synthetic merge commit) for workflow_run consumers.
 # run-name is the pull request action (opened, synchronize, reopened, or edited).
 on:
   pull_request:
@@ -9,6 +10,7 @@ on:
 run-name: ${{ github.event.action }}
 
 permissions:
+  actions: write
   contents: read
 
 jobs:
@@ -17,3 +19,22 @@ jobs:
     steps:
       - name: Record the pull request
         run: echo "Pull request ${{ github.event.pull_request.number }} (${{ github.event.action }})"
+
+      - name: Write prepare metadata
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/pr-check-prepare"
+          jq -n \
+            --argjson pr_number "${{ github.event.pull_request.number }}" \
+            --arg head_sha "${{ github.event.pull_request.head.sha }}" \
+            --arg action "${{ github.event.action }}" \
+            '{pr_number: $pr_number, head_sha: $head_sha, action: $action}' \
+            > "${RUNNER_TEMP}/pr-check-prepare/pr-check-prepare.json"
+          cat "${RUNNER_TEMP}/pr-check-prepare/pr-check-prepare.json"
+
+      - name: Upload prepare metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-check-prepare
+          path: ${{ runner.temp }}/pr-check-prepare/pr-check-prepare.json
+          retention-days: 1

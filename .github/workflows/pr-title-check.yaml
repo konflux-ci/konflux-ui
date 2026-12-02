@@ -2,6 +2,8 @@ name: PR Title Check
 
 # Runs from the default branch after PR Check Prepare, including for fork pull
 # requests. A fork cannot turn this check off or post the comment itself.
+# Uses the Prepare artifact for the PR head SHA (not workflow_run.head_sha, which
+# is the synthetic merge commit for pull_request-triggered workflows).
 on:
   workflow_run:
     workflows: ["PR Check Prepare"]
@@ -14,23 +16,55 @@ jobs:
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       checks: write
       pull-requests: write
     steps:
+      - name: Download prepare metadata
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pr-check-prepare
+          path: ${{ runner.temp }}/pr-check-prepare
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
       - name: Validate PR title
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PREPARE_METADATA_DIR: ${{ runner.temp }}/pr-check-prepare
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const sha = context.payload.workflow_run.head_sha;
-            const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+            const fs = require('fs');
+            const path = require('path');
+
+            const metadataPath = path.join(process.env.PREPARE_METADATA_DIR, 'pr-check-prepare.json');
+            if (!fs.existsSync(metadataPath)) {
+              core.info('Prepare metadata artifact is missing.');
+              return;
+            }
+
+            const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
+            const prNumber = Number(metadata.pr_number);
+            const sha = typeof metadata.head_sha === 'string' ? metadata.head_sha.toLowerCase() : '';
+
+            if (!Number.isInteger(prNumber) || prNumber < 1) {
+              core.info('Prepare metadata has an invalid pr_number.');
+              return;
+            }
+            if (!/^[0-9a-f]{40}$/.test(sha)) {
+              core.info('Prepare metadata has an invalid head_sha.');
+              return;
+            }
+
+            const { data: pullRequest } = await github.rest.pulls.get({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              commit_sha: sha,
+              pull_number: prNumber,
             });
-            const pullRequest = pulls.find((pull) => pull.state === 'open');
-            if (!pullRequest) {
-              core.info(`No open pull request for ${sha}.`);
+
+            if (pullRequest.state !== 'open') {
+              core.info(`Pull request #${prNumber} is not open.`);
               return;
             }
             if (pullRequest.user.login === 'red-hat-konflux[bot]') {
