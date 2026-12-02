@@ -4,6 +4,7 @@ import { getChatErrorMessage } from '~/components/AIChat/chat-errors';
 import { logger } from '~/monitoring/logger';
 
 type UseAIChatSendResult = {
+  isInProgress: boolean;
   sendError?: string;
   clearSendError: () => void;
   sendMessage: (message: string) => Promise<void>;
@@ -55,7 +56,7 @@ export const useAIChatSend = (): UseAIChatSendResult => {
   );
 
   return React.useMemo(
-    () => ({ sendError, clearSendError, sendMessage }),
-    [clearSendError, sendError, sendMessage],
+    () => ({ isInProgress, sendError, clearSendError, sendMessage }),
+    [clearSendError, isInProgress, sendError, sendMessage],
   );
 };

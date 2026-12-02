@@ -22,13 +22,9 @@ jest.mock('~/components/AIChat/AIChatDock', () => ({
   default: () => <div data-test="ai-chat-dock">AI Chat Dock</div>,
 }));
 
-jest.mock('~/shared/components/lazy-load/lazy', () => ({
-  lazyLoad: () => {
-    const Loader = jest.requireMock('~/components/AIChat/AIChatDock').default as React.FC;
-    return function LazyGateComponent() {
-      return <Loader />;
-    };
-  },
+jest.mock('~/components/AIChat/AIChatSessionRuntime', () => ({
+  __esModule: true,
+  default: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
 
 describe('AIChatGate', () => {

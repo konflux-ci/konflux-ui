@@ -11,7 +11,7 @@ import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
 
 const mockUseIsInitializing = jest.fn();
 const mockInit = jest.fn();
-const mockGetState = jest.fn(() => ({ init: mockInit }));
+const mockGetState = jest.fn(() => ({ init: mockInit, isInitialized: () => true }));
 const mockLoggerError = jest.fn();
 
 jest.mock('@redhat-cloud-services/ai-react-state', () => ({
@@ -41,7 +41,7 @@ describe('useAIChatInit', () => {
     jest.clearAllMocks();
     mockUseIsInitializing.mockReturnValue(false);
     mockInit.mockResolvedValue(undefined);
-    mockGetState.mockReturnValue({ init: mockInit });
+    mockGetState.mockReturnValue({ init: mockInit, isInitialized: () => true });
   });
 
   it('initializes the Lightspeed client on mount', async () => {

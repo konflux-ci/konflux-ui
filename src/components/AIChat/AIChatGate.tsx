@@ -1,28 +1,38 @@
 import * as React from 'react';
+import { AIChatSessionContext, type AIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import { IfFeature } from '~/feature-flags/hooks';
 import { useIsLightspeedAvailable } from '~/lightspeed/useIsLightspeedAvailable';
-import { lazyLoad, LazyLoadArguments } from '~/shared/components/lazy-load/lazy';
+import { AsyncBoundary } from '~/shared/components/lazy-load/lazy';
 
-const AIChatDockLoader = lazyLoad<LazyLoadArguments>(() =>
-  import('~/components/AIChat/AIChatDock' /* webpackChunkName: "ai-chat-dock" */),
+const SessionRuntime = React.lazy(
+  () => import('~/components/AIChat/AIChatSessionRuntime' /* webpackChunkName: "ai-chat-dock" */),
 );
 
-const AIChatAvailabilityGate: React.FC = () => {
+const ChatDock = React.lazy(
+  () => import('~/components/AIChat/AIChatDock' /* webpackChunkName: "ai-chat-dock" */),
+);
+
+const AIChatAvailabilityGate: React.FC<{
+  onSessionChange: (session: AIChatSession | null) => void;
+}> = ({ onSessionChange }) => {
   const { isLightspeedAvailable } = useIsLightspeedAvailable();
-
-  if (!isLightspeedAvailable) {
-    return null;
-  }
-
-  return <AIChatDockLoader />;
+  return isLightspeedAvailable ? (
+    <AsyncBoundary loadingFallback={null} errorFallback={null}>
+      <SessionRuntime onSessionChange={onSessionChange}>
+        <ChatDock />
+      </SessionRuntime>
+    </AsyncBoundary>
+  ) : null;
 };
 
-/**
- * Lazy-loads the PatternFly chatbot UI only when the experimental `ai-chat` flag is on
- * and Lightspeed is available (`useIsLightspeedAvailable`).
- */
-export const AIChatGate: React.FC = () => (
-  <IfFeature flag="ai-chat">
-    <AIChatAvailabilityGate />
-  </IfFeature>
-);
+export const AIChatGate: React.FC<React.PropsWithChildren> = ({ children }) => {
+  const [session, setSession] = React.useState<AIChatSession | null>(null);
+  return (
+    <AIChatSessionContext.Provider value={session}>
+      {children}
+      <IfFeature flag="ai-chat">
+        <AIChatAvailabilityGate onSessionChange={setSession} />
+      </IfFeature>
+    </AIChatSessionContext.Provider>
+  );
+};

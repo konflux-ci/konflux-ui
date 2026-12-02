@@ -40,7 +40,7 @@ export const useAIChatInit = (): UseAIChatInitResult => {
     retryInit();
   }, [retryInit]);
 
-  const resolvedIsInitializing = !initError && isInitializing;
+  const resolvedIsInitializing = !initError && (isInitializing || !getState().isInitialized());
 
   return React.useMemo(
     () => ({
