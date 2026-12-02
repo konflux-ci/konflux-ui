@@ -33,6 +33,21 @@ jest.mock('~/hooks/useComponentsV2', () => ({
   useComponentsByNameV2: jest.fn(),
 }));
 
+jest.mock('~/hooks/useVersionOnboardingState', () => ({
+  useVersionOnboardingState: (_component: unknown, version?: string) => [
+    { state: version ? 'awaiting-pr-merge' : 'status-unavailable' },
+    true,
+    undefined,
+  ],
+}));
+
+jest.mock('~/components/Components/component-v2-actions', () => ({
+  useComponentV2Actions: (_component: unknown, version?: string, showRequestConfigPr?: boolean) =>
+    version && showRequestConfigPr
+      ? [{ id: 'request-config-pr', label: 'Request config PR', cta: jest.fn() }]
+      : [],
+}));
+
 jest.mock('~/components/GitLink/GitRepoLink', () => ({
   __esModule: true,
   default: ({ url, revision }: { url: string; revision?: string }) => (
@@ -50,6 +65,16 @@ jest.mock('~/components/LatestBuild/LatestPushBuildSection', () => ({
     </span>
   ),
 }));
+
+jest.mock('~/shared/components/action-menu/ActionMenu', () => {
+  return (props) => (
+    <div data-test="action-menu">
+      {props.actions.map((a) => (
+        <button key={a.id}>{a.label}</button>
+      ))}
+    </div>
+  );
+});
 
 const useParamsMock = useParams as jest.Mock;
 const useComponentGroupMock = useComponentGroup as jest.Mock;
@@ -185,6 +210,39 @@ describe('ComponentGroupComponentsList', () => {
     expect(
       screen.getAllByTestId('latest-push-build').map((element) => element.textContent),
     ).toEqual(['frontend/main', 'backend/release', 'docs/v1']);
+  });
+
+  it('should render the version onboarding status and Request config PR action for each row', async () => {
+    renderWithQueryClient(<TestedComponent />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('table-v2')).toBeInTheDocument();
+    });
+
+    expect(screen.getAllByText('Awaiting PR merge')).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Request config PR' })).toHaveLength(3);
+  });
+
+  it('should show Status unavailable and no Request config PR action when the group row has no resolvable version', async () => {
+    useComponentGroupMock.mockReturnValue([
+      {
+        ...group,
+        spec: { components: [{ name: 'frontend' }] },
+        status: { globalCandidateList: [] },
+      },
+      true,
+      undefined,
+    ]);
+    useComponentsByNameMock.mockReturnValue([[mockComponents[0]], true, undefined]);
+
+    renderWithQueryClient(<TestedComponent />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('table-v2')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Status unavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request config PR' })).not.toBeInTheDocument();
   });
 
   it('should request the components referenced by the group', () => {

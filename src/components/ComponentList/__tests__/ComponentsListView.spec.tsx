@@ -129,10 +129,14 @@ describe('ComponentsListView', () => {
     expect(componentLinks[0]).toHaveTextContent('frontend');
     expect(componentLinks[0]).toHaveAttribute('href', '/ns/test-ns/components/frontend');
 
+    // the Versions column (count link) and the Version onboarding column both link to the
+    // versions list, so they share the component-versions test id, interleaved per row
     const versionLinks = screen.getAllByTestId('component-versions');
     expect(versionLinks[0]).toHaveTextContent('1');
     expect(versionLinks[0]).toHaveAttribute('href', '/ns/test-ns/components/frontend/versions');
-    expect(versionLinks[1]).toHaveTextContent('2');
+    expect(versionLinks[2]).toHaveTextContent('2');
+    expect(screen.getByText('0/1 onboarded')).toBeInTheDocument();
+    expect(screen.getByText('0/2 onboarded')).toBeInTheDocument();
 
     const repositoryLinks = screen.getAllByTestId('git-repo-link');
     expect(repositoryLinks[0]).toHaveTextContent('https://github.com/example/frontend (main)');
