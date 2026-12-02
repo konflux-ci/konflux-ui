@@ -19,9 +19,6 @@ const getErrorMessage = (error: unknown): string => {
   return getUserFacingErrorMessage(0);
 };
 
-/**
- * Sends streaming messages through the Red Hat AI state provider.
- */
 export const useAIChatSend = (): UseAIChatSendResult => {
   const [sendError, setSendError] = React.useState<string>();
   const sendStreamMessage = useSendStreamMessage();
@@ -57,5 +54,8 @@ export const useAIChatSend = (): UseAIChatSendResult => {
     [isInProgress, sendStreamMessage],
   );
 
-  return { sendError, clearSendError, sendMessage };
+  return React.useMemo(
+    () => ({ sendError, clearSendError, sendMessage }),
+    [clearSendError, sendError, sendMessage],
+  );
 };
