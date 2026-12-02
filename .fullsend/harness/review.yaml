@@ -1,4 +1,4 @@
-base: https://raw.githubusercontent.com/fullsend-ai/agents/27399d0707897bb705e544588df8ecccfc8f9b43/harness/review.yaml#sha256=3992c18ce6efa2a9590afccb61b90ec4c3bb5428727254bafe0cde262c53bfcb # v0.50.0
+base: https://raw.githubusercontent.com/fullsend-ai/agents/ea29de9bb8b1729b04c0597b48a5c7aae62deb71/harness/review.yaml#sha256=c31ab2ff59b288ad1b8e3755751549c00c1606649cdb239bbbe5df58ba6f3112 # v0.57.1
 
 skills:
   - skills/pr-review:
