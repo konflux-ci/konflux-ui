@@ -32,10 +32,14 @@ Coverage data is saved to `e2e-tests/.nyc_output/out.json`.
 
 ## CI Integration
 
-The PR check workflow automatically:
+Coverage runs on **local/Kind** jobs (`pr-check`, `periodic-local`), not on `periodic-stage` (staging has no instrumented UI).
+
+**GitHub Actions** ([`pr-check.yaml`](../.github/workflows/pr-check.yaml), [`periodic-job-local.yaml`](../.github/workflows/periodic-job-local.yaml)):
 1. Builds the instrumented image (`pr_check.sh build`)
 2. Runs e2e tests with coverage collection
 3. Uploads coverage to Codecov (`pr_check.sh upload-coverage`)
+
+**Konflux** ([`e2e-main-pipeline.yaml`](../.integration-tests/pipelines/e2e-main-pipeline.yaml)): deploys the parallel `instrumented[-on-pr]-<sha>` image, runs `cy:run:coverage` when `enable-coverage=true`, archives `.nyc_output` to OCI artifacts, and uploads to Codecov when `codecov-credentials` is present.
 
 Coverage upload uses `coverport-cli` which:
 - Reads NYC coverage from `.nyc_output/`
