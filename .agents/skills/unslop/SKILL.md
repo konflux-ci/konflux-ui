@@ -7,7 +7,7 @@ description: Cleans up generated or verbose Konflux UI code while preserving cal
 
 ## Overview
 
-Simplify the code you are changing while preserving caller behavior and project conventions.
+Clean up newly written or modified Konflux UI code before requesting review. Preserve behavior and project conventions. This is an authoring-time skill, not a PR review dimension.
 
 ## When to Use
 
@@ -17,13 +17,20 @@ Simplify the code you are changing while preserving caller behavior and project 
 
 Do not use this skill to review someone else’s PR.
 
-## Workflow
+## Inputs
 
-1. Inspect the working diff, or the files or directories the user named. Read the full changed files to understand the surrounding code.
-2. Start with [the documentation bookmarks](../../../docs/BOOKMARKS.md) and open the guidelines relevant to those files.
-3. Apply the checklist to code you are changing. Leave unrelated cleanup and changes to public contracts for a separate task.
+- Default: the current working diff.
+- Optional: one or more files or directories to clean.
+
+Always inspect the full changed files, not only the diff hunks.
+
+## Required context
+
+Read `docs/BOOKMARKS.md`, then open only the documents and sections relevant to the changed files before editing them.
 
 ## Cleanup checklist
+
+Apply only to code you are currently changing.
 
 ### Remove generated-looking code
 
@@ -52,6 +59,13 @@ Before keeping custom SCSS or inline styles, follow the styling decision order i
 
 Name the exact replacement before changing custom styling. If there is no equivalent, keep the style. Follow the repository's co-located SCSS, BEM, and token conventions when editing it.
 
+## Workflow
+
+1. Inspect the current diff and full changed files.
+2. Read the required and targeted guidelines.
+3. Identify concrete cleanup candidates and exclude unrelated code.
+4. Apply only behavior-preserving cleanups. If a candidate changes behavior or a public contract, leave it for a separate task.
+
 ## Common Rationalizations
 
 | Rationale                                | What to check                                                                                                                                                                                                            |
@@ -66,9 +80,9 @@ Name the exact replacement before changing custom styling. If there is no equiva
 
 ## Verification
 
-- [ ] Re-read the diff and full changed files. Check that each cleanup preserves behavior and public contracts.
-- [ ] Run [file-scoped lint and type checks](../../../docs/guidelines/single-file-verification.md) and any related targeted tests.
-- [ ] If the change could affect rendered behavior, inspect the component or route.
+- [ ] Re-read the full diff and changed files.
+- [ ] Run checks relevant to the touched files. Use `docs/guidelines/single-file-verification.md` for file-scoped lint and type checks, and run targeted tests when a related test exists.
+- [ ] If rendered UI behavior could have changed, inspect the affected component or route.
 
 ## Output
 
