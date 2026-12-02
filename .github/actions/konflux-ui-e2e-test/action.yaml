@@ -1,10 +1,5 @@
 name: 'Run Konflux UI E2E tests'
 description: 'Executes E2E tests for Konflux UI using Cypress'
-inputs:
-  send-report:
-    description: 'Send the periodic Slack report after the test'
-    required: false
-    default: 'true'
 
 runs:
   using: "composite"
@@ -13,7 +8,6 @@ runs:
       id: e2e
       run: |
         : Run Konflux UI E2E tests
-        unset GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN
         if [[ ${{ env.JOB_TYPE }} == 'periodic-stage' ]]; then
           echo "Running test suite against stage backend..."
           ./pr_check.sh test-stage
@@ -24,7 +18,7 @@ runs:
       shell: bash
 
     - name: Report job result to Slack
-      if: ${{ always() && inputs.send-report == 'true' }}
+      if: ${{ always() }}
       run: |
         if [[ ${{ env.JOB_TYPE }} == 'periodic'* ]]; then
           ./pr_check.sh send-report ${{ steps.e2e.outcome }}
