@@ -1,39 +1,11 @@
 import type { Message } from '@redhat-cloud-services/ai-client-state';
-import {
-  KONFLUX_AI_ERROR_MESSAGE_TOO_LONG,
-  KONFLUX_AI_ERROR_NOT_FOUND,
-  KONFLUX_AI_ERROR_PERMISSION,
-  KONFLUX_AI_ERROR_QUOTA,
-  KONFLUX_AI_ERROR_UNAVAILABLE,
-} from '~/components/AIChat/const';
-import {
-  getUserFacingErrorMessage,
-  stateMessagesToMessageProps,
-} from '~/components/AIChat/message-utils';
+import { stateMessagesToMessageProps } from '~/components/AIChat/message-utils';
 import { LIGHTSPEED_ASSISTANT_NAME } from '~/lightspeed/const';
 
 const createMessage = (overrides: Partial<Message> & Pick<Message, 'id' | 'role'>): Message => ({
   answer: '',
   date: new Date('2026-01-15T12:00:00.000Z'),
   ...overrides,
-});
-
-describe('getUserFacingErrorMessage', () => {
-  it.each([
-    [401, KONFLUX_AI_ERROR_PERMISSION],
-    [403, KONFLUX_AI_ERROR_PERMISSION],
-    [404, KONFLUX_AI_ERROR_NOT_FOUND],
-    [413, KONFLUX_AI_ERROR_MESSAGE_TOO_LONG],
-    [429, KONFLUX_AI_ERROR_QUOTA],
-    [503, KONFLUX_AI_ERROR_UNAVAILABLE],
-  ] as const)('maps HTTP %s to a user-facing message', (status, expected) => {
-    expect(getUserFacingErrorMessage(status)).toBe(expected);
-  });
-
-  it('maps unknown and zero statuses to the unavailable message', () => {
-    expect(getUserFacingErrorMessage(0)).toBe(KONFLUX_AI_ERROR_UNAVAILABLE);
-    expect(getUserFacingErrorMessage(500)).toBe(KONFLUX_AI_ERROR_UNAVAILABLE);
-  });
 });
 
 describe('stateMessagesToMessageProps', () => {

@@ -1,10 +1,12 @@
 import * as React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AIClientError } from '@redhat-cloud-services/ai-client-common';
+import { LightspeedClientError } from '@redhat-cloud-services/lightspeed-client';
 import {
   KONFLUX_AI_ERROR_PERMISSION,
+  KONFLUX_AI_ERROR_QUOTA,
   KONFLUX_AI_ERROR_UNAVAILABLE,
-} from '~/components/AIChat/const';
+} from '~/components/AIChat/chat-errors';
 import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
 
 const mockUseIsInitializing = jest.fn();
@@ -24,14 +26,14 @@ jest.mock('~/monitoring/logger', () => ({
 }));
 
 // Re-import after mock so the hook uses our mocked AIStateContext value via a wrapper.
-const { AIStateContext }: {
+const {
+  AIStateContext,
+}: {
   AIStateContext: React.Context<{ getState: () => { init: typeof mockInit } }>;
 } = jest.requireMock('@redhat-cloud-services/ai-react-state');
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <AIStateContext.Provider value={{ getState: mockGetState }}>
-    {children}
-  </AIStateContext.Provider>
+  <AIStateContext.Provider value={{ getState: mockGetState }}>{children}</AIStateContext.Provider>
 );
 
 describe('useAIChatInit', () => {
@@ -67,6 +69,15 @@ describe('useAIChatInit', () => {
     });
     expect(result.current.isInitializing).toBe(false);
     expect(mockLoggerError).toHaveBeenCalled();
+  });
+
+  it('maps LightspeedClientError status codes to the same user-facing init errors', async () => {
+    mockInit.mockRejectedValue(new LightspeedClientError(429, 'Too Many Requests', 'quota'));
+    const { result } = renderHook(() => useAIChatInit(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.initError).toBe(KONFLUX_AI_ERROR_QUOTA);
+    });
   });
 
   it('maps unexpected init failures to the unavailable message', async () => {
