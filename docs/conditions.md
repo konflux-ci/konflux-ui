@@ -315,8 +315,14 @@ This pattern is used in domain `conditional-checks.ts` modules alongside their R
 // src/kite/conditional-checks.ts
 
 export const checkIfKiteServiceIsEnabled = async () => {
-  const response = await commonFetch('/api/v1/health/', { pathPrefix: 'plugins/kite' });
-  return response.ok;
+  try {
+    const response = await commonFetch('/api/v1/health/', {
+      pathPrefix: 'plugins/kite',
+    }, KITE_FETCH_TIMEOUT_MS);
+    return response.ok;
+  } catch {
+    return false;
+  }
 };
 
 // React component — reactive, re-renders when conditions change
@@ -326,7 +332,9 @@ export const useIsKiteServiceEnabled = createConditionsHook(['isKiteServiceEnabl
 export const isKiteServiceEnabled = ensureConditionIsOn(['isKiteServiceEnabled']);
 ```
 
-Conditions referenced by feature-flag guards are evaluated at app startup via `FeatureFlagsStore.ensureConditions(getAllConditionsKeysFromFlags())` in `src/main.tsx`. Independent conditions such as `isKiteServiceEnabled` are evaluated when `useIsKiteServiceEnabled()` mounts or when `FeatureFlagsStore.ensureConditions(['isKiteServiceEnabled'])` is called.
+`isKiteServiceEnabled` is registered with a short TTL (`KITE_CONDITION_TTL_MS`) so a later Issues navigation can re-check health after Kite recovers or goes down. Kite data hooks also gate on this condition and use fail-fast timeouts so a hung optional backend cannot exhaust proxy connections.
+
+Conditions referenced by feature-flag guards are evaluated at app startup via `FeatureFlagsStore.ensureConditions(getAllConditionsKeysFromFlags())` in `src/main.tsx`. Independent conditions such as `isKiteServiceEnabled` are evaluated when `useIsKiteServiceEnabled()` mounts or when `FeatureFlagsStore.ensureConditions(['isKiteServiceEnabled'])` is called. `ensureConditions` notifies subscribers whenever condition values change, even if no feature-flag values change.
 
 **Multiple conditions (AND logic):**
 

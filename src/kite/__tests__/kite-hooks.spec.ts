@@ -2,16 +2,23 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createTestQueryClient } from '~/unit-test-utils/mock-react-query';
+import { useIsKiteServiceEnabled } from '../conditional-checks';
 import { Issue, IssueSeverity, IssueState, IssueType } from '../issue-type';
 import { fetchIssues } from '../kite-fetch';
 import {
   useIssueCountsBySeverity,
   useIssueCountsByType,
   useCriticalAndMajorIssues,
+  useIssues,
 } from '../kite-hooks';
 
 jest.mock('../kite-fetch');
 
+jest.mock('../conditional-checks', () => ({
+  useIsKiteServiceEnabled: jest.fn(() => ({ isKiteServiceEnabled: true })),
+}));
+
+const mockUseIsKiteServiceEnabled = useIsKiteServiceEnabled as jest.Mock;
 const mockFetchIssues = fetchIssues as jest.MockedFunction<typeof fetchIssues>;
 
 describe('kite-hooks', () => {
@@ -27,6 +34,20 @@ describe('kite-hooks', () => {
   beforeEach(() => {
     queryClient = createTestQueryClient();
     jest.clearAllMocks();
+    mockUseIsKiteServiceEnabled.mockReturnValue({ isKiteServiceEnabled: true });
+  });
+
+  describe('useIssues', () => {
+    it('should not fetch when kite is unavailable', () => {
+      mockUseIsKiteServiceEnabled.mockReturnValue({ isKiteServiceEnabled: false });
+
+      const { result } = renderHookWithQueryClient(() =>
+        useIssues({ namespace: 'test-namespace' }),
+      );
+
+      expect(result.current.fetchStatus).toBe('idle');
+      expect(mockFetchIssues).not.toHaveBeenCalled();
+    });
   });
 
   describe('useIssueCountsBySeverity', () => {

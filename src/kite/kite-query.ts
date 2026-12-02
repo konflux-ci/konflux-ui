@@ -1,16 +1,17 @@
-import { UseInfiniteQueryOptions, QueryOptions as ReactQueryOptions } from '@tanstack/react-query';
+import { UseInfiniteQueryOptions, UseQueryOptions } from '@tanstack/react-query';
 import { PLUGIN_KITE, STALE_TIME } from './const';
 import { IssueQuery, IssueResponse } from './issue-type';
 import { fetchIssues } from './kite-fetch';
 
 export const createGetIssueQueryOptions = (
   issueQuery: IssueQuery,
-  options: Omit<ReactQueryOptions<IssueResponse>, 'queryKey' | 'queryFn'> = {},
-) => {
+  options: Omit<UseQueryOptions<IssueResponse>, 'queryKey' | 'queryFn'> = {},
+): UseQueryOptions<IssueResponse> => {
   return {
     queryKey: [PLUGIN_KITE, issueQuery],
     queryFn: () => fetchIssues(issueQuery),
     staleTime: STALE_TIME,
+    retry: false,
     ...options,
   };
 };
@@ -45,6 +46,7 @@ export const createInfiniteIssueQueryOptions = (
       return (lastPage.offset || 0) + lastPage.data.length;
     },
     staleTime: STALE_TIME,
+    retry: false,
     ...options,
   };
 };
