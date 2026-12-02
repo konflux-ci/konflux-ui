@@ -5,7 +5,7 @@ export const pageTitles = {
   sampleStart: 'Start with a sample',
   reviewComponent: 'Review your new components',
   deploymentSettings: 'Edit deployment settings',
-  getStartedPage: 'Get started with Konflux',
+  getStartedPage: 'GGGGGet started with Konflux',
 };
 
 export enum NavItem {
