@@ -3,6 +3,7 @@ import {
   toHistoryConversationItems,
   toHistoryConversationLabel,
 } from '~/components/AIChat/history/history-items';
+import { utcDateTimeFormatter } from '~/shared/components/timestamp/datetime';
 
 describe('history-items', () => {
   it('formats topic summaries and untitled UTC labels', () => {
@@ -15,13 +16,14 @@ describe('history-items', () => {
       }),
     ).toBe('Build failed');
 
+    const createdAt = '2026-03-01T12:00:00Z';
     expect(
       toHistoryConversationLabel({
         id: '2',
-        createdAt: '2026-03-01T12:00:00Z',
-        lastMessageAt: '2026-03-01T12:00:00Z',
+        createdAt,
+        lastMessageAt: createdAt,
       }),
-    ).toBe('Untitled conversation, Mar 1, 2026, 12:00 PM UTC');
+    ).toBe(`Untitled conversation, ${utcDateTimeFormatter.format(new Date(createdAt))}`);
   });
 
   it('sorts newest first and filters by displayed label', () => {
