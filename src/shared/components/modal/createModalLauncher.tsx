@@ -14,9 +14,12 @@ export type ModalProps = Omit<PFModalProps, 'children' | 'ref'> & {
   actions?: React.ReactNode[];
 };
 
-type ModalComponentProps = Omit<ModalProps, 'isOpen' | 'appendTo'> & {
+type ModalComponentProps = Omit<ModalProps, 'isOpen'> & {
   'data-test': string;
 };
+
+const DEFAULT_MODAL_APPEND_TO = (): HTMLElement =>
+  document.querySelector('#hacDev-modal-container') ?? document.body;
 
 type OnModalClose<D = unknown> = (obj?: D) => void;
 
@@ -37,7 +40,7 @@ export const createRawModalLauncher =
   ) =>
   (componentProps?: P): ModalLauncher<D> =>
   (onModalClose) => {
-    const { onClose, ...restModalProps } = modalProps;
+    const { onClose, appendTo = DEFAULT_MODAL_APPEND_TO, ...restModalProps } = modalProps;
     const handleClose = (event: KeyboardEvent | React.MouseEvent, obj?: unknown) => {
       onClose?.(event);
       onModalClose((obj ?? {}) as D);
@@ -51,7 +54,7 @@ export const createRawModalLauncher =
           ...restModalProps,
           isOpen: true,
           onClose: handleClose,
-          appendTo: () => document.querySelector('#hacDev-modal-container'),
+          appendTo,
         }}
         onClose={handleClose}
       />
