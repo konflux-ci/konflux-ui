@@ -25,9 +25,8 @@ import FilteredEmptyState from '../../../shared/components/empty-state/FilteredE
 import ColumnManagement from '../../../shared/components/table/ColumnManagement';
 import { useNamespace } from '../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../types';
-import { statuses } from '../../../utils/commits-utils';
-import { pipelineRunStatus } from '../../../utils/pipeline-utils';
 import { pipelineRunTypes } from '../../../utils/pipelinerun-utils';
+import { PLRStatus } from '../../../utils/plr-status-config';
 import PipelineRunEmptyStateV2 from '../PipelineRunEmptyStateV2';
 import { getPipelineRunListHeader } from './PipelineRunListHeader';
 import { PipelineRunListRowWithColumns } from './PipelineRunListRow';
@@ -94,7 +93,12 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
   }, [pipelineRuns]);
 
   const statusFilterObj = React.useMemo(
-    () => createFilterObj(sortedPipelineRuns, (plr) => pipelineRunStatus(plr), statuses),
+    () =>
+      createFilterObj(
+        sortedPipelineRuns,
+        (plr) => PLRStatus.registry.deriveStatus(plr),
+        PLRStatus.registry.allStatuses,
+      ),
     [sortedPipelineRuns],
   );
 

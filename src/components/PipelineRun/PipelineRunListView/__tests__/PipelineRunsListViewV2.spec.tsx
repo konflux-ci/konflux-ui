@@ -194,6 +194,34 @@ const pipelineRuns: PipelineRunKind[] = [
     spec: {},
     status: {} as PipelineRunStatus,
   },
+  {
+    kind: 'PipelineRun',
+    apiVersion: 'tekton.dev/v1beta1',
+    metadata: {
+      creationTimestamp: '2022-08-03T16:23:43Z',
+      name: 'basic-node-js-queued',
+      namespace: 'test',
+      labels: {
+        'appstudio.openshift.io/component': 'sample-component',
+        [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD as string,
+        [PipelineRunLabel.COMPONENT_VERSION]: 'main',
+        'kueue.x-k8s.io/queue-name': 'default-queue',
+      },
+    },
+    spec: {
+      status: 'PipelineRunPending',
+    },
+    status: {
+      conditions: [
+        {
+          status: 'Unknown',
+          type: 'Succeeded',
+          reason: 'PipelineRunPending',
+          message: 'PipelineRun is pending',
+        },
+      ],
+    } as PipelineRunStatus,
+  },
 ];
 
 const mockComponentData = {
@@ -429,6 +457,25 @@ describe('PipelineRunsListViewV2', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('basic-node-js-first')).toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-second')).not.toBeInTheDocument();
+    });
+  });
+
+  it('should offer and filter by the Queued status option', async () => {
+    const view = renderWithQueryClient(<TestedComponentV2 />);
+
+    const statusFilter = screen.getByRole('button', { name: /status filter menu/i });
+    fireEvent.click(statusFilter);
+
+    const queuedOption = screen.getByLabelText(/queued/i, { selector: 'input' });
+    expect(queuedOption).toBeInTheDocument();
+    fireEvent.click(queuedOption);
+
+    view.rerender(<TestedComponentV2 />);
+
+    await waitFor(() => {
+      expect(screen.queryByText('basic-node-js-queued')).toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-first')).not.toBeInTheDocument();
       expect(screen.queryByText('basic-node-js-second')).not.toBeInTheDocument();
     });
   });
