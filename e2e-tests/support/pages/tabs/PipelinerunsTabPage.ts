@@ -106,23 +106,41 @@ export class DetailsTab {
     UIhelper.clickTab('Details');
   }
 
+  // Maximum consecutive Pending checks before failing fast.
+  // A PipelineRun stuck in Pending with no progressing TaskRuns (e.g.,
+  // FailedMount due to a missing secret) will never recover on its own.
+  static readonly MAX_CONSECUTIVE_PENDING = 5;
+
   // Polls the pipeline run status until it's no longer "Pending" or "Running".
   // If the status doesn't change after repeated checks, reloads the page and
   // retries, since the UI may not update without a refresh. Uses recursion
   // instead of a loop because Cypress commands are asynchronous and don't
   // support try/catch for flow control.
+  //
+  // When LOCAL_CLUSTER is true (podman-based CI with --timeout=3600),
+  // defaults are capped so the total wait budget stays well below the
+  // 1-hour container timeout, ensuring Cypress shuts down normally and
+  // produces junit XML and screenshots instead of a silent exit 255.
   static waitUntilStatusIsNotRunning(
-    timeoutDuration: number = 1800000, // 30 minutes
+    timeoutDuration?: number,
     interval: number = 60000, // 60 seconds
-    retries: number = 7, // number of retries before failing the test
+    retries?: number,
   ) {
-    if (retries < 0) {
+    const isLocalCluster = Cypress.expose('LOCAL_CLUSTER') === true;
+
+    // Apply local-cluster-safe defaults when running under podman.
+    // 10 min timeout × 3 total rounds (1 initial + 2 retries) = ~30 min,
+    // leaving ~30 min margin before podman's 1-hour kill.
+    const resolvedTimeout = timeoutDuration ?? (isLocalCluster ? 600000 : 1800000);
+    const resolvedRetries = retries ?? (isLocalCluster ? 2 : 7);
+
+    if (resolvedRetries < 0) {
       assert.fail('Pipelinerun is still running after maximum retries');
     }
 
-    const maxAttempts = Math.max(1, Math.floor(timeoutDuration / interval));
+    const maxAttempts = Math.max(1, Math.floor(resolvedTimeout / interval));
 
-    const checkStatus = (attempt: number) => {
+    const checkStatus = (attempt: number, consecutivePending: number) => {
       cy.get(pipelinerunsTabPO.statusPO)
         .scrollIntoView()
         .invoke('text')
@@ -130,21 +148,37 @@ export class DetailsTab {
           if (!statusText.includes('Pending') && !statusText.includes('Running')) {
             return;
           }
+
+          // Detect stuck Pending — a pipeline that never starts any
+          // TaskRun will stay Pending indefinitely. Fail fast with a
+          // clear message so the test produces artifacts.
+          const isPending = statusText.includes('Pending') && !statusText.includes('Running');
+          const newConsecutivePending = isPending ? consecutivePending + 1 : 0;
+
+          if (newConsecutivePending >= DetailsTab.MAX_CONSECUTIVE_PENDING) {
+            assert.fail(
+              `PipelineRun appears stuck in Pending state ` +
+                `(${newConsecutivePending} consecutive checks over ` +
+                `${(newConsecutivePending * interval) / 1000}s). ` +
+                `This usually means a required resource (secret, PVC, etc.) is missing ` +
+                `and the run will never progress.`,
+            );
+          }
+
           if (attempt >= maxAttempts) {
             cy.log(
-              `Status is "${statusText}". Reloading page (${retries - 1} ${retries - 1 === 1 ? 'retry' : 'retries'} remaining).`,
+              `Status is "${statusText}". Reloading page (${resolvedRetries - 1} ${resolvedRetries - 1 === 1 ? 'retry' : 'retries'} remaining).`,
             );
             cy.reload();
-            // 180000 ms = 3 minutes
-            this.waitUntilStatusIsNotRunning(timeoutDuration, interval, retries - 1);
+            this.waitUntilStatusIsNotRunning(resolvedTimeout, interval, resolvedRetries - 1);
             return;
           }
           cy.wait(interval);
-          checkStatus(attempt + 1);
+          checkStatus(attempt + 1, newConsecutivePending);
         });
     };
 
-    checkStatus(0);
+    checkStatus(0, 0);
   }
 
   static clickOnNode(nodeId: string) {
