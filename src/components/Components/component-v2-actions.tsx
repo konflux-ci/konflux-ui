@@ -18,7 +18,7 @@ import { createStartNewBuildModalLauncher } from './StartNewBuildModal';
 export const useComponentV2Actions = (
   component?: ComponentKind,
   version?: string,
-  showRequestConfigPr?: boolean,
+  showRequestConfigPrAction?: boolean,
 ): Action[] => {
   const namespace = useNamespace();
   const componentName = component?.metadata?.name;
@@ -59,7 +59,7 @@ export const useComponentV2Actions = (
     };
 
     const requestConfigPrAction: Action | undefined =
-      showRequestConfigPr && !!version
+      showRequestConfigPrAction && !!version
         ? {
             id: `request-config-pr-${version}`,
             label: 'Request config PR',
@@ -105,7 +105,7 @@ export const useComponentV2Actions = (
     version,
     componentName,
     canPatch,
-    showRequestConfigPr,
+    showRequestConfigPrAction,
     state,
     namespace,
     canManageLinkedSecrets,

@@ -16,7 +16,7 @@ const VersionOnboardingCell: React.FC<VersionOnboardingCellProps> = ({ component
     return <Skeleton width="140px" screenreaderText="Loading version onboarding status" />;
   }
   const info = infoError ? { state: VersionOnboardingState.StatusUnavailable } : rawInfo;
-  return <VersionOnboardingStatus info={info} />;
+  return <VersionOnboardingStatus info={info} versionName={version} />;
 };
 
 export default VersionOnboardingCell;

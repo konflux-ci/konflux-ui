@@ -6,6 +6,7 @@ import VersionOnboardingLabel from './VersionOnboardingLabel';
 
 type VersionOnboardingStatusProps = {
   info: VersionOnboardingInfo;
+  versionName?: string;
 };
 
 const VersionOnboardingLabelWithTooltip: React.FC<{
@@ -14,14 +15,16 @@ const VersionOnboardingLabelWithTooltip: React.FC<{
 }> = ({ state, message }) => {
   return message ? (
     <Tooltip content={message}>
-      <VersionOnboardingLabel state={state} />
+      <span tabIndex={0}>
+        <VersionOnboardingLabel state={state} />
+      </span>
     </Tooltip>
   ) : (
     <VersionOnboardingLabel state={state} />
   );
 };
 
-const VersionOnboardingStatus: React.FC<VersionOnboardingStatusProps> = ({ info }) => {
+const VersionOnboardingStatus: React.FC<VersionOnboardingStatusProps> = ({ info, versionName }) => {
   const { state, prUrl, message } = info;
   const prLinkText = state === VersionOnboardingState.SetupFailed ? 'View last PR' : 'View PR';
 
@@ -34,7 +37,11 @@ const VersionOnboardingStatus: React.FC<VersionOnboardingStatusProps> = ({ info 
         {prUrl && (
           <>
             {' '}
-            <ExternalLink href={prUrl} text={prLinkText} />
+            <ExternalLink
+              href={prUrl}
+              text={prLinkText}
+              ariaLabel={versionName ? `${prLinkText} for ${versionName}` : undefined}
+            />
           </>
         )}
       </FlexItem>

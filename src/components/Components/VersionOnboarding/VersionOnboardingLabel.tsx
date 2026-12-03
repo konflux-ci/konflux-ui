@@ -55,7 +55,7 @@ export const LABEL_VISUALS: Record<VersionOnboardingState, LabelVisual> = {
     color: 'red',
     icon: <ExclamationCircleIcon style={{ color: dangerIconColor }} />,
     text: 'Setup failed',
-    description: 'Onboarding failed. Hover the label to see the error message.',
+    description: 'Onboarding failed. The label includes additional error details.',
   },
   [VersionOnboardingState.ConfigurationNotVerified]: {
     color: 'grey',
