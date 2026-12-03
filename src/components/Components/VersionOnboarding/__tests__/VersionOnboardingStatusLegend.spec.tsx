@@ -20,7 +20,7 @@ describe('VersionOnboardingStatusLegend', () => {
     Object.values(VersionOnboardingState).forEach((state) => {
       expect(screen.getByText(LABEL_VISUALS[state].text)).toBeInTheDocument();
     });
-    expect(screen.getByText(/config PR was merged/)).toBeInTheDocument();
-    expect(screen.getByText(/Merge it to finish onboarding/)).toBeInTheDocument();
+    expect(screen.getByText(/fully onboarded/)).toBeInTheDocument();
+    expect(screen.getByText(/could not confirm the config PR was merged/)).toBeInTheDocument();
   });
 });

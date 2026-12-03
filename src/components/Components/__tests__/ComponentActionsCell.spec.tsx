@@ -40,6 +40,11 @@ jest.mock('~/hooks/useVersionOnboardingState', () => ({
   useVersionOnboardingState: jest.fn(() => [{ state: 'pending-onboarding' }, true, undefined]),
 }));
 
+const mockAddToast = jest.fn();
+jest.mock('~/shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: mockAddToast }),
+}));
+
 describe('ComponentActionsCell', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -158,6 +163,21 @@ describe('ComponentActionsCell', () => {
     await openMenuAndClick(userEvent.setup(), 'Request config PR');
 
     expect(requestConfigPr).toHaveBeenCalledWith(component, 'v1');
+  });
+
+  it('should show a danger toast when the config PR request fails', async () => {
+    (requestConfigPr as jest.Mock).mockRejectedValue(new Error('nope'));
+    renderWithQueryClientAndRouter(
+      <ComponentActionsCell component={component} version="v1" showRequestConfigPrAction />,
+    );
+
+    await openMenuAndClick(userEvent.setup(), 'Request config PR');
+
+    await waitFor(() =>
+      expect(mockAddToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Failed to request config PR', variant: 'danger' }),
+      ),
+    );
   });
 
   it('should not render the Request config PR action when the flag is not given', async () => {

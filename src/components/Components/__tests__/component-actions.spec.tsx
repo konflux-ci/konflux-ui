@@ -48,6 +48,10 @@ jest.mock('../../../hooks/useVersionOnboardingState', () => ({
   useVersionOnboardingState: jest.fn(() => [{ state: 'pending-onboarding' }, true, undefined]),
 }));
 
+jest.mock('../../../shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: jest.fn() }),
+}));
+
 const useAccessReviewForModelMock = useAccessReviewForModel as jest.Mock;
 const componentDeleteModalMock = componentDeleteModal as jest.Mock;
 const useNavigateMock = useNavigate as jest.Mock;

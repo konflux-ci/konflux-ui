@@ -36,7 +36,8 @@ export const LABEL_VISUALS: Record<VersionOnboardingState, LabelVisual> = {
     color: 'blue',
     icon: <RhUiSyncIcon style={{ color: orangeIconColor }} />,
     text: 'Awaiting PR merge',
-    description: 'The config PR is open. Merge it to finish onboarding this version.',
+    description:
+      'We could not confirm the config PR was merged. If it is still open, merge it to finish onboarding this version.',
   },
   [VersionOnboardingState.Onboarded]: {
     color: 'green',

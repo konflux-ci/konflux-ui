@@ -7,6 +7,7 @@ import { COMPONENT_LINKED_SECRETS_V2_PATH } from '~/routes/paths';
 import { Action } from '~/shared/components/action-menu/types';
 import { createModalLauncher } from '~/shared/components/modal/createModalLauncher';
 import { useModalLauncher } from '~/shared/components/modal/ModalProvider';
+import { useToast } from '~/shared/components/toast/ToastProvider';
 import { useNamespace } from '~/shared/providers/Namespace';
 import { ComponentKind } from '~/types';
 import { startNewBuildV2 } from '~/utils/component-utils';
@@ -22,6 +23,7 @@ export const useComponentV2Actions = (
   const namespace = useNamespace();
   const componentName = component?.metadata?.name;
   const showModal = useModalLauncher();
+  const { addToast } = useToast();
   const [canManageLinkedSecrets] = useAccessReviewForModel(ServiceAccountModel, 'patch');
   const [canPatch] = useAccessReviewForModel(ComponentModelV2, 'patch');
 
@@ -61,7 +63,14 @@ export const useComponentV2Actions = (
         ? {
             id: `request-config-pr-${version}`,
             label: 'Request config PR',
-            cta: () => requestConfigPr(component, version),
+            cta: () =>
+              requestConfigPr(component, version)?.catch((err) =>
+                addToast({
+                  title: 'Failed to request config PR',
+                  variant: 'danger',
+                  description: err instanceof Error ? err.message : 'Failed to request config PR',
+                }),
+              ),
             disabled: !canPatch || state === VersionOnboardingState.ConfigPrRequested,
             disabledTooltip: !canPatch
               ? "You don't have access to request a config PR"
@@ -101,5 +110,6 @@ export const useComponentV2Actions = (
     namespace,
     canManageLinkedSecrets,
     showModal,
+    addToast,
   ]);
 };
