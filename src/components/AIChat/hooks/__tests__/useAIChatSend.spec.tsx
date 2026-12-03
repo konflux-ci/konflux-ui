@@ -6,7 +6,7 @@ import {
   KONFLUX_AI_ERROR_PERMISSION,
   KONFLUX_AI_ERROR_QUOTA,
   KONFLUX_AI_ERROR_UNAVAILABLE,
-} from '~/components/AIChat/const';
+} from '~/components/AIChat/chat-errors';
 import { useAIChatSend } from '~/components/AIChat/hooks/useAIChatSend';
 
 const mockUseSendStreamMessage = jest.fn();
@@ -66,12 +66,41 @@ describe('useAIChatSend', () => {
     expect(sendStreamMessage).not.toHaveBeenCalled();
   });
 
+  it('ignores a second send while the first request is still pending', async () => {
+    let resolveFirstSend: () => void = () => undefined;
+    sendStreamMessage.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveFirstSend = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useAIChatSend());
+
+    let firstSend: Promise<void> = Promise.resolve();
+    act(() => {
+      firstSend = result.current.sendMessage('first');
+    });
+
+    await act(async () => {
+      await result.current.sendMessage('second');
+    });
+
+    expect(sendStreamMessage).toHaveBeenCalledTimes(1);
+    expect(sendStreamMessage).toHaveBeenCalledWith('first');
+
+    await act(async () => {
+      resolveFirstSend();
+      await firstSend;
+    });
+  });
+
   it.each<[number, string]>([
     [403, KONFLUX_AI_ERROR_PERMISSION],
     [413, KONFLUX_AI_ERROR_MESSAGE_TOO_LONG],
     [429, KONFLUX_AI_ERROR_QUOTA],
   ])('maps Lightspeed HTTP %s to the appropriate send error', async (status, expectedMessage) => {
-    sendStreamMessage.mockRejectedValue(new LightspeedClientError(status, 'Error', 'request failed'));
+    sendStreamMessage.mockRejectedValue(
+      new LightspeedClientError(status, 'Error', 'request failed'),
+    );
     const { result } = renderHook(() => useAIChatSend());
 
     await act(async () => {

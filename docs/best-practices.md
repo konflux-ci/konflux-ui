@@ -459,7 +459,8 @@ When modifying an existing file that contains `console.*` statements, replace th
 ### E2E Tests
 
 - Framework: **Cypress** (in `e2e-tests/` directory, separate `package.json`).
-- E2E tests run in CI for authors with write access. Other contributors need a repository member with write access to comment `/ok-to-test` and the full commit SHA of the current head. A different SHA is rejected.
+- E2E runs on both GitHub Actions and Konflux Integration Tests (PR checks and periodics). See [`e2e-tests/README.md`](../e2e-tests/README.md#tests-on-ci).
+- On GitHub Actions, authors with write access get E2E on open/update. Other contributors need a repository member with write access to comment `/ok-to-test` and the full commit SHA of the current head. A different SHA is rejected.
 - Page objects live in `e2e-tests/support/pageObjects/`.
 - Utility functions live in `e2e-tests/utils/`.
 

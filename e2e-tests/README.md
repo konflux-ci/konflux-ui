@@ -179,30 +179,56 @@ $ podman push quay.io/konflux_ui_qe/konflux-ui-tests:mytag
 
 Test automation allows us to test early in the process and discover bugs before pushing code to the staging environment.
 
-### PR checks
+Default suite on both systems: `tests/component-lifecycle.spec.ts` and `tests/environment-config.spec.ts`. Spec purpose docs live in [`test-docs/`](./test-docs/README.md). Coverage details are in [`docs/e2e-coverage.md`](../docs/e2e-coverage.md).
 
-Cypress E2E tests run on pull requests using a [GitHub Action](https://github.com/konflux-ci/konflux-ui/blob/main/.github/workflows/pr-check.yaml). Authors with write access start E2E by opening or updating the pull request. Other contributors need a repository member with write access to comment `/ok-to-test` and the full 40-character SHA of the current head. If the head changes, that comment does not approve the new commit.
+| Job type         | What it tests                                          | GitHub Actions                                                                                      | Konflux                                                  |
+| ---------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `pr-check`       | PR UI image on a Kind cluster with local Konflux       | [`.github/workflows/pr-check.yaml`](../.github/workflows/pr-check.yaml)                             | IntegrationTest with `job-type=pr-check`                 |
+| `periodic-local` | `main` against a freshly deployed Kind/local Konflux   | [`.github/workflows/periodic-job-local.yaml`](../.github/workflows/periodic-job-local.yaml) (daily) | CronJob + IntegrationTest with `job-type=periodic-local` |
+| `periodic-stage` | `main` against the staging UI/backend (no Kind deploy) | [`.github/workflows/periodic-job-stage.yaml`](../.github/workflows/periodic-job-stage.yaml) (daily) | CronJob + IntegrationTest with `job-type=periodic-stage` |
 
-The job installs Konflux from a main branch and Konflux UI from a PR. It runs tests, gathers logs, and allows users to download them directly from the GitHub Action Summary page. A repository member can run the job again by commenting `/ok-to-test` with the current full SHA.
+Konflux IntegrationTest and CronJob definitions live in the [konflux-ui-tenant GitOps tree](https://gitlab.cee.redhat.com/releng/konflux-release-data/-/tree/main/tenants-config/auto-generated/cluster/stone-prd-rh01/tenants/konflux-ui-tenant) (`konflux-release-data`). Pipeline and task sources are in this repo under [`.integration-tests/`](../.integration-tests/).
+
+### GitHub Actions — PR checks
+
+Cypress E2E tests run on pull requests via [`.github/workflows/pr-check.yaml`](../.github/workflows/pr-check.yaml). Authors with write access start E2E by opening or updating the pull request. Other contributors need a repository member with write access to comment `/ok-to-test` and the full 40-character SHA of the current head. If the head changes, that comment does not approve the new commit. A repository member can rerun by commenting `/ok-to-test` with the current full SHA.
+
+The job installs Konflux from the konflux-ci main branch and builds the PR's Konflux UI into an instrumented image loaded onto a Kind cluster (not pushed). It runs tests, gathers logs, and exposes them on the GitHub Action Summary page. Coverage is uploaded to Codecov when credentials are present.
 
 > [!IMPORTANT]
 > Changes to `pr-check.yaml` in a pull request do not change the workflow that decides whether E2E may run. That file is taken from the default branch. The deploy, test, and log actions used by the job come from the default branch too. The approved commit supplies `pr_check.sh`, the Dockerfiles, and the tests. Test a workflow change on a fork of the repository before merging.
 
-The workflow is separated into the actions files within `.github/actions` directory. Each action is a composite action, which makes it reusable across multiple workflows. This way it's also visible as separated steps and is easier for debugging.
+Reusable composite actions live in [`.github/actions/`](../.github/actions/) (`konflux-ui-deploy-test`, `konflux-ui-e2e-test`, `generate-error-logs`) and are shared with the periodic workflows.
 
-The job installs Konflux from the konflux-ci main branch. Konflux UI with all the changes introduced in a PR is build into an image which is deployed on local a kind cluster (image is not pushed anywhere).
+The test step runs `pr_check.sh`, which sets up the environment and executes Cypress. Changes to that script are picked up by the PR check. If `e2e-tests/Containerfile` or `entrypoint.sh` changed vs the target branch, the test image is rebuilt locally (not pushed). Environment variables are set and tests run with the PR's `e2e-tests/` tree mounted into the container.
 
-The test step executes `pr_check.sh` file which does the tests setup and runs tests. Changes made in this bash file are already propagated to the PR check run, so they can be tested directly by the PR check job. If the Containerfile is changed, the image is rebuilt (not pushed). Environment variables are set and tests are run with the test code mounted from the PR to ensure it contains a fresh code.
+### GitHub Actions — periodics
 
-#### Konflux integration pipeline
+Periodics run on a schedule (`workflow_dispatch` is also supported) and report results to Slack (`#konflux-ui-job-reports`) via `pr_check.sh send-report`.
 
-Konflux also runs E2E tests via the integration pipeline (`.integration-tests/pipelines/e2e-main-pipeline.yaml`) using the `run-e2e-konflux-ui` Tekton task. `format-images` resolves the parallel build tags (`instrumented[-on-pr]-<sha>` for the UI under test, `e2e[-on-pr]-<sha>` for the Cypress runner) — SNAPSHOT's primary `containerImage` is the non-instrumented digest and is not used for deploy. `deploy-konflux` installs Konflux via the operator and injects that instrumented UI image into `deployment/proxy` (initContainer `copy-static-content`), with a pull secret so Kind can pull it. The Cypress runner image (test image) is built from the PR revision's `e2e-tests/` tree, so `run-e2e-test` always executes the image-baked sources at `/tmp/e2e`. When Cypress Cloud credentials are present, runs are recorded with `--record` and tagged by `job-type`.
+| Workflow                                                                                    | Schedule (UTC)    | Behavior                                                                                                               |
+| ------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [`periodic-job-local.yaml`](../.github/workflows/periodic-job-local.yaml)                   | Daily `0 0 * * *` | Deploys Kind + Konflux (`JOB_TYPE=periodic-local`), runs the default suite with coverage, uploads Codecov, posts Slack |
+| [`periodic-job-stage.yaml`](../.github/workflows/periodic-job-stage.yaml)                   | Daily `0 0 * * *` | Hits staging UI (`JOB_TYPE=periodic-stage`, no Kind deploy), runs the default suite, posts Slack                       |
+| [`periodic-job-stage-features.yaml`](../.github/workflows/periodic-job-stage-features.yaml) | Manual only       | Staging feature-flag suite (`SUITE=features`)                                                                          |
 
-The container entrypoint's `/e2e` vs `/tmp/e2e` check remains for manual local runs only.
+Related maintenance workflows (not the Cypress suite itself): [`periodic-cleanup.yaml`](../.github/workflows/periodic-cleanup.yaml) (weekly GH/Quay cleanup) and [`periodic-watch-changes.yaml`](../.github/workflows/periodic-watch-changes.yaml) (daily Slack alert when Kind-deploy related files change on `main`).
 
-### Periodic tests
+### Konflux integration pipeline
 
-Periodic tests are not in place yet.
+Konflux runs the same job types through [`.integration-tests/pipelines/e2e-main-pipeline.yaml`](../.integration-tests/pipelines/e2e-main-pipeline.yaml) and the [`run-e2e-konflux-ui`](../.integration-tests/tasks/run-e2e-konflux-ui.yaml) task. The pipeline is parameterized with `job-type` (`pr-check`, `periodic-local`, `periodic-stage`); IntegrationTests and CronJobs in GitOps supply the value.
+
+Flow for `pr-check` and `periodic-local`:
+
+1. `test-metadata` / `format-images` — resolve parallel build tags (`instrumented[-on-pr]-<sha>` for the UI under test, `e2e[-on-pr]-<sha>` for the Cypress runner). SNAPSHOT's primary `containerImage` is the non-instrumented digest and is not used for deploy.
+2. `provision-kind-cluster` — Kind on AWS spot via the shared catalog task.
+3. `deploy-konflux` — operator install; injects the instrumented UI into `deployment/proxy` (initContainer `copy-static-content`) with a pull secret so Kind can pull the private image.
+4. `run-e2e-konflux-ui` — Cypress from the image-baked sources at `/tmp/e2e` (not a mounted checkout). Coverage when enabled; Cypress Cloud `--record` tagged by `job-type` when credentials exist.
+5. `finally` — deprovision Kind; PR comment analysis for `pr-check`; Slack for periodics (skipped for `pr-check`).
+
+For `periodic-stage`, Kind provision/deploy/deprovision are skipped; Cypress targets the staging UI URL directly.
+
+The container entrypoint's `/e2e` vs `/tmp/e2e` check remains for manual local runs only — Konflux pipelines always use image-baked sources.
 
 ## Reporting issues
 

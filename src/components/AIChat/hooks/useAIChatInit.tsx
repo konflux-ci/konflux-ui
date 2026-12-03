@@ -1,7 +1,6 @@
 import * as React from 'react';
-import { AIClientError } from '@redhat-cloud-services/ai-client-common';
 import { AIStateContext, useIsInitializing } from '@redhat-cloud-services/ai-react-state';
-import { getUserFacingErrorMessage } from '~/components/AIChat/message-utils';
+import { getChatErrorMessage } from '~/components/AIChat/chat-errors';
 import { logger } from '~/monitoring/logger';
 
 type UseAIChatInitResult = {
@@ -11,7 +10,13 @@ type UseAIChatInitResult = {
 };
 
 /**
- * Runs Lightspeed client `init()` once under the Red Hat AI state provider.
+ * Runs Lightspeed client `init()` once on mount under the Red Hat AI state provider.
+ *
+ * Must be called inside `AIStateProvider`.
+ *
+ * @returns `initError` is safe user-facing text for the last failed init, or undefined.
+ * `isInitializing` is true while init is pending and no error has been recorded.
+ * `retryInit` clears the current error and runs init again.
  */
 export const useAIChatInit = (): UseAIChatInitResult => {
   const { getState } = React.useContext(AIStateContext);
@@ -27,8 +32,7 @@ export const useAIChatInit = (): UseAIChatInitResult => {
           'Failed to initialize Lightspeed client state',
           error instanceof Error ? error : new Error(String(error)),
         );
-        const status = error instanceof AIClientError ? error.status : 0;
-        setInitError(getUserFacingErrorMessage(status));
+        setInitError(getChatErrorMessage(error));
       });
   }, [getState]);
 
@@ -36,5 +40,14 @@ export const useAIChatInit = (): UseAIChatInitResult => {
     retryInit();
   }, [retryInit]);
 
-  return { initError, isInitializing: !initError && isInitializing, retryInit };
+  const resolvedIsInitializing = !initError && (isInitializing || !getState().isInitialized());
+
+  return React.useMemo(
+    () => ({
+      initError,
+      isInitializing: resolvedIsInitializing,
+      retryInit,
+    }),
+    [initError, resolvedIsInitializing, retryInit],
+  );
 };
