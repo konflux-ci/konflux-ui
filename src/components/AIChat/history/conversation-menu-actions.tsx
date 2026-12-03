@@ -8,31 +8,6 @@ type ConversationActionHandlers = {
   onRenameConversation: (conversationId: string, currentName: string) => void;
 };
 
-const createConversationMenuItems = (
-  conversation: Conversation,
-  handlers: ConversationActionHandlers,
-) => (
-  <DropdownList>
-    <DropdownItem
-      icon={<PencilAltIcon aria-hidden />}
-      onClick={() => {
-        handlers.onRenameConversation(conversation.id, conversation.text);
-      }}
-    >
-      Rename
-    </DropdownItem>
-    <DropdownItem
-      icon={<TrashIcon aria-hidden />}
-      isDanger
-      onClick={() => {
-        handlers.onDeleteConversation(conversation.id, conversation.text);
-      }}
-    >
-      Delete
-    </DropdownItem>
-  </DropdownList>
-);
-
 /** Attach PatternFly row menus at the history UI boundary. */
 export const withConversationMenuActions = (
   conversations: Conversation[],
@@ -41,5 +16,25 @@ export const withConversationMenuActions = (
   conversations.map((conversation) => ({
     ...conversation,
     label: `${conversation.text} options`,
-    menuItems: createConversationMenuItems(conversation, handlers),
+    menuItems: (
+      <DropdownList>
+        <DropdownItem
+          icon={<PencilAltIcon aria-hidden />}
+          onClick={() => {
+            handlers.onRenameConversation(conversation.id, conversation.text);
+          }}
+        >
+          Rename
+        </DropdownItem>
+        <DropdownItem
+          icon={<TrashIcon aria-hidden />}
+          isDanger
+          onClick={() => {
+            handlers.onDeleteConversation(conversation.id, conversation.text);
+          }}
+        >
+          Delete
+        </DropdownItem>
+      </DropdownList>
+    ),
   }));

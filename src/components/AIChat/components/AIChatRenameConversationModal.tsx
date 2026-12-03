@@ -108,7 +108,7 @@ export const AIChatRenameConversationModal: React.FC<AIChatRenameConversationMod
           >
             Rename
           </Button>
-          <Button variant={ButtonVariant.link} onClick={() => onClose?.()}>
+          <Button variant={ButtonVariant.link} onClick={onClose}>
             Cancel
           </Button>
         </ModalFooter>

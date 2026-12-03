@@ -84,7 +84,7 @@ export const AIChatDeleteConversationModal: React.FC<AIChatDeleteConversationMod
         >
           Delete
         </Button>
-        <Button variant={ButtonVariant.link} onClick={() => onClose?.()}>
+        <Button variant={ButtonVariant.link} onClick={onClose}>
           Cancel
         </Button>
       </ModalFooter>
