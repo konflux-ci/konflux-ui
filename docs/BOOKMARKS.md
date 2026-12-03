@@ -31,6 +31,7 @@ Use these links to find guidance for the work at hand. Read only the relevant do
 | [Feature flag conditions](./conditions.md) | Defining `allOf`/`anyOf` guards or registering conditions |
 | [Analytics](./analytics.md) | Using Segment events, code generation, or obfuscation |
 | [KubeArchive](./kubearchive.md) | Combining cluster and archive data or handling deduplication |
+| [Kueue](./kueue.md) | Reading queue visibility, position, priority, or the Kueue feature flag |
 | [Status registry](./status-registry.md) | Configuring status display, filters, or mappings |
 | [E2E tests README](../e2e-tests/README.md) | Running Cypress locally, container image, and CI (GHA + Konflux) |
 | [E2E coverage](./e2e-coverage.md) | Measuring Cypress coverage through Istanbul |
