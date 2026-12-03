@@ -158,6 +158,31 @@ describe('NamespacePipelineRunDetailsTab', () => {
     );
   });
 
+  it.each([DataState.PIPELINE_RUN_QUEUED_PAC, DataState.PIPELINE_RUN_QUEUED_KUEUE])(
+    'shows Queued in the Status field for %s',
+    (state) => {
+      const queued = testPipelineRuns[state];
+      // Namespace-scoped runs have no application label.
+      const queuedLabels = { ...queued.metadata.labels };
+      delete queuedLabels[PipelineRunLabel.APPLICATION];
+      jest.mocked(usePipelineRunV2).mockReturnValue([
+        {
+          ...queued,
+          metadata: {
+            ...queued.metadata,
+            name: 'build-1',
+            namespace: 'team',
+            labels: { ...queuedLabels, [PipelineRunLabel.COMPONENT_GROUP]: 'group' },
+          },
+        },
+        true,
+        undefined,
+      ]);
+      renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsTab />);
+      expect(screen.getByText('Queued')).toBeInTheDocument();
+    },
+  );
+
   it('links group, component, snapshot and test without an application', () => {
     renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsTab />);
     for (const [name, href] of [

@@ -211,6 +211,18 @@ describe('PipelineRunDetailsTab', () => {
     expect(combinedText).toContain('test-pipeline');
   });
 
+  it.each([DataState.PIPELINE_RUN_QUEUED_PAC, DataState.PIPELINE_RUN_QUEUED_KUEUE])(
+    'should show Queued in the Status field for %s',
+    (state) => {
+      mockUsePipelineRunV2.mockReturnValue(mockPipelineRunStates.loaded(testPipelineRuns[state]));
+      mockUseTaskRunsForPipelineRuns.mockReturnValue(mockTaskRunsStates.loaded(mockTaskRuns));
+
+      renderWithQueryClientAndRouter(<PipelineRunDetailsTab />);
+
+      expect(screen.getByText('Queued')).toBeInTheDocument();
+    },
+  );
+
   it('should display application name with link', () => {
     mockUsePipelineRunV2.mockReturnValue(mockPipelineRunStates.loaded(mockPipelineRun));
     mockUseTaskRunsForPipelineRuns.mockReturnValue(mockTaskRunsStates.loaded(mockTaskRuns));
