@@ -8,9 +8,6 @@ type AIChatPanelProps = {
   children: React.ReactNode;
 };
 
-/**
- * Presentational wrapper around PatternFly Chatbot that hosts header, content, and footer.
- */
 export const AIChatPanel: React.FC<AIChatPanelProps> = ({ isVisible, displayMode, children }) => (
   <Chatbot displayMode={displayMode} isVisible={isVisible}>
     {children}

@@ -51,19 +51,26 @@ const displayModeReducer = (
   );
 };
 
+/**
+ * Owns floating vs fullscreen chat layout and the matching screen-reader announcement.
+ *
+ * @returns Current `displayMode`, the latest `announcement` text, and commands to toggle
+ * or reset back to the floating panel.
+ */
 export const useAIChatDisplayMode = () => {
   const [{ displayMode, announcement }, dispatch] = React.useReducer(
     displayModeReducer,
     initialState,
   );
 
-  const resetDisplayMode = React.useCallback(() => {
-    dispatch({ type: 'reset' });
-  }, []);
-
-  const toggleDisplayMode = React.useCallback(() => {
-    dispatch({ type: 'toggle' });
-  }, []);
-
-  return { displayMode, announcement, resetDisplayMode, toggleDisplayMode };
+  return {
+    displayMode,
+    announcement,
+    resetDisplayMode: () => {
+      dispatch({ type: 'reset' });
+    },
+    toggleDisplayMode: () => {
+      dispatch({ type: 'toggle' });
+    },
+  };
 };
