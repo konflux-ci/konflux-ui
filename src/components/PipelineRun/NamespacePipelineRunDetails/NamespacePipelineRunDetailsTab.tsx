@@ -27,7 +27,6 @@ import { SnapshotCreationStatus } from '~/components/PipelineRun/PipelineRunDeta
 import { usePipelineRunImageData } from '~/components/PipelineRun/PipelineRunDetailsView/usePipelineRunImageData';
 import { getSBOMsFromTaskRuns } from '~/components/PipelineRun/PipelineRunDetailsView/utils/pipelinerun-utils';
 import PipelineRunVisualization from '~/components/PipelineRun/PipelineRunDetailsView/visualization/PipelineRunVisualization';
-import { StatusIconWithText } from '~/components/StatusIcon/StatusIcon';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { usePipelineRunV2 } from '~/hooks/usePipelineRunsV2';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
@@ -46,8 +45,8 @@ import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { getCommitSha, getCommitShortName } from '~/utils/commits-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
-import { pipelineRunStatus } from '~/utils/pipeline-utils';
 import { getSourceUrl } from '~/utils/pipelinerun-utils';
+import { PLRStatus } from '~/utils/plr-status-config';
 
 const NamespacePipelineRunDetailsTab = () => {
   const { pipelineRunName } = useParams();
@@ -73,7 +72,7 @@ const NamespacePipelineRunDetailsTab = () => {
     run.metadata.annotations?.[PipelineRunLabel.SNAPSHOT] || labels?.[PipelineRunLabel.SNAPSHOT];
   const integrationTestName = labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
   const params = { workspaceName: namespace, groupName };
-  const status = pipelineRunStatus(run);
+  const status = PLRStatus.registry.deriveStatus(run);
   const snippet = getPLRLogSnippet(run, tasks);
   const source = getSourceUrl(run);
   const sha = getCommitSha(run);
@@ -137,7 +136,10 @@ const NamespacePipelineRunDetailsTab = () => {
             <DescriptionListGroup>
               <DescriptionListTerm>Status</DescriptionListTerm>
               <DescriptionListDescription>
-                <StatusIconWithText status={status} />
+                <PLRStatus.StatusIconWithText
+                  status={status}
+                  dataTestAttribute="pipelinerun-details status"
+                />
               </DescriptionListDescription>
             </DescriptionListGroup>
             <PipelineRunQueueDetails pipelineRun={run} />
