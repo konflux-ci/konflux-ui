@@ -4,7 +4,8 @@ import ChatbotContent from '@patternfly/chatbot/dist/dynamic/ChatbotContent';
 import ChatbotWelcomePrompt from '@patternfly/chatbot/dist/dynamic/ChatbotWelcomePrompt';
 import Message from '@patternfly/chatbot/dist/dynamic/Message';
 import MessageBox from '@patternfly/chatbot/dist/dynamic/MessageBox';
-import { useInProgress, useMessages } from '@redhat-cloud-services/ai-react-state';
+import { useActiveConversation, useInProgress, useMessages } from '@redhat-cloud-services/ai-react-state';
+import { useAIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
 import { useChatMessageRehypePlugins } from '~/components/AIChat/chatMessagePlugins';
 import {
   KONFLUX_AI_ERROR_TITLE,
@@ -21,15 +22,26 @@ type AIChatMessageListProps = {
 
 /**
  * Renders chat messages, welcome prompt, error alert, and auto-scrolls on updates.
- * Reads message/init/send state from AI providers — no props from the dock.
  */
-export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({ isInitializing, chatError }) => {
+export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
+  isInitializing,
+  chatError,
+}) => {
   const stateMessages = useMessages();
   const isInProgress = useInProgress();
+  const activeConversation = useActiveConversation();
+  const { unverifiedConversationId } = useAIChatRuntime();
+
+  const suppressUnverifiedThread =
+    Boolean(unverifiedConversationId) &&
+    activeConversation?.id === unverifiedConversationId;
 
   const messages = React.useMemo(
-    () => stateMessagesToMessageProps(stateMessages, isInProgress),
-    [isInProgress, stateMessages],
+    () =>
+      suppressUnverifiedThread
+        ? []
+        : stateMessagesToMessageProps(stateMessages, isInProgress),
+    [isInProgress, stateMessages, suppressUnverifiedThread],
   );
 
   const announcement = React.useMemo(() => {
@@ -45,6 +57,7 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({ isInitiali
 
   const scrollToBottomRef = useScrollToBottom(messages);
   const rehypePlugins = useChatMessageRehypePlugins();
+  const showWelcome = messages.length === 0 && !isInitializing && !suppressUnverifiedThread;
 
   return (
     <ChatbotContent>
@@ -54,7 +67,7 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({ isInitiali
         </ChatbotAlert>
       ) : null}
       <MessageBox announcement={announcement}>
-        {messages.length === 0 && !isInitializing ? (
+        {showWelcome ? (
           <ChatbotWelcomePrompt
             title={KONFLUX_AI_WELCOME_TITLE}
             description={KONFLUX_AI_WELCOME_DESCRIPTION}
@@ -62,7 +75,7 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({ isInitiali
         ) : null}
         {rehypePlugins
           ? messages.map((message, index) => (
-              <React.Fragment key={message.id}>
+              <React.Fragment key={`${message.role}-${message.id}`}>
                 <Message {...message} additionalRehypePlugins={rehypePlugins} />
                 {index === messages.length - 1 ? <div ref={scrollToBottomRef} /> : null}
               </React.Fragment>

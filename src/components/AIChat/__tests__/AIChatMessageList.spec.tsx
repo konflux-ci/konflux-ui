@@ -14,6 +14,13 @@ const mockUseChatMessageRehypePlugins = jest.fn();
 jest.mock('@redhat-cloud-services/ai-react-state', () => ({
   useMessages: () => mockUseMessages(),
   useInProgress: () => mockUseInProgress(),
+  useActiveConversation: () => undefined,
+}));
+
+jest.mock('~/components/AIChat/AIChatRuntimeContext', () => ({
+  useAIChatRuntime: () => ({
+    unverifiedConversationId: null,
+  }),
 }));
 
 jest.mock('~/components/AIChat/chatMessagePlugins', () => ({
