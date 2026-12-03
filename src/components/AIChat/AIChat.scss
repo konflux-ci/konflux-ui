@@ -36,4 +36,14 @@
   .ai-chat__brand {
     color: var(--pf-t--global--text--color--regular);
   }
+
+  // Chatbot panel uses z-index xl; PF modal backdrop defaults to lg and modal box to xl.
+  // Raise both so rename/delete modals render above the open chat panel.
+  .pf-v6-c-backdrop {
+    --pf-v6-c-backdrop--ZIndex: var(--pf-t--global--z-index--2xl);
+  }
+
+  .pf-v6-c-modal-box {
+    --pf-v6-c-modal-box--ZIndex: var(--pf-t--global--z-index--2xl);
+  }
 }

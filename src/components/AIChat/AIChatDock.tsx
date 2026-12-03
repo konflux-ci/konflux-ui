@@ -4,6 +4,7 @@ import { AIChatFooter } from '~/components/AIChat/components/AIChatFooter';
 import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageList';
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
+import { KONFLUX_AI_CHAT_PORTAL_ID } from '~/components/AIChat/const';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { Portal } from '~/shared/components/Portal';
 import { useToggle } from '~/shared/hooks/useToggle';
@@ -37,7 +38,12 @@ const AIChatDock: React.FC = () => {
 
   return (
     <Portal>
-      <aside aria-label="AI Chat" className="ai-chat" data-test="ai-chat-dock">
+      <aside
+        id={KONFLUX_AI_CHAT_PORTAL_ID}
+        aria-label="AI Chat"
+        className="ai-chat"
+        data-test="ai-chat-dock"
+      >
         <AIChatToggle isVisible={isVisible} onToggle={handleToggle} />
         <AIChatPanel isVisible={isVisible}>
           <AIChatHistoryDrawer

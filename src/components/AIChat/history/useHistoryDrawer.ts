@@ -13,6 +13,7 @@ import {
   toHistoryConversationItems,
 } from '~/components/AIChat/history/history-items';
 import { useConversationList } from '~/components/AIChat/history/useConversationList';
+import { useConversationMutations } from '~/components/AIChat/history/useConversationMutations';
 import { useConversationNavigation } from '~/components/AIChat/history/useConversationNavigation';
 
 type HistoryEmptyState = {
@@ -71,18 +72,24 @@ export const useHistoryDrawer = ({ isHistoryEnabled, isChatVisible }: UseHistory
   const openGenerationRef = React.useRef(0);
   const handledOpenRequestRef = React.useRef(0);
 
+  const refreshList = list.refresh;
+  const { selectConversation, startNewChat, isCommandDisabled, clearCommandError, commandError } =
+    navigation;
+  const mutations = useConversationMutations({
+    activeConversationId: navigation.activeConversationId,
+    refreshConversations: refreshList,
+    startNewChat,
+  });
+
   const historyItems = React.useMemo(
     () => toHistoryConversationItems(list.records),
     [list.records],
   );
   const visibleItems = React.useMemo(
-    () => filterHistoryConversationItems(historyItems, searchValue),
-    [historyItems, searchValue],
+    () =>
+      mutations.attachMenuActions(filterHistoryConversationItems(historyItems, searchValue)),
+    [historyItems, mutations, searchValue],
   );
-
-  const refreshList = list.refresh;
-  const { selectConversation, startNewChat, isCommandDisabled, clearCommandError, commandError } =
-    navigation;
 
   const closeDrawerAndFocusToggle = React.useCallback(() => {
     setIsDrawerOpen(false);
