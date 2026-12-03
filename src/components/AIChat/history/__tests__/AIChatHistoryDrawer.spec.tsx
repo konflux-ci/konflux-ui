@@ -56,8 +56,7 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav', () =
     noResultsState,
     onSelectActiveItem,
     onNewChat,
-    handleTextInputChange,
-    searchInputProps,
+    searchToolbar,
     drawerContent,
   }: {
     isDrawerOpen: boolean;
@@ -67,14 +66,14 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav', () =
     noResultsState?: { titleText?: string; bodyText?: string };
     onSelectActiveItem?: (event?: React.MouseEvent, itemId?: string) => void;
     onNewChat?: () => void;
-    handleTextInputChange?: (value: string) => void;
-    searchInputProps?: { value?: string };
+    searchToolbar?: React.ReactNode;
     drawerContent?: React.ReactNode;
   }) => (
     <div data-test="history-nav">
       {drawerContent}
       {isDrawerOpen ? (
         <div data-test="history-panel">
+          {searchToolbar}
           {isLoading ? <div>Loading conversations</div> : null}
           {errorState ? (
             <div>
@@ -93,11 +92,6 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav', () =
               <div>{noResultsState.bodyText}</div>
             </div>
           ) : null}
-          <input
-            aria-label="Search conversations"
-            value={searchInputProps?.value ?? ''}
-            onChange={(event) => handleTextInputChange?.(event.target.value)}
-          />
           <ul>
             {conversations.map((conversation) => (
               <li key={conversation.id}>

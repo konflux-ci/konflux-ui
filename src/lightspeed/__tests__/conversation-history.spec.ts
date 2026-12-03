@@ -93,7 +93,7 @@ describe('conversation-history', () => {
   });
 
   it('records a 404 detail failure before getConversationHistory maps it to []', async () => {
-    const fetchFunction = jest.fn(async () => jsonResponse(404, { detail: 'missing' }));
+    const fetchFunction = jest.fn(() => Promise.resolve(jsonResponse(404, { detail: 'missing' })));
     const client = installConversationSelectionObserver(
       new LightspeedClient({
         baseUrl: 'https://lightspeed.test',
@@ -111,11 +111,13 @@ describe('conversation-history', () => {
   });
 
   it('records a successful empty detail read through the real client', async () => {
-    const fetchFunction = jest.fn(async () =>
-      jsonResponse(200, {
-        ['conversation_id']: 'empty',
-        ['chat_history']: [],
-      }),
+    const fetchFunction = jest.fn(() =>
+      Promise.resolve(
+        jsonResponse(200, {
+          ['conversation_id']: 'empty',
+          ['chat_history']: [],
+        }),
+      ),
     );
     const client = installConversationSelectionObserver(
       new LightspeedClient({

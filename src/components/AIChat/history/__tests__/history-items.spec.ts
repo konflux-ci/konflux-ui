@@ -21,7 +21,7 @@ describe('history-items', () => {
         createdAt: '2026-03-01T12:00:00Z',
         lastMessageAt: '2026-03-01T12:00:00Z',
       }),
-    ).toBe('Untitled conversation, Mar 1, 2026, 12:00 PM');
+    ).toBe('Untitled conversation, Mar 1, 2026, 12:00 PM UTC');
   });
 
   it('sorts newest first and filters by displayed label', () => {

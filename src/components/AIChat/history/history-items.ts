@@ -1,6 +1,7 @@
 import type { Conversation } from '@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav';
 import { orderBy } from 'lodash-es';
 import type { ConversationRecord } from '~/lightspeed/conversation-history';
+import { utcDateTimeFormatter } from '~/shared/components/timestamp/datetime';
 import { filterByText } from '~/utils/text-filter-utils';
 
 const UNTITLED_CONVERSATION = 'Untitled conversation';
@@ -11,13 +12,7 @@ const formatUntitledLabel = (createdAt: string): string => {
     return UNTITLED_CONVERSATION;
   }
 
-  const createdLabel = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(created);
-
-  return `${UNTITLED_CONVERSATION}, ${createdLabel}`;
+  return `${UNTITLED_CONVERSATION}, ${utcDateTimeFormatter.format(created)}`;
 };
 
 export const toHistoryConversationLabel = (record: ConversationRecord): string =>

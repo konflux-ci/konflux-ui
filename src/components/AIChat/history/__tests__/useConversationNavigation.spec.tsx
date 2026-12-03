@@ -1,6 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
+import { LightspeedClientError } from '@redhat-cloud-services/lightspeed-client';
 import { useConversationNavigation } from '~/components/AIChat/history/useConversationNavigation';
-import { beginConversationSelectionObservation } from '~/lightspeed/conversation-history';
+import {
+  beginConversationSelectionObservation,
+  installConversationSelectionObserver,
+} from '~/lightspeed/conversation-history';
 
 const mockCreateNewConversation = jest.fn();
 const mockSetActiveConversation = jest.fn();
@@ -58,7 +62,7 @@ describe('useConversationNavigation', () => {
     expect(mockSetActiveConversation).not.toHaveBeenCalled();
   });
 
-  it('marks a failed selection as unverified when the detail read fails', async () => {
+  it('marks selection unverified when no detail outcome was recorded', async () => {
     mockSetActiveConversation.mockResolvedValue(undefined);
 
     const { result } = renderHook(() => useConversationNavigation());
@@ -71,6 +75,28 @@ describe('useConversationNavigation', () => {
     expect(mockSetUnverifiedConversationId).toHaveBeenCalledWith('missing');
     expect(mockReleaseNavigation).toHaveBeenCalledTimes(1);
     expect(result.current.commandError).toMatch(/try refreshing the list/i);
+  });
+
+  it('marks selection unverified when the observed detail read fails', async () => {
+    mockSetActiveConversation.mockImplementation(async (conversationId: string) => {
+      const client = installConversationSelectionObserver({
+        getConversation: jest
+          .fn()
+          .mockRejectedValue(new LightspeedClientError(404, 'Not Found', 'gone')),
+      } as never);
+      await client.getConversation(conversationId).catch(() => undefined);
+    });
+
+    const { result } = renderHook(() => useConversationNavigation());
+
+    await act(async () => {
+      const outcome = await result.current.selectConversation('missing');
+      expect(outcome.ok).toBe(false);
+    });
+
+    expect(mockSetUnverifiedConversationId).toHaveBeenCalledWith('missing');
+    expect(mockReleaseNavigation).toHaveBeenCalledTimes(1);
+    expect(result.current.commandError).toMatch(/not found/i);
   });
 
   it('force-creates a draft from an empty persisted conversation', async () => {

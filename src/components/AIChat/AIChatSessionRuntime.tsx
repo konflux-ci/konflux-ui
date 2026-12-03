@@ -71,6 +71,8 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
     isNavigating ||
     !!unverifiedConversationId ||
     isConversationLocked;
+  const isSendDisabledRef = React.useRef(isSendDisabled);
+  isSendDisabledRef.current = isSendDisabled;
 
   const session = React.useMemo<AIChatSession>(
     () => ({
@@ -81,8 +83,8 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
       clearSendError,
       isSendDisabled,
       sendMessage: async (message) => {
-        // Consult the live lock: a caller may hold a stale sendMessage reference.
-        if (isSendDisabled || navigationLockRef.current) {
+        // Consult live state: a caller may hold a stale sendMessage reference.
+        if (isSendDisabledRef.current || navigationLockRef.current) {
           return;
         }
         await sendMessage(message);
