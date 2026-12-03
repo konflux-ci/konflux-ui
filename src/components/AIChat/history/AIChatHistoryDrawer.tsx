@@ -1,10 +1,10 @@
 import * as React from 'react';
+import type { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import ChatbotAlert from '@patternfly/chatbot/dist/dynamic/ChatbotAlert';
 import ChatbotConversationHistoryNav from '@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav';
 import { SearchInput } from '@patternfly/react-core';
 import { AIChatHeader } from '~/components/AIChat/components/AIChatHeader';
 import {
-  KONFLUX_AI_DISPLAY_MODE,
   KONFLUX_AI_ERROR_TITLE,
   KONFLUX_AI_HISTORY_SEARCH_PLACEHOLDER,
 } from '~/components/AIChat/const';
@@ -18,6 +18,8 @@ import { useHistorySearch } from './useHistorySearch';
 type AIChatHistoryDrawerProps = {
   isHistoryEnabled: boolean;
   isChatVisible: boolean;
+  displayMode: ChatbotDisplayMode;
+  onToggleDisplayMode: () => void;
   onCloseChat: () => void;
   children: React.ReactNode;
 };
@@ -25,6 +27,8 @@ type AIChatHistoryDrawerProps = {
 export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   isHistoryEnabled,
   isChatVisible,
+  displayMode,
+  onToggleDisplayMode,
   onCloseChat,
   children,
 }) => {
@@ -58,7 +62,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   );
   return (
     <ChatbotConversationHistoryNav
-      displayMode={KONFLUX_AI_DISPLAY_MODE}
+      displayMode={displayMode}
       onDrawerToggle={toggleDrawer}
       isDrawerOpen={isDrawerOpen}
       setIsDrawerOpen={setIsDrawerOpen}
@@ -119,7 +123,9 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
             historyToggleRef={toggleRef}
             isDrawerOpen={isDrawerOpen}
             isHistoryEnabled={isHistoryEnabled}
+            displayMode={displayMode}
             onToggleDrawer={toggleDrawer}
+            onToggleDisplayMode={onToggleDisplayMode}
             onClose={onCloseChat}
           />
           {children}

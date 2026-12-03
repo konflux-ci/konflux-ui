@@ -5,6 +5,7 @@ import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageL
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
+import { useAIChatDisplayMode } from '~/components/AIChat/hooks/useAIChatDisplayMode';
 import { Portal } from '~/shared/components/Portal';
 import { useToggle } from '~/shared/hooks/useToggle';
 
@@ -13,24 +14,28 @@ import './AIChat.scss';
 
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
+  const { displayMode, announcement, resetDisplayMode, toggleDisplayMode } = useAIChatDisplayMode();
   const session = useAIChatSession();
 
   if (!session) return null;
 
-  const handleToggle = () => {
-    if (!isVisible) {
-      session.clearSendError();
-      if (session.initError) {
-        session.retryInit();
-      }
-    }
-    toggle();
-  };
-
   const hideChat = () => {
+    resetDisplayMode();
     if (isVisible) {
       toggle();
     }
+  };
+
+  const handleToggle = () => {
+    if (isVisible) {
+      hideChat();
+      return;
+    }
+    session.clearSendError();
+    if (session.initError) {
+      session.retryInit();
+    }
+    toggle();
   };
 
   const isHistoryEnabled = !session.isInitializing && !session.initError;
@@ -39,10 +44,15 @@ const AIChatDock: React.FC = () => {
     <Portal>
       <aside aria-label="AI Chat" className="ai-chat" data-test="ai-chat-dock">
         <AIChatToggle isVisible={isVisible} onToggle={handleToggle} />
-        <AIChatPanel isVisible={isVisible}>
+        <div className="pf-v6-u-screen-reader" role="status">
+          {announcement}
+        </div>
+        <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
           <AIChatHistoryDrawer
             isHistoryEnabled={isHistoryEnabled}
             isChatVisible={isVisible}
+            displayMode={displayMode}
+            onToggleDisplayMode={toggleDisplayMode}
             onCloseChat={hideChat}
           >
             <AIChatMessageList
