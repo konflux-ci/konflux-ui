@@ -27,6 +27,8 @@ Before starting the dev server, install `kubectl` and the [kubelogin oidc-login 
 
 ## Key Conventions
 
+- Document new exported hooks and utilities, and update their caller contracts when behavior changes. Follow the [TSDoc guideline](docs/guidelines/hooks-and-data-fetching.md#documenting-exported-hooks-and-utilities).
+
 - `~/` -> `src/`, `@routes/` -> `src/routes/` -- use `~/` absolute imports for cross-directory imports, never deep relative paths (`../../..`). Single-level relative imports (`./types`, `./utils`) are acceptable for same-directory files.
 - PatternFly v6 CSS classes must use the `pf-v6-` prefix (e.g., `pf-v6-u-ml-sm`), never `pf-v5-`. The `pf-v5-` prefix is incompatible with PatternFly v6.
 - `@patternfly/react-icons` -> use `@patternfly/react-icons/dist/esm/icons/<kebab-case-name>`
