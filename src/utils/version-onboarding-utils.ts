@@ -178,7 +178,12 @@ export const requestConfigPr = (
       {
         op: 'add',
         path: '/spec/actions/create-pipeline-configuration-pr',
-        value: { versions: Array.from(queuedVersions) },
+        // an all-versions request already covers every version - keep it instead of narrowing
+        // the request to named versions
+        value:
+          current?.['all-versions'] === true
+            ? { 'all-versions': true }
+            : { versions: Array.from(queuedVersions) },
       },
     ],
   });

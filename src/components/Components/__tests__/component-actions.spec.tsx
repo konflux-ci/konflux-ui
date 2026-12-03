@@ -160,6 +160,12 @@ describe('component-actions', () => {
     beforeEach(() => {
       mockUseNamespaceHook(mockedComponent.metadata?.namespace ?? '');
       useAccessReviewForModelMock.mockReturnValue([true, true]);
+      // clearAllMocks does not remove mockReturnValue overrides set by earlier tests
+      (useVersionOnboardingState as jest.Mock).mockReturnValue([
+        { state: 'pending-onboarding' },
+        true,
+        undefined,
+      ]);
     });
 
     const findRequestConfigPrAction = (actions: ReturnType<typeof useComponentV2Actions>) =>

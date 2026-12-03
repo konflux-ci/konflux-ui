@@ -5,6 +5,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import ComponentGroupComponentsList from '~/components/ComponentGroups/ComponentGroupDetails/tabs/ComponentGroupComponents/ComponentGroupComponentsList';
 import { useComponentGroup } from '~/hooks/useComponentGroups';
 import { useComponentsByNameV2 } from '~/hooks/useComponentsV2';
+import { useVersionOnboardingState } from '~/hooks/useVersionOnboardingState';
 import { ComponentGroupKind } from '~/types';
 import { ComponentKind } from '~/types/component';
 import { mockUseNamespaceHook } from '~/unit-test-utils/mock-namespace';
@@ -34,11 +35,11 @@ jest.mock('~/hooks/useComponentsV2', () => ({
 }));
 
 jest.mock('~/hooks/useVersionOnboardingState', () => ({
-  useVersionOnboardingState: (_component: unknown, version?: string) => [
+  useVersionOnboardingState: jest.fn((_component: unknown, version?: string) => [
     { state: version ? 'awaiting-pr-merge' : 'status-unavailable' },
     true,
     undefined,
-  ],
+  ]),
 }));
 
 jest.mock('~/components/Components/component-v2-actions', () => ({
@@ -221,6 +222,26 @@ describe('ComponentGroupComponentsList', () => {
 
     expect(screen.getAllByText('Awaiting PR merge')).toHaveLength(3);
     expect(screen.getAllByRole('button', { name: 'Request config PR' })).toHaveLength(3);
+  });
+
+  it('should pass the canonical version name to the onboarding status, not the display version', async () => {
+    // the display version is a git revision; the canonical version name is 'main'
+    const groupWithRevision = {
+      ...group,
+      spec: {
+        components: [{ name: 'frontend', componentVersion: { name: 'main', version: 'a1b2c3d' } }],
+      },
+    } as ComponentGroupKind;
+    useComponentGroupMock.mockReturnValue([groupWithRevision, true, undefined]);
+    useComponentsByNameMock.mockReturnValue([[mockComponents[0]], true, undefined]);
+
+    renderWithQueryClient(<TestedComponent />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('table-v2')).toBeInTheDocument();
+    });
+
+    expect(useVersionOnboardingState).toHaveBeenCalledWith(mockComponents[0], 'main');
   });
 
   it('should show Status unavailable and no Request config PR action when the group row has no resolvable version', async () => {
