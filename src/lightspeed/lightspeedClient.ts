@@ -19,6 +19,8 @@ export const getLightspeedClient = (): LightspeedClient => {
   return lightspeedClient;
 };
 
+const LISTED_CONVERSATION_TOPIC_SUMMARY_FIELD = 'topic_summary';
+
 /**
  * History titles come from GET /v1/conversations (database topic_summary).
  * LightspeedClient.updateConversation writes only the v2 cache.
@@ -36,7 +38,7 @@ export const updateListedConversationTopicSummary = async (
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ topic_summary: topicSummary }),
+      body: JSON.stringify({ [LISTED_CONVERSATION_TOPIC_SUMMARY_FIELD]: topicSummary }),
     },
   );
 

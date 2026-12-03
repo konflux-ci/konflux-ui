@@ -35,7 +35,7 @@ describe('updateListedConversationTopicSummary', () => {
       'http://localhost/api/plugins/lightspeed/v1/conversations/conv%201',
       expect.objectContaining({
         method: 'PUT',
-        body: JSON.stringify({ topic_summary: 'Renamed chat' }),
+        body: JSON.stringify({ ['topic_summary']: 'Renamed chat' }),
       }),
     );
   });
