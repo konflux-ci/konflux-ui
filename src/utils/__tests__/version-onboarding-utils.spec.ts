@@ -269,6 +269,22 @@ describe('requestConfigPr', () => {
       }),
     );
   });
+
+  it('keeps an existing all-versions request instead of narrowing it to named versions', () => {
+    const component = baseComponent({
+      spec: {
+        source: { versions: [{ name: 'main', revision: 'main' }] },
+        actions: { 'create-pipeline-configuration-pr': { 'all-versions': true } },
+      },
+    });
+    void requestConfigPr(component, 'main');
+
+    expect(k8sPatchResourceMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patches: [expect.objectContaining({ value: { 'all-versions': true } })],
+      }),
+    );
+  });
 });
 
 const mockPipelineRun = (overrides: Partial<PipelineRunKind> = {}): PipelineRunKind =>

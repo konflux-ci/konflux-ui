@@ -44,6 +44,12 @@ describe('ComponentActionsCell', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useAccessReviewForModel as jest.Mock).mockImplementation(() => [true, true]);
+    // clearAllMocks does not remove mockReturnValue overrides set by earlier tests
+    (useVersionOnboardingState as jest.Mock).mockReturnValue([
+      { state: 'pending-onboarding' },
+      true,
+      undefined,
+    ]);
   });
 
   const openMenuAndClick = async (user: ReturnType<typeof userEvent.setup>, label: string) => {

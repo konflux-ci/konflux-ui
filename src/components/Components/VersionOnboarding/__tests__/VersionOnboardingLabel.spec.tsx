@@ -27,14 +27,11 @@ describe('VersionOnboardingLabel', () => {
   it('uses no color modifier for a neutral (grey) state', () => {
     render(<VersionOnboardingLabel state={VersionOnboardingState.StatusUnavailable} />);
     const label = screen.getByText('Status unavailable').closest('.pf-v6-c-label');
-    // grey is PatternFly's default label color, so it carries no color modifier class
-    expect(label).not.toHaveClass(
-      'pf-m-green',
-      'pf-m-blue',
-      'pf-m-yellow',
-      'pf-m-red',
-      'pf-m-orange',
-    );
+    // grey is PatternFly's default label color, so it carries no color modifier class;
+    // asserted one class at a time because a negated multi-class check passes if ANY is absent
+    ['pf-m-green', 'pf-m-blue', 'pf-m-yellow', 'pf-m-red', 'pf-m-orange'].forEach((cls) => {
+      expect(label).not.toHaveClass(cls);
+    });
   });
 
   it('renders as an outline label', () => {

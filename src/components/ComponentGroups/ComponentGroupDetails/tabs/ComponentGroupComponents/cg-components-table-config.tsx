@@ -146,7 +146,7 @@ export const cgComponentsTableColumns: ColumnDefinition<CgComponentListItem>[] =
     cell: (info) => (
       <VersionOnboardingCell
         component={info.row.original.component}
-        version={info.row.original.version}
+        version={info.row.original.versionName}
       />
     ),
   },
