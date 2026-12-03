@@ -81,14 +81,8 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
       clearSendError,
       isSendDisabled,
       sendMessage: async (message) => {
-        if (
-          isInitializing ||
-          initError ||
-          isNavigating ||
-          unverifiedConversationId ||
-          isConversationLocked ||
-          navigationLockRef.current
-        ) {
+        // Consult the live lock: a caller may hold a stale sendMessage reference.
+        if (isSendDisabled || navigationLockRef.current) {
           return;
         }
         await sendMessage(message);
@@ -97,14 +91,11 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
     [
       clearSendError,
       initError,
-      isConversationLocked,
       isInitializing,
-      isNavigating,
       isSendDisabled,
       retryInit,
       sendError,
       sendMessage,
-      unverifiedConversationId,
     ],
   );
 

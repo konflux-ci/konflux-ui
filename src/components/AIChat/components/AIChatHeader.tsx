@@ -16,9 +16,6 @@ type AIChatHeaderProps = {
   historyToggleRef?: React.Ref<HTMLButtonElement>;
 };
 
-/**
- * Chat panel header with Konflux branding, optional history toggle, and close.
- */
 export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
   onClose,
   isDrawerOpen,

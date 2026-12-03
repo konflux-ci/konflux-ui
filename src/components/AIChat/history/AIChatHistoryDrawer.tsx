@@ -91,14 +91,18 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
     });
   }, []);
 
+  const refreshList = list.refresh;
+  const { selectConversation, startNewChat, isCommandDisabled, clearCommandError, commandError } =
+    navigation;
+
   const openDrawer = React.useCallback(() => {
     if (!isHistoryEnabled) {
       return;
     }
     openGenerationRef.current += 1;
     setIsDrawerOpen(true);
-    void list.refresh();
-  }, [isHistoryEnabled, list]);
+    void refreshList();
+  }, [isHistoryEnabled, refreshList]);
 
   const handleToggleDrawer = React.useCallback(() => {
     if (isDrawerOpen) {
@@ -128,32 +132,28 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
 
   const handleSelectConversation = React.useCallback(
     async (_event?: React.MouseEvent, conversationId?: string | number) => {
-      if (conversationId === undefined || navigation.isCommandDisabled) {
+      if (conversationId === undefined || isCommandDisabled) {
         return;
       }
       const openGeneration = openGenerationRef.current;
-      const result = await navigation.selectConversation(String(conversationId));
+      const result = await selectConversation(String(conversationId));
       if (result.ok && openGeneration === openGenerationRef.current) {
         closeDrawerAndFocusToggle();
       }
     },
-    [closeDrawerAndFocusToggle, navigation],
+    [closeDrawerAndFocusToggle, isCommandDisabled, selectConversation],
   );
 
   const handleNewChat = React.useCallback(async () => {
-    if (navigation.isCommandDisabled) {
+    if (isCommandDisabled) {
       return;
     }
     const openGeneration = openGenerationRef.current;
-    const result = await navigation.startNewChat();
+    const result = await startNewChat();
     if (result.ok && openGeneration === openGenerationRef.current) {
       closeDrawerAndFocusToggle();
     }
-  }, [closeDrawerAndFocusToggle, navigation]);
-
-  const handleRetryList = React.useCallback(() => {
-    void list.refresh();
-  }, [list]);
+  }, [closeDrawerAndFocusToggle, isCommandDisabled, startNewChat]);
 
   return (
     <ChatbotConversationHistoryNav
@@ -174,12 +174,14 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
               bodyText: list.listError,
               hasButton: true,
               buttonText: 'Retry loading conversations',
-              onClick: handleRetryList,
+              onClick: () => {
+                void refreshList();
+              },
             }
           : undefined
       }
       onNewChat={
-        navigation.isCommandDisabled
+        isCommandDisabled
           ? undefined
           : () => {
               void handleNewChat();
@@ -191,7 +193,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       noResultsState={resolveNoResultsState({
         hasNoSearchResults,
         isLoading: list.isLoading,
-        hasDrawerFeedback: Boolean(list.listError || navigation.commandError),
+        hasDrawerFeedback: Boolean(list.listError || commandError),
         historyItems,
       })}
       drawerContent={
@@ -203,14 +205,14 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
             onToggleDrawer={handleToggleDrawer}
             onClose={onCloseChat}
           />
-          {isDrawerOpen && navigation.commandError ? (
+          {isDrawerOpen && commandError ? (
             <ChatbotAlert
               variant="danger"
               title={KONFLUX_AI_ERROR_TITLE}
-              onClose={navigation.clearCommandError}
+              onClose={clearCommandError}
               isInline
             >
-              {navigation.commandError}
+              {commandError}
             </ChatbotAlert>
           ) : null}
           {showRecoveryAffordance ? (

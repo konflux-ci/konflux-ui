@@ -28,27 +28,33 @@ const hasUsableHistoryFields = (
 ): conversation is ConversationDetails & {
   conversation_id: string;
   last_message_at: string;
-} => Boolean(conversation.conversation_id && conversation.last_message_at);
+} =>
+  Boolean(conversation.conversation_id && conversation.last_message_at) &&
+  !isTemporaryConversationId(conversation.conversation_id);
 
+/**
+ * Normalize Lightspeed conversation list entries for history UI.
+ *
+ * @returns Records with usable ids and last-message timestamps, newest-ready
+ * for sorting. Skips temporary placeholders and entries missing required fields.
+ * Falls back to last-message time when creation time is absent.
+ */
 export const normalizeConversationDetails = (
   conversations: ConversationDetails[],
 ): ConversationRecord[] =>
-  conversations
-    .filter(hasUsableHistoryFields)
-    .filter((conversation) => !isTemporaryConversationId(conversation.conversation_id))
-    .map(
-      ({
-        conversation_id: id,
-        created_at: createdAt,
-        last_message_at: lastMessageAt,
-        topic_summary: topicSummary,
-      }) => ({
-        id,
-        lastMessageAt,
-        createdAt: createdAt ?? lastMessageAt,
-        ...(topicSummary?.trim() ? { topicSummary: topicSummary.trim() } : {}),
-      }),
-    );
+  conversations.filter(hasUsableHistoryFields).map(
+    ({
+      conversation_id: id,
+      created_at: createdAt,
+      last_message_at: lastMessageAt,
+      topic_summary: topicSummary,
+    }) => ({
+      id,
+      lastMessageAt,
+      createdAt: createdAt ?? lastMessageAt,
+      ...(topicSummary?.trim() ? { topicSummary: topicSummary.trim() } : {}),
+    }),
+  );
 
 type SelectionObservation = {
   conversationId: string;

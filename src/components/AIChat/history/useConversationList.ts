@@ -15,6 +15,12 @@ export type ConversationListResult = {
   refresh: () => Promise<void>;
 };
 
+/**
+ * Loads conversation history records for the mounted chat session.
+ *
+ * @returns Normalized records, pending/error state, and `refresh`. Only the
+ * latest refresh for the mounted session may publish results.
+ */
 export const useConversationList = (): ConversationListResult => {
   const [records, setRecords] = React.useState<ConversationRecord[]>([]);
   const [listError, setListError] = React.useState<string>();

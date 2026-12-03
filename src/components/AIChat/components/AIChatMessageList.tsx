@@ -20,9 +20,6 @@ type AIChatMessageListProps = {
   chatError?: string;
 };
 
-/**
- * Renders chat messages, welcome prompt, error alert, and auto-scrolls on updates.
- */
 export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
   isInitializing,
   chatError,
