@@ -18,7 +18,7 @@ Help the next contributor make an implementation decision. A guide earns its pla
 
 1. Name the task the next contributor faces. Use the [documentation bookmarks](../../../docs/BOOKMARKS.md) to find the guide they would consult. If it already gives the right advice, leave it as written.
 2. Trace the choice through the implementation and a representative caller or test. Identify the condition that changes what the contributor should do.
-3. Update the relevant passage. Give the reader an entry point, explain the choice, and keep examples that show how the pieces work together. Create a guide when a distinct task has no suitable home. Link to declarations for caller contracts and to registries or configuration for current entries.
+3. Update the relevant passage. Give the reader an entry point, explain the choice, and keep examples that show how the pieces work together. Create a guide when a distinct task has no suitable home, and add a row for it to the matching table in the [documentation bookmarks](../../../docs/BOOKMARKS.md). Link to declarations for caller contracts and to registries or configuration for current entries.
 
 For example, a PipelineRun's queue label can survive admission. A contributor adding queue position to a view needs to know why the view checks the derived Queued status and what to display when position data is unavailable. The hook declaration explains its return fields.
 
