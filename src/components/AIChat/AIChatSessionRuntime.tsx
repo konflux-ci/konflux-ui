@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { AIStateProvider, useActiveConversation } from '@redhat-cloud-services/ai-react-state';
 import {
-  AIChatRuntimeContext,
-  type AIChatRuntime,
-} from '~/components/AIChat/AIChatRuntimeContext';
+  AIStateContext,
+  AIStateProvider,
+  useActiveConversation,
+} from '@redhat-cloud-services/ai-react-state';
+import { AIChatRuntimeContext, type AIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
 import type { AIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
 import { useAIChatSend } from '~/components/AIChat/hooks/useAIChatSend';
@@ -19,58 +20,31 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
   const { isInProgress, sendError, clearSendError, sendMessage } = useAIChatSend();
   const activeConversation = useActiveConversation();
   const [isNavigating, setIsNavigating] = React.useState(false);
-  const [unverifiedConversationId, setUnverifiedConversationId] = React.useState<string | null>(
-    null,
-  );
-  const [historyOpenRequestId, setHistoryOpenRequestId] = React.useState(0);
+  const { getState } = React.useContext(AIStateContext);
   const navigationLockRef = React.useRef(false);
 
   const tryAcquireNavigation = React.useCallback(() => {
-    if (navigationLockRef.current || isInProgress) {
+    if (navigationLockRef.current || getState().getMessageInProgress()) {
       return false;
     }
     navigationLockRef.current = true;
     setIsNavigating(true);
     return true;
-  }, [isInProgress]);
+  }, [getState]);
 
   const releaseNavigation = React.useCallback(() => {
     navigationLockRef.current = false;
     setIsNavigating(false);
   }, []);
 
-  const requestHistoryOpen = React.useCallback(() => {
-    setHistoryOpenRequestId((current) => current + 1);
-  }, []);
-
   const runtime = React.useMemo<AIChatRuntime>(
-    () => ({
-      isNavigating,
-      unverifiedConversationId,
-      setUnverifiedConversationId,
-      tryAcquireNavigation,
-      releaseNavigation,
-      historyOpenRequestId,
-      requestHistoryOpen,
-    }),
-    [
-      historyOpenRequestId,
-      isNavigating,
-      releaseNavigation,
-      requestHistoryOpen,
-      tryAcquireNavigation,
-      unverifiedConversationId,
-    ],
+    () => ({ isNavigating, tryAcquireNavigation, releaseNavigation }),
+    [isNavigating, tryAcquireNavigation, releaseNavigation],
   );
 
   const isConversationLocked = Boolean(activeConversation?.locked);
   const isSendDisabled =
-    isInitializing ||
-    !!initError ||
-    isInProgress ||
-    isNavigating ||
-    !!unverifiedConversationId ||
-    isConversationLocked;
+    isInitializing || !!initError || isInProgress || isNavigating || isConversationLocked;
   const isSendDisabledRef = React.useRef(isSendDisabled);
   isSendDisabledRef.current = isSendDisabled;
 
@@ -84,7 +58,12 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
       isSendDisabled,
       sendMessage: async (message) => {
         // Consult live state: a caller may hold a stale sendMessage reference.
-        if (isSendDisabledRef.current || navigationLockRef.current) {
+        const { activeConversationId, conversations } = getState().getState();
+        if (
+          isSendDisabledRef.current ||
+          navigationLockRef.current ||
+          (activeConversationId && conversations[activeConversationId].locked)
+        ) {
           return;
         }
         await sendMessage(message);
@@ -92,6 +71,7 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
     }),
     [
       clearSendError,
+      getState,
       initError,
       isInitializing,
       isSendDisabled,
@@ -107,9 +87,7 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
     return () => onSessionChange(null);
   }, [onSessionChange, session]);
 
-  return (
-    <AIChatRuntimeContext.Provider value={runtime}>{children}</AIChatRuntimeContext.Provider>
-  );
+  return <AIChatRuntimeContext.Provider value={runtime}>{children}</AIChatRuntimeContext.Provider>;
 };
 
 const AIChatSessionRuntime: React.FC<React.PropsWithChildren<RuntimeProps>> = ({

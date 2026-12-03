@@ -1,7 +1,7 @@
 import * as React from 'react';
 import ChatbotAlert from '@patternfly/chatbot/dist/dynamic/ChatbotAlert';
 import ChatbotConversationHistoryNav from '@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav';
-import { Button, SearchInput } from '@patternfly/react-core';
+import { SearchInput } from '@patternfly/react-core';
 import { AIChatHeader } from '~/components/AIChat/components/AIChatHeader';
 import {
   KONFLUX_AI_DISPLAY_MODE,
@@ -75,14 +75,6 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
             onToggleDrawer={drawer.handleToggleDrawer}
             onClose={onCloseChat}
           />
-          {drawer.showRecoveryAffordance ? (
-            <ChatbotAlert variant="danger" title={KONFLUX_AI_ERROR_TITLE} isInline>
-              The selected conversation could not be verified.
-              <Button variant="link" isInline onClick={drawer.requestHistoryOpen}>
-                Reopen history
-              </Button>
-            </ChatbotAlert>
-          ) : null}
           {children}
         </>
       }

@@ -29,15 +29,16 @@ describe('useConversationList', () => {
 
     const { result } = renderHook(() => useConversationList());
 
+    let refresh!: Promise<void>;
     act(() => {
-      void result.current.refresh();
+      refresh = result.current.refresh();
     });
 
     expect(result.current.isLoading).toBe(true);
 
-    await act(() => {
+    await act(async () => {
       resolveRefresh({ conversations: [] });
-      return undefined;
+      await refresh;
     });
 
     await waitFor(() => {

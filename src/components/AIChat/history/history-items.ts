@@ -20,7 +20,7 @@ export const toHistoryConversationLabel = (record: ConversationRecord): string =
 
 /** Sort newest-first and map records to PatternFly history rows. */
 export const toHistoryConversationItems = (records: ConversationRecord[]): Conversation[] =>
-  orderBy(records, ['lastMessageAt'], ['desc']).map((record) => ({
+  orderBy(records, [(record) => Date.parse(record.lastMessageAt)], ['desc']).map((record) => ({
     id: record.id,
     text: toHistoryConversationLabel(record),
   }));

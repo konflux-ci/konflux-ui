@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { AIStateContext, useIsInitializing } from '@redhat-cloud-services/ai-react-state';
+import { Events } from '@redhat-cloud-services/ai-client-state';
+import { AIStateContext } from '@redhat-cloud-services/ai-react-state';
 import { getChatErrorMessage } from '~/components/AIChat/chat-errors';
 import { logger } from '~/monitoring/logger';
 
@@ -19,8 +20,12 @@ type UseAIChatInitResult = {
  * `retryInit` clears the current error and runs init again.
  */
 export const useAIChatInit = (): UseAIChatInitResult => {
-  const { getState } = React.useContext(AIStateContext);
-  const isInitializing = useIsInitializing();
+  const { getState, subscribe } = React.useContext(AIStateContext);
+  const subscribeToInit = React.useCallback(
+    (notify: () => void) => subscribe(Events.INITIALIZING_MESSAGES, notify),
+    [subscribe],
+  );
+  const isInitialized = React.useSyncExternalStore(subscribeToInit, getState().isInitialized);
   const [initError, setInitError] = React.useState<string>();
 
   const retryInit = React.useCallback(() => {
@@ -40,7 +45,7 @@ export const useAIChatInit = (): UseAIChatInitResult => {
     retryInit();
   }, [retryInit]);
 
-  const resolvedIsInitializing = !initError && (isInitializing || !getState().isInitialized());
+  const resolvedIsInitializing = !initError && !isInitialized;
 
   return React.useMemo(
     () => ({

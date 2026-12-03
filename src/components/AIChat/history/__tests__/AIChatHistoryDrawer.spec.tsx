@@ -7,15 +7,8 @@ const mockRefresh = jest.fn();
 const mockSelectConversation = jest.fn();
 const mockStartNewChat = jest.fn();
 const mockClearCommandError = jest.fn();
-const mockRequestHistoryOpen = jest.fn();
 const mockUseConversationList = jest.fn();
 const mockUseConversationNavigation = jest.fn();
-const mockUseAIChatRuntime = jest.fn();
-
-jest.mock('~/components/AIChat/AIChatRuntimeContext', () => ({
-  useAIChatRuntime: () => mockUseAIChatRuntime(),
-}));
-
 jest.mock('~/components/AIChat/history/useConversationList', () => ({
   useConversationList: () => mockUseConversationList(),
 }));
@@ -62,7 +55,12 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav', () =
     isDrawerOpen: boolean;
     conversations: { id: string; text: string }[];
     isLoading?: boolean;
-    errorState?: { titleText?: string; bodyText?: string; onClick?: () => void; hasButton?: boolean };
+    errorState?: {
+      titleText?: string;
+      bodyText?: string;
+      onClick?: () => void;
+      hasButton?: boolean;
+    };
     noResultsState?: { titleText?: string; bodyText?: string };
     onSelectActiveItem?: (event?: React.MouseEvent, itemId?: string) => void;
     onNewChat?: () => void;
@@ -95,7 +93,10 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav', () =
           <ul>
             {conversations.map((conversation) => (
               <li key={conversation.id}>
-                <button type="button" onClick={() => onSelectActiveItem?.(undefined, conversation.id)}>
+                <button
+                  type="button"
+                  onClick={() => onSelectActiveItem?.(undefined, conversation.id)}
+                >
                   {conversation.text}
                 </button>
               </li>
@@ -128,11 +129,6 @@ describe('AIChatHistoryDrawer', () => {
     mockRefresh.mockResolvedValue(undefined);
     mockSelectConversation.mockResolvedValue({ ok: true });
     mockStartNewChat.mockResolvedValue({ ok: true });
-    mockUseAIChatRuntime.mockReturnValue({
-      historyOpenRequestId: 0,
-      requestHistoryOpen: mockRequestHistoryOpen,
-      unverifiedConversationId: null,
-    });
     mockUseConversationList.mockReturnValue({
       records: [
         {

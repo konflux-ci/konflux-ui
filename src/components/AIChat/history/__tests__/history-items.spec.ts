@@ -31,7 +31,7 @@ describe('history-items', () => {
       {
         id: 'older',
         createdAt: '2026-01-01T00:00:00Z',
-        lastMessageAt: '2026-01-01T00:00:00Z',
+        lastMessageAt: '2026-02-01T01:00:00+02:00',
         topicSummary: 'Older thread',
       },
       {
@@ -43,8 +43,6 @@ describe('history-items', () => {
     ]);
 
     expect(items.map((item) => item.id)).toEqual(['newer', 'older']);
-    expect(filterHistoryConversationItems(items, 'pipe').map((item) => item.id)).toEqual([
-      'newer',
-    ]);
+    expect(filterHistoryConversationItems(items, 'pipe').map((item) => item.id)).toEqual(['newer']);
   });
 });

@@ -4,8 +4,7 @@ import ChatbotContent from '@patternfly/chatbot/dist/dynamic/ChatbotContent';
 import ChatbotWelcomePrompt from '@patternfly/chatbot/dist/dynamic/ChatbotWelcomePrompt';
 import Message from '@patternfly/chatbot/dist/dynamic/Message';
 import MessageBox from '@patternfly/chatbot/dist/dynamic/MessageBox';
-import { useActiveConversation, useInProgress, useMessages } from '@redhat-cloud-services/ai-react-state';
-import { useAIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
+import { useInProgress, useMessages } from '@redhat-cloud-services/ai-react-state';
 import { useChatMessageRehypePlugins } from '~/components/AIChat/chatMessagePlugins';
 import {
   KONFLUX_AI_ERROR_TITLE,
@@ -20,25 +19,20 @@ type AIChatMessageListProps = {
   chatError?: string;
 };
 
+/**
+ * Renders chat messages, welcome prompt, error alert, and auto-scrolls on updates.
+ * Reads message/init/send state from AI providers — no props from the dock.
+ */
 export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
   isInitializing,
   chatError,
 }) => {
   const stateMessages = useMessages();
   const isInProgress = useInProgress();
-  const activeConversation = useActiveConversation();
-  const { unverifiedConversationId } = useAIChatRuntime();
-
-  const suppressUnverifiedThread =
-    Boolean(unverifiedConversationId) &&
-    activeConversation?.id === unverifiedConversationId;
 
   const messages = React.useMemo(
-    () =>
-      suppressUnverifiedThread
-        ? []
-        : stateMessagesToMessageProps(stateMessages, isInProgress),
-    [isInProgress, stateMessages, suppressUnverifiedThread],
+    () => stateMessagesToMessageProps(stateMessages, isInProgress),
+    [isInProgress, stateMessages],
   );
 
   const announcement = React.useMemo(() => {
@@ -54,7 +48,6 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
 
   const scrollToBottomRef = useScrollToBottom(messages);
   const rehypePlugins = useChatMessageRehypePlugins();
-  const showWelcome = messages.length === 0 && !isInitializing && !suppressUnverifiedThread;
 
   return (
     <ChatbotContent>
@@ -64,7 +57,7 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
         </ChatbotAlert>
       ) : null}
       <MessageBox announcement={announcement}>
-        {showWelcome ? (
+        {messages.length === 0 && !isInitializing ? (
           <ChatbotWelcomePrompt
             title={KONFLUX_AI_WELCOME_TITLE}
             description={KONFLUX_AI_WELCOME_DESCRIPTION}

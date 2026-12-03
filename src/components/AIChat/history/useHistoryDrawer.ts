@@ -1,6 +1,5 @@
 import * as React from 'react';
 import type { Conversation } from '@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav';
-import { useAIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
 import {
   KONFLUX_AI_ERROR_TITLE,
   KONFLUX_AI_HISTORY_EMPTY_BODY,
@@ -62,14 +61,12 @@ type UseHistoryDrawerArgs = {
  * Owns history drawer open/search state and wires list + navigation into view props.
  */
 export const useHistoryDrawer = ({ isHistoryEnabled, isChatVisible }: UseHistoryDrawerArgs) => {
-  const { historyOpenRequestId, requestHistoryOpen, unverifiedConversationId } = useAIChatRuntime();
   const list = useConversationList();
   const navigation = useConversationNavigation();
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
   const [searchValue, setSearchValue] = React.useState('');
   const historyToggleRef = React.useRef<HTMLButtonElement>(null);
   const openGenerationRef = React.useRef(0);
-  const handledOpenRequestRef = React.useRef(0);
 
   const historyItems = React.useMemo(
     () => toHistoryConversationItems(list.records),
@@ -114,18 +111,6 @@ export const useHistoryDrawer = ({ isHistoryEnabled, isChatVisible }: UseHistory
     }
   }, [isChatVisible, isDrawerOpen, isHistoryEnabled]);
 
-  React.useEffect(() => {
-    if (
-      historyOpenRequestId === 0 ||
-      historyOpenRequestId === handledOpenRequestRef.current ||
-      !isHistoryEnabled
-    ) {
-      return;
-    }
-    handledOpenRequestRef.current = historyOpenRequestId;
-    openDrawer();
-  }, [historyOpenRequestId, isHistoryEnabled, openDrawer]);
-
   const handleSelectConversation = React.useCallback(
     async (_event?: React.MouseEvent, conversationId?: string | number) => {
       if (conversationId === undefined || isCommandDisabled) {
@@ -153,60 +138,37 @@ export const useHistoryDrawer = ({ isHistoryEnabled, isChatVisible }: UseHistory
 
   const hasNoSearchResults = Boolean(searchValue.trim()) && visibleItems.length === 0;
 
-  return React.useMemo(
-    () => ({
-      isDrawerOpen,
-      setIsDrawerOpen,
-      historyToggleRef,
-      visibleItems,
-      isLoading: list.isLoading,
-      listErrorState: list.listError
-        ? {
-            titleText: KONFLUX_AI_ERROR_TITLE,
-            bodyText: list.listError,
-            hasButton: true,
-            buttonText: 'Retry loading conversations',
-            onClick: () => {
-              void refreshList();
-            },
-          }
-        : undefined,
-      commandError,
-      clearCommandError,
-      activeConversationId: navigation.activeConversationId,
-      isCommandDisabled,
-      searchValue,
-      setSearchValue,
-      noResultsState: resolveNoResultsState({
-        hasNoSearchResults,
-        isLoading: list.isLoading,
-        hasDrawerFeedback: Boolean(list.listError || commandError),
-        historyItems,
-      }),
-      showRecoveryAffordance: Boolean(unverifiedConversationId) && !isDrawerOpen,
-      requestHistoryOpen,
-      handleToggleDrawer,
-      handleSelectConversation,
-      handleNewChat,
-    }),
-    [
-      clearCommandError,
-      commandError,
-      handleNewChat,
-      handleSelectConversation,
-      handleToggleDrawer,
+  return {
+    isDrawerOpen,
+    setIsDrawerOpen,
+    historyToggleRef,
+    visibleItems,
+    isLoading: list.isLoading,
+    listErrorState: list.listError
+      ? {
+          titleText: KONFLUX_AI_ERROR_TITLE,
+          bodyText: list.listError,
+          hasButton: true,
+          buttonText: 'Retry loading conversations',
+          onClick: () => {
+            void refreshList();
+          },
+        }
+      : undefined,
+    commandError,
+    clearCommandError,
+    activeConversationId: navigation.activeConversationId,
+    isCommandDisabled,
+    searchValue,
+    setSearchValue,
+    noResultsState: resolveNoResultsState({
       hasNoSearchResults,
+      isLoading: list.isLoading,
+      hasDrawerFeedback: Boolean(list.listError || commandError),
       historyItems,
-      isCommandDisabled,
-      isDrawerOpen,
-      list.isLoading,
-      list.listError,
-      navigation.activeConversationId,
-      refreshList,
-      requestHistoryOpen,
-      searchValue,
-      unverifiedConversationId,
-      visibleItems,
-    ],
-  );
+    }),
+    handleToggleDrawer,
+    handleSelectConversation,
+    handleNewChat,
+  };
 };
