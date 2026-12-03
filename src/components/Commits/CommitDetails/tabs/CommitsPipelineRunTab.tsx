@@ -21,9 +21,8 @@ import ColumnManagement from '../../../../shared/components/table/ColumnManageme
 import { useLocalStorage } from '../../../../shared/hooks/useLocalStorage';
 import { useNamespace } from '../../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../../types';
-import { statuses } from '../../../../utils/commits-utils';
-import { pipelineRunStatus } from '../../../../utils/pipeline-utils';
 import { pipelineRunTypes } from '../../../../utils/pipelinerun-utils';
+import { PLRStatus } from '../../../../utils/plr-status-config';
 import PipelineRunsFilterToolbar from '../../../Filter/toolbars/PipelineRunsFilterToolbar';
 import {
   filterPipelineRuns,
@@ -100,7 +99,12 @@ const CommitsPipelineRunTab: React.FC = () => {
   const pipelineRunsError = testPlrError ?? buildPlrError;
 
   const statusFilterObj = React.useMemo(
-    () => createFilterObj(pipelineRuns, (plr) => pipelineRunStatus(plr), statuses),
+    () =>
+      createFilterObj(
+        pipelineRuns,
+        (plr) => PLRStatus.registry.deriveStatus(plr),
+        PLRStatus.registry.allStatuses,
+      ),
     [pipelineRuns],
   );
 
