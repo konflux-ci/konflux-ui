@@ -19,7 +19,7 @@ const VersionsOnboardingSummaryCell: React.FC<VersionsOnboardingSummaryCellProps
 
   return (
     <Link
-      data-test="component-versions"
+      data-test="version-onboarding-summary"
       to={COMPONENT_VERSIONS_PATH.createPath({
         workspaceName: component.metadata?.namespace,
         componentName: component.metadata?.name ?? '',
