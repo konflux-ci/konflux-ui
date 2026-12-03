@@ -1,6 +1,6 @@
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { PipelineRunKind } from '~/types';
-import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { PLRStatus } from '~/utils/plr-status-config';
 import { textMatch } from '~/utils/text-filter-utils';
 
 export type PipelineRunsFilterState = {
@@ -25,7 +25,7 @@ export const filterPipelineRuns = (
         textMatch(plr.metadata.name, name) &&
         (!componentName ||
           textMatch(plr.metadata.labels?.[PipelineRunLabel.COMPONENT], componentName)) &&
-        (!status?.length || status.includes(pipelineRunStatus(plr))) &&
+        (!status?.length || PLRStatus.statusFilterFn(plr, status)) &&
         (!type?.length || type.includes(runType)) &&
         (!version || textMatch(plr?.metadata.labels[PipelineRunLabel.COMPONENT_VERSION], version))
       );
