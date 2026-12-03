@@ -2,6 +2,10 @@ import * as React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AIChatDock from '~/components/AIChat/AIChatDock';
+import {
+  KONFLUX_AI_MAXIMIZED_ANNOUNCEMENT,
+  KONFLUX_AI_MINIMIZED_ANNOUNCEMENT,
+} from '~/components/AIChat/const';
 
 const mockUseAIChatSession = jest.fn();
 const mockAIChatFooter = jest.fn();
@@ -19,11 +23,43 @@ jest.mock('~/components/AIChat/components/AIChatToggle', () => ({
 }));
 
 jest.mock('~/components/AIChat/components/AIChatPanel', () => ({
-  AIChatPanel: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  AIChatPanel: ({
+    children,
+    displayMode,
+    isVisible,
+  }: {
+    children: React.ReactNode;
+    displayMode: string;
+    isVisible: boolean;
+  }) => (
+    <div
+      className={`pf-chatbot pf-chatbot--${displayMode}${isVisible ? ' pf-chatbot--visible' : ' pf-chatbot--hidden'}`}
+    >
+      {children}
+    </div>
+  ),
 }));
 
 jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
-  AIChatHistoryDrawer: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  AIChatHistoryDrawer: ({
+    children,
+    onToggleDisplayMode,
+    onCloseChat,
+  }: {
+    children: React.ReactNode;
+    onToggleDisplayMode: () => void;
+    onCloseChat: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={onToggleDisplayMode}>
+        Maximize
+      </button>
+      <button type="button" onClick={onCloseChat}>
+        Close chat
+      </button>
+      {children}
+    </>
+  ),
 }));
 
 jest.mock('~/components/AIChat/components/AIChatMessageList', () => ({
@@ -36,6 +72,8 @@ jest.mock('~/components/AIChat/components/AIChatFooter', () => ({
     return null;
   },
 }));
+
+const getChatbot = () => document.querySelector('.pf-chatbot');
 
 describe('AIChatDock', () => {
   const clearSendError = jest.fn();
@@ -102,5 +140,57 @@ describe('AIChatDock', () => {
     expect(mockAIChatFooter).toHaveBeenLastCalledWith(
       expect.objectContaining({ isSendDisabled: false }),
     );
+  });
+
+  it('toggles between the floating panel and fullscreen while the chat stays open', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MAXIMIZED_ANNOUNCEMENT);
+
+    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+  });
+
+  it('returns to the floating panel after the toggle hides a maximized chat', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
+    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+  });
+
+  it('returns to the floating panel after the header close button hides a maximized chat', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+    await user.click(screen.getByRole('button', { name: 'Close chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
+    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
   });
 });
