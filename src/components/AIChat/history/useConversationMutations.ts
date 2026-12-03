@@ -19,6 +19,11 @@ type UseConversationMutationsArgs = {
  *
  * Kept separate from list loading and select/new-chat so modal failures stay local
  * and do not clear list or selection feedback.
+ *
+ * @param args.activeConversationId - Active thread id used to start a new chat after deleting it.
+ * @param args.refreshConversations - Reloads history rows after a successful mutation.
+ * @param args.startNewChat - Navigation command used when the deleted row was active.
+ * @returns `attachMenuActions` to decorate visible history rows with rename/delete menus.
  */
 export const useConversationMutations = ({
   activeConversationId,
