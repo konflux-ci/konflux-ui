@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { Button, Flex, FlexItem, Popover, PopoverPosition } from '@patternfly/react-core';
+import { Flex, FlexItem, Popover, PopoverPosition } from '@patternfly/react-core';
 import { HelpIcon } from '@patternfly/react-icons/dist/esm/icons/help-icon';
+import AnalyticsButton from '~/components/AnalyticsButton/AnalyticsButton';
 import { VersionOnboardingState } from '~/utils/version-onboarding-utils';
 import VersionOnboardingLabel, { LABEL_VISUALS } from './VersionOnboardingLabel';
 
@@ -25,9 +26,9 @@ const VersionOnboardingStatusLegend: React.FC = () => (
       </Flex>
     }
   >
-    <Button variant="plain" aria-label="Version onboarding statuses explained" isInline>
+    <AnalyticsButton variant="plain" aria-label="Version onboarding statuses explained" isInline>
       <HelpIcon />
-    </Button>
+    </AnalyticsButton>
   </Popover>
 );
 

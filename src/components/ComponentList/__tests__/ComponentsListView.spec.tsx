@@ -25,6 +25,10 @@ jest.mock('~/hooks/useComponentsV2', () => ({
   useAllComponentsV2: jest.fn(),
 }));
 
+jest.mock('~/shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: jest.fn() }),
+}));
+
 jest.mock('~/components/GitLink/GitRepoLink', () => ({
   __esModule: true,
   default: ({ url, revision }: { url: string; revision?: string }) => (
