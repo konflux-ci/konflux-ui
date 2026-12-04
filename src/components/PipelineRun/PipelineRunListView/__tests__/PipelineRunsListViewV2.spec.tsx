@@ -257,9 +257,7 @@ describe('PipelineRunsListViewV2', () => {
     renderWithQueryClient(<TestedComponentV2 />);
     expect(screen.getByText('Unable to load pipeline runs')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /Couldn't load pipeline history \(request timed out\)/,
-      ),
+      screen.getByText(/Couldn't load pipeline history \(request timed out\)/),
     ).toBeInTheDocument();
     expect(screen.queryByText('Gateway Timeout')).not.toBeInTheDocument();
   });
@@ -288,9 +286,7 @@ describe('PipelineRunsListViewV2', () => {
     renderWithQueryClient(<TestedComponentV2 />);
     expect(screen.getByText('Unable to load pipeline runs')).toBeInTheDocument();
     expect(screen.getByText('Gateway Timeout')).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Couldn't load pipeline history/),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load pipeline history/)).not.toBeInTheDocument();
   });
 
   it('should render empty state if no pipeline runs are present', () => {
@@ -363,12 +359,17 @@ describe('PipelineRunsListViewV2', () => {
       'test-ns',
       expect.objectContaining({
         selector: expect.objectContaining({
-          matchLabels: expect.objectContaining({
-            'appstudio.openshift.io/component': 'sample-component',
-          }),
+          matchExpressions: [
+            {
+              key: 'appstudio.openshift.io/component',
+              operator: 'In',
+              values: ['sample-component'],
+            },
+          ],
         }),
       }),
     );
+    expect(usePipelineRunsV2Mock.mock.calls[0][1]?.selector?.matchLabels).toBeUndefined();
   });
 
   it('should include component version label in selector when versionName is provided', () => {
@@ -377,12 +378,92 @@ describe('PipelineRunsListViewV2', () => {
       'test-ns',
       expect.objectContaining({
         selector: expect.objectContaining({
-          matchLabels: expect.objectContaining({
-            [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-          }),
+          matchExpressions: expect.arrayContaining([
+            {
+              key: PipelineRunLabel.COMPONENT_VERSION,
+              operator: 'In',
+              values: ['main'],
+            },
+          ]),
+          filterByCreationTimestampAfter: '2022-01-01T00:00:00Z',
         }),
       }),
     );
+  });
+
+  it('should fetch the next page while filtered-empty', () => {
+    const getNextPage = jest.fn();
+    usePipelineRunsV2Mock.mockReturnValue([
+      pipelineRuns,
+      true,
+      null,
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+    renderWithQueryClient(
+      <FilterContext.Provider
+        value={{
+          filters: { name: 'no-match' },
+          setFilters: jest.fn(),
+          onClearFilters: jest.fn(),
+        }}
+      >
+        <PipelineRunsListViewV2 componentName="sample-component" />
+      </FilterContext.Provider>,
+    );
+    expect(getNextPage).toHaveBeenCalled();
+  });
+
+  it('should render konflux-keyed runs with their component and type', async () => {
+    const konfluxRun = {
+      ...pipelineRuns[0],
+      metadata: {
+        ...pipelineRuns[0].metadata,
+        name: 'konflux-run',
+        uid: 'konflux-uid',
+        labels: {
+          'build.konflux-ci.dev/component': 'sample-component',
+          'pipelines.konflux-ci.dev/type': 'build',
+        },
+      },
+    } as PipelineRunKind;
+    usePipelineRunsV2Mock.mockReturnValue([
+      [konfluxRun],
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
+    renderWithQueryClient(<TestedComponentV2 />);
+    await waitFor(() => {
+      expect(screen.getByText('konflux-run')).toBeInTheDocument();
+    });
+    // component column is not visible by default; the type cell proves the semantic read
+    expect(screen.getByText('Build')).toBeInTheDocument();
+  });
+
+  it('should show loading instead of the filtered empty state while auto-fetching', () => {
+    const getNextPage = jest.fn();
+    usePipelineRunsV2Mock.mockReturnValue([
+      pipelineRuns,
+      true,
+      null,
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+    renderWithQueryClient(
+      <FilterContext.Provider
+        value={{
+          filters: { name: 'no-match' },
+          setFilters: jest.fn(),
+          onClearFilters: jest.fn(),
+        }}
+      >
+        <PipelineRunsListViewV2 componentName="sample-component" />
+      </FilterContext.Provider>,
+    );
+    expect(getNextPage).toHaveBeenCalled();
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument();
   });
 
   it('should render skeleton while data is not loaded', () => {

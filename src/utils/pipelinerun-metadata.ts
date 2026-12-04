@@ -1,6 +1,7 @@
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { PipelineRunKind } from '~/types';
 import { Selector } from '~/types/k8s';
+import { textMatch } from '~/utils/text-filter-utils';
 import { AND, EQ, IN, OR, escapeCelString } from './tekton-results';
 
 export type MetadataStyle = 'legacy' | 'konflux';
@@ -47,10 +48,12 @@ const readBinding = (run: PipelineRunKind, binding: MetadataBinding): string | u
     : run.metadata?.annotations?.[binding.key];
 
 export const getPipelineRunMetadata = (
-  run: PipelineRunKind,
+  run: PipelineRunKind | undefined,
   field: PipelineRunMetadataField,
   style?: MetadataStyle,
 ): string | undefined => {
+  // undefined runs are loading states at call sites (details-page actions, filter callbacks)
+  if (!run) return undefined;
   const bindings = pipelineRunMetadataSchema[field];
   const candidates = style ? [bindings[style]] : STYLES.map((s) => bindings[s]);
   for (const binding of candidates) {
@@ -156,4 +159,56 @@ export const toPipelineRunTektonResultsFilter = (
   }
 
   return { cel: AND(...expressions), clientFilters };
+};
+
+export const applyPipelineRunClientFilters = (
+  runs: PipelineRunKind[],
+  clientFilters: PipelineRunMetadataFilter[],
+  style?: MetadataStyle,
+): PipelineRunKind[] => {
+  if (clientFilters.length === 0) return runs;
+  return runs.filter((run) =>
+    clientFilters.every((filter) => {
+      if (filter.values.length === 0) return true;
+      const value = getPipelineRunMetadata(run, filter.field, style);
+      if (value === undefined) return false;
+      return filter.operator === 'in'
+        ? filter.values.includes(value)
+        : filter.values.some((term) => textMatch(value, term));
+    }),
+  );
+};
+
+export type PipelineRunListQueryPlan = {
+  /** pass to usePipelineRunsV2 as `selector` */
+  selector: Selector;
+  /** pass to usePipelineRunsV2 as `filter` (Tekton Results CEL) */
+  tektonResultsFilter?: string;
+  /** apply via applyPipelineRunClientFilters after the hook returns */
+  clientFilters: PipelineRunMetadataFilter[];
+};
+
+export const buildPipelineRunListQueryPlan = (
+  query: PipelineRunQuery,
+  selectorExtensions?: Selector,
+): PipelineRunListQueryPlan => {
+  const k8sPlan = toPipelineRunK8sQueryPlan(query);
+  if (k8sPlan.selectors.length > 1) {
+    throw new Error('Mixed queries are not supported by list views (ADR 0001 §5)');
+  }
+  const trPlan = toPipelineRunTektonResultsFilter(query);
+
+  const matchExpressions = [
+    ...(k8sPlan.selectors[0]?.matchExpressions ?? []),
+    ...(selectorExtensions?.matchExpressions ?? []),
+  ];
+  const selector: Selector = matchExpressions.length
+    ? { ...selectorExtensions, matchExpressions }
+    : { ...selectorExtensions };
+
+  return {
+    selector,
+    tektonResultsFilter: trPlan.cel || undefined,
+    clientFilters: [...new Set([...k8sPlan.clientFilters, ...trPlan.clientFilters])],
+  };
 };

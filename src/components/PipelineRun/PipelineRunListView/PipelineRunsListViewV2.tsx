@@ -17,7 +17,6 @@ import {
   NON_HIDABLE_PIPELINE_RUN_COLUMNS,
   PipelineRunColumnKeys,
 } from '../../../consts/pipeline';
-import { PipelineRunLabel } from '../../../consts/pipelinerun';
 import { usePipelineRunsV2 } from '../../../hooks/usePipelineRunsV2';
 import { usePLRVulnerabilities } from '../../../hooks/useScanResults';
 import { Table, useDeepCompareMemoize } from '../../../shared';
@@ -27,6 +26,13 @@ import { useNamespace } from '../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../types';
 import { statuses } from '../../../utils/commits-utils';
 import { pipelineRunStatus } from '../../../utils/pipeline-utils';
+import {
+  applyPipelineRunClientFilters,
+  buildPipelineRunListQueryPlan,
+  getPipelineRunMetadata,
+  PipelineRunMetadataFilter,
+  PipelineRunQuery,
+} from '../../../utils/pipelinerun-metadata';
 import { pipelineRunTypes } from '../../../utils/pipelinerun-utils';
 import PipelineRunEmptyStateV2 from '../PipelineRunEmptyStateV2';
 import { getPipelineRunListHeader } from './PipelineRunListHeader';
@@ -57,6 +63,12 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
     version: versionFilter,
   } = filters;
 
+  const isFiltered =
+    nameFilter.length > 0 ||
+    (typeFilter?.length ?? 0) > 0 ||
+    (statusFilter?.length ?? 0) > 0 ||
+    (versionFilter?.length ?? 0) > 0;
+
   const [visibleColumns, setVisibleColumns] = useVisibleColumns(
     SESSION_STORAGE_KEYS.PIPELINES_VISIBLE_COLUMNS,
     DEFAULT_VISIBLE_PIPELINE_RUN_COLUMNS,
@@ -65,25 +77,45 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
 
   const [component, compLoaded, compError] = useComponent(namespace, componentName, true);
 
+  const plrQuery = React.useMemo<PipelineRunQuery>(
+    () => ({
+      // flip to 'konflux' in KFLUXUI-1938, which is also what makes
+      // these tabs show runs at all, since new-model runs carry konflux labels
+      style: 'legacy',
+      filters: [
+        {
+          field: 'component',
+          operator: 'in',
+          values: [componentName],
+        },
+        ...(versionName
+          ? [
+              {
+                field: 'componentVersion',
+                operator: 'in',
+                values: [versionName],
+              } satisfies PipelineRunMetadataFilter,
+            ]
+          : []),
+      ],
+    }),
+    [componentName, versionName],
+  );
+
+  const queryPlan = React.useMemo(
+    () =>
+      buildPipelineRunListQueryPlan(plrQuery, {
+        filterByCreationTimestampAfter: component?.metadata?.creationTimestamp,
+        filterByName: nameFilter || undefined,
+      }),
+    [plrQuery, component?.metadata?.creationTimestamp, nameFilter],
+  );
+
   const [pipelineRuns, plrLoaded, plrError, getNextPage, { isFetchingNextPage, hasNextPage }] =
-    usePipelineRunsV2(
-      compLoaded && !compError ? namespace : null,
-      React.useMemo(
-        () => ({
-          selector: {
-            filterByCreationTimestampAfter: component?.metadata?.creationTimestamp,
-            filterByName: nameFilter || undefined,
-            matchLabels: {
-              [PipelineRunLabel.COMPONENT]: componentName,
-              ...(versionName && {
-                [PipelineRunLabel.COMPONENT_VERSION]: versionName,
-              }),
-            },
-          },
-        }),
-        [component?.metadata?.creationTimestamp, componentName, nameFilter, versionName],
-      ),
-    );
+    usePipelineRunsV2(compLoaded && !compError ? namespace : null, {
+      selector: queryPlan.selector,
+      filter: queryPlan.tektonResultsFilter,
+    });
 
   const sortedPipelineRuns = React.useMemo((): PipelineRunKind[] => {
     if (!pipelineRuns) return [];
@@ -92,6 +124,12 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
       String(b.status?.startTime || '').localeCompare(String(a.status?.startTime || '')),
     );
   }, [pipelineRuns]);
+
+  // Apply the query plan's client-side filters to the merged data
+  const clientFilteredRuns = React.useMemo(
+    () => applyPipelineRunClientFilters(sortedPipelineRuns, queryPlan.clientFilters, 'legacy'),
+    [sortedPipelineRuns, queryPlan.clientFilters],
+  );
 
   const statusFilterObj = React.useMemo(
     () => createFilterObj(sortedPipelineRuns, (plr) => pipelineRunStatus(plr), statuses),
@@ -102,7 +140,7 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
     () =>
       createFilterObj(
         sortedPipelineRuns,
-        (plr) => plr?.metadata.labels[PipelineRunLabel.PIPELINE_TYPE],
+        (plr) => getPipelineRunMetadata(plr, 'pipelineType'),
         pipelineRunTypes,
         pipelineRunTypes.reduce(
           (acc, type) => {
@@ -116,9 +154,17 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
   );
 
   const filteredPLRs = React.useMemo(
-    () => filterPipelineRuns(sortedPipelineRuns, filters, undefined, componentName),
-    [sortedPipelineRuns, filters, componentName],
+    () => filterPipelineRuns(clientFilteredRuns, filters, undefined, componentName),
+    [clientFilteredRuns, filters, componentName],
   );
+
+  // Keep fetching while a filtered view is empty and the server has more pages
+  const fetchingWhileEmpty = isFiltered && filteredPLRs.length === 0 && hasNextPage;
+  React.useEffect(() => {
+    if (plrLoaded && fetchingWhileEmpty && !isFetchingNextPage && getNextPage) {
+      getNextPage();
+    }
+  }, [plrLoaded, fetchingWhileEmpty, isFetchingNextPage, getNextPage]);
 
   const vulnerabilities = usePLRVulnerabilities(nameFilter ? filteredPLRs : sortedPipelineRuns);
 
@@ -139,12 +185,6 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
           },
     );
   }
-
-  const isFiltered =
-    nameFilter.length > 0 ||
-    typeFilter.length > 0 ||
-    statusFilter.length > 0 ||
-    versionFilter.length > 0;
 
   return (
     <Flex direction={{ default: 'column' }}>
@@ -177,7 +217,7 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
             visibleColumns={visibleColumns}
           />
         )}
-        loaded={isFetchingNextPage || plrLoaded}
+        loaded={plrLoaded && !fetchingWhileEmpty}
         getRowProps={(obj: PipelineRunKind) => ({
           id: obj.metadata.name,
         })}

@@ -26,6 +26,7 @@ import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 import PipelineRunStatusCell from './PipelineRunStatus';
 
@@ -54,7 +55,7 @@ const PipelineRunAttestation: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => 
 };
 
 const shouldShowScanResults = (plr: PipelineRunKind): boolean =>
-  plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD &&
+  getPipelineRunMetadata(plr, 'pipelineType') === PipelineRunType.BUILD &&
   !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr)) &&
   plr.status?.completionTime !== undefined;
 
@@ -185,7 +186,7 @@ export const plrTestOutputColumn: ColumnDefinition<PipelineRunKind> = {
 export const plrTypeColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'type',
   header: 'Type',
-  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'pipelineType') ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => <>{capitalize(info.getValue() as string) || '-'}</>,
@@ -194,12 +195,12 @@ export const plrTypeColumn: ColumnDefinition<PipelineRunKind> = {
 export const plrComponentColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'component',
   header: 'Component',
-  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.COMPONENT] ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'component') ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => {
     const plr = info.row.original;
-    const componentName = plr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+    const componentName = getPipelineRunMetadata(plr, 'component');
     const applicationName = plr.metadata?.labels?.[PipelineRunLabel.APPLICATION];
     const namespace = plr.metadata?.namespace ?? '';
     if (!componentName) {

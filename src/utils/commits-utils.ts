@@ -8,6 +8,7 @@ import { SnapshotLabels } from '../consts/snapshots';
 import { PipelineRunKind, Commit } from '../types';
 import { Snapshot } from '../types/coreBuildService';
 import { createPullRequestUrl } from './git-utils';
+import { getPipelineRunMetadata } from './pipelinerun-metadata';
 import { getSourceUrl, stripQueryStringParams } from './pipelinerun-utils';
 
 export const statuses = [
@@ -38,7 +39,7 @@ export const createCommitObjectFromPLR = (plr: PipelineRunKind): Commit => {
     plr.metadata.annotations?.[PipelineRunLabel.TEST_COMMIT_USER_LABEL];
   const creationTime = plr.metadata.creationTimestamp;
   const application = plr.metadata.labels?.[PipelineRunLabel.APPLICATION];
-  const component = plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '';
+  const component = getPipelineRunMetadata(plr, 'component') ?? '';
   const repoName =
     plr.metadata.labels?.[PipelineRunLabel.COMMIT_REPO_URL_LABEL] ||
     plr.metadata.labels?.[PipelineRunLabel.TEST_REPOSITORY_NAME] ||
@@ -97,7 +98,7 @@ export const createCommitObjectFromPLR = (plr: PipelineRunKind): Commit => {
 const updateCommitObject = (plr: PipelineRunKind, commit: Commit): Commit => {
   const newCommit = commit;
   const creationTime = plr.metadata.creationTimestamp;
-  const component = plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '';
+  const component = getPipelineRunMetadata(plr, 'component') ?? '';
 
   if (new Date(newCommit.creationTime).getTime() > new Date(creationTime).getTime()) {
     newCommit.creationTime = creationTime;

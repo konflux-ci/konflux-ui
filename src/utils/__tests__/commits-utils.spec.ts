@@ -88,6 +88,21 @@ describe('commit-utils', () => {
       expect(result.user).toBe('abhi');
     });
 
+    it('should put the konflux component name in commit.components', () => {
+      const source = pipelineWithCommits[0];
+      const { ...labels } = source.metadata?.labels ?? {};
+      delete labels['appstudio.openshift.io/component'];
+      const konfluxRun = {
+        ...source,
+        metadata: {
+          ...source.metadata,
+          labels: { ...labels, 'build.konflux-ci.dev/component': 'konflux-component' },
+        },
+      };
+      const result = createCommitObjectFromPLR(konfluxRun);
+      expect(result.components).toEqual(['konflux-component']);
+    });
+
     it('Should return no commit', () => {
       const result = createCommitObjectFromPLR(pipelineWithoutCommits[0]);
       expect(result).toBe(null);

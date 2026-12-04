@@ -315,12 +315,18 @@ describe('CommitsListViewV2', () => {
       'test-ns',
       expect.objectContaining({
         selector: expect.objectContaining({
-          matchLabels: expect.objectContaining({
-            'appstudio.openshift.io/component': 'sample-component',
-          }),
+          matchExpressions: [
+            {
+              key: 'appstudio.openshift.io/component',
+              operator: 'In',
+              values: ['sample-component'],
+            },
+          ],
+          filterByCreationTimestampAfter: '2022-01-01T00:00:00Z',
         }),
       }),
     );
+    expect(usePipelineRunsV2Mock.mock.calls[0][1]?.selector?.matchLabels).toBeUndefined();
   });
 
   it('should include version label in selector when versionName is provided', () => {
@@ -330,9 +336,13 @@ describe('CommitsListViewV2', () => {
       'test-ns',
       expect.objectContaining({
         selector: expect.objectContaining({
-          matchLabels: expect.objectContaining({
-            [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-          }),
+          matchExpressions: expect.arrayContaining([
+            {
+              key: PipelineRunLabel.COMPONENT_VERSION,
+              operator: 'In',
+              values: ['main'],
+            },
+          ]),
         }),
       }),
     );
@@ -374,6 +384,59 @@ describe('CommitsListViewV2', () => {
     renderWithQueryClient(<CommitsListV2 />);
 
     expect(getNextPage).toHaveBeenCalled();
+  });
+
+  it('should auto-fetch next page when client filters empty the commit list', () => {
+    const getNextPage = jest.fn();
+
+    usePipelineRunsV2Mock.mockReturnValue([
+      buildPipelineRuns,
+      true,
+      undefined,
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+
+    renderWithQueryClient(
+      <FilterContext.Provider
+        value={{
+          filters: { name: 'no-match' },
+          setFilters: jest.fn(),
+          onClearFilters: jest.fn(),
+        }}
+      >
+        <CommitsListViewV2 componentName="sample-component" />
+      </FilterContext.Provider>,
+    );
+
+    expect(getNextPage).toHaveBeenCalled();
+  });
+
+  it('should show loading instead of the filtered empty state while auto-fetching', () => {
+    const getNextPage = jest.fn();
+
+    usePipelineRunsV2Mock.mockReturnValue([
+      buildPipelineRuns,
+      true,
+      undefined,
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+
+    renderWithQueryClient(
+      <FilterContext.Provider
+        value={{
+          filters: { name: 'no-match' },
+          setFilters: jest.fn(),
+          onClearFilters: jest.fn(),
+        }}
+      >
+        <CommitsListViewV2 componentName="sample-component" />
+      </FilterContext.Provider>,
+    );
+
+    expect(getNextPage).toHaveBeenCalled();
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument();
   });
 
   it('should fetch next page when scrolling to the last row', () => {

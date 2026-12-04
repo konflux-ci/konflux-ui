@@ -24,6 +24,7 @@ import { Snapshot } from '../../../types/coreBuildService';
 import { startNewBuild } from '../../../utils/component-utils';
 import { pipelineRunCancel, pipelineRunStop } from '../../../utils/pipeline-actions';
 import { pipelineRunStatus } from '../../../utils/pipeline-utils';
+import { getPipelineRunMetadata } from '../../../utils/pipelinerun-metadata';
 import { isCancellableStatus } from '../../../utils/plr-status-config';
 import { useAccessReviewForModel } from '../../../utils/rbac';
 import type { Action as DetailsPageAction } from '../../DetailsPage/types';
@@ -81,7 +82,7 @@ export const usePipelinererunAction = (
 
   const [component, componentLoaded, componentError] = useComponent(
     namespace,
-    pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT],
+    getPipelineRunMetadata(pipelineRun, 'component'),
   );
 
   const snapShotLabel = pipelineRun?.metadata?.labels?.[PipelineRunLabel.SNAPSHOT];
@@ -94,7 +95,7 @@ export const usePipelinererunAction = (
       PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL
     ]?.toLowerCase() as PipelineRunEventType,
   );
-  const runType = pipelineRun?.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE];
+  const runType = getPipelineRunMetadata(pipelineRun, 'pipelineType');
 
   const scenario = pipelineRun?.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
   const isCancelling = status === runStatus.Cancelling;
@@ -268,9 +269,9 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
   const trackEvent = useTrackAnalyticsEvent();
 
   const labels = pipelineRun?.metadata?.labels ?? {};
-  const runType = labels[PipelineRunLabel.PIPELINE_TYPE];
+  const runType = getPipelineRunMetadata(pipelineRun, 'pipelineType');
   const scenario = labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
-  const componentName = labels?.[PipelineRunLabel.COMPONENT];
+  const componentName = getPipelineRunMetadata(pipelineRun, 'component');
   const snapshotName = labels?.[PipelineRunLabel.SNAPSHOT];
   const applicationName = labels?.[PipelineRunLabel.APPLICATION];
   const eventType = labels?.[PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]?.toLowerCase() as
