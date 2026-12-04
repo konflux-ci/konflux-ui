@@ -1,10 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useVersionOnboardingState } from '~/hooks/useVersionOnboardingState';
 import { COMPONENT_LINKED_SECRETS_V2_PATH } from '~/routes/paths';
 import { ComponentKind } from '~/types';
 import { renderWithQueryClientAndRouter } from '~/unit-test-utils/rendering-utils';
 import { startNewBuildV2 } from '~/utils/component-utils';
 import { useAccessReviewForModel } from '~/utils/rbac';
+import { requestConfigPr, VersionOnboardingState } from '~/utils/version-onboarding-utils';
 import ComponentActionsCell from '../ComponentActionsCell';
 
 const showModalMock = jest.fn();
@@ -29,10 +31,30 @@ jest.mock('~/shared/components/modal/ModalProvider', () => ({
   useModalLauncher: () => showModalMock,
 }));
 
+jest.mock('~/utils/version-onboarding-utils', () => ({
+  ...jest.requireActual('~/utils/version-onboarding-utils'),
+  requestConfigPr: jest.fn(),
+}));
+
+jest.mock('~/hooks/useVersionOnboardingState', () => ({
+  useVersionOnboardingState: jest.fn(() => [{ state: 'pending-onboarding' }, true, undefined]),
+}));
+
+const mockAddToast = jest.fn();
+jest.mock('~/shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: mockAddToast }),
+}));
+
 describe('ComponentActionsCell', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useAccessReviewForModel as jest.Mock).mockImplementation(() => [true, true]);
+    // clearAllMocks does not remove mockReturnValue overrides set by earlier tests
+    (useVersionOnboardingState as jest.Mock).mockReturnValue([
+      { state: 'pending-onboarding' },
+      true,
+      undefined,
+    ]);
   });
 
   const openMenuAndClick = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
@@ -129,6 +151,72 @@ describe('ComponentActionsCell', () => {
     const user = userEvent.setup();
     await user.click(screen.getByTestId('kebab-button'));
     const item = await screen.findByText('Manage linked secrets');
+
+    expect(item.closest('button')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('should render the Request config PR action when a version and the flag are given', async () => {
+    renderWithQueryClientAndRouter(
+      <ComponentActionsCell component={component} version="v1" showRequestConfigPrAction />,
+    );
+
+    await openMenuAndClick(userEvent.setup(), 'Request config PR');
+
+    expect(requestConfigPr).toHaveBeenCalledWith(component, 'v1');
+  });
+
+  it('should show a danger toast when the config PR request fails', async () => {
+    (requestConfigPr as jest.Mock).mockRejectedValue(new Error('nope'));
+    renderWithQueryClientAndRouter(
+      <ComponentActionsCell component={component} version="v1" showRequestConfigPrAction />,
+    );
+
+    await openMenuAndClick(userEvent.setup(), 'Request config PR');
+
+    await waitFor(() =>
+      expect(mockAddToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Failed to request config PR', variant: 'danger' }),
+      ),
+    );
+  });
+
+  it('should not render the Request config PR action when the flag is not given', async () => {
+    renderWithQueryClientAndRouter(<ComponentActionsCell component={component} version="v1" />);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('kebab-button'));
+
+    expect(screen.queryByText('Request config PR')).not.toBeInTheDocument();
+  });
+
+  it('should disable the Request config PR action when a request is already in progress', async () => {
+    (useVersionOnboardingState as jest.Mock).mockReturnValue([
+      { state: VersionOnboardingState.ConfigPrRequested },
+      true,
+      undefined,
+    ]);
+    renderWithQueryClientAndRouter(
+      <ComponentActionsCell component={component} version="v1" showRequestConfigPrAction />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('kebab-button'));
+    const item = await screen.findByText('Request config PR');
+
+    expect(item.closest('button')).toHaveAttribute('aria-disabled', 'true');
+    await user.click(item);
+    expect(requestConfigPr).not.toHaveBeenCalled();
+  });
+
+  it('should disable the Request config PR action without component patch permission', async () => {
+    (useAccessReviewForModel as jest.Mock).mockImplementation(() => [false, true]);
+    renderWithQueryClientAndRouter(
+      <ComponentActionsCell component={component} version="v1" showRequestConfigPrAction />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('kebab-button'));
+    const item = await screen.findByText('Request config PR');
 
     expect(item.closest('button')).toHaveAttribute('aria-disabled', 'true');
   });
