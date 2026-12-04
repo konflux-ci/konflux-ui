@@ -32,3 +32,12 @@ export const KONFLUX_AI_HISTORY_SELECT_RECOVERY =
 
 export const KONFLUX_AI_HISTORY_BUSY =
   'Another conversation change is already in progress.';
+
+export const KONFLUX_AI_CHAT_PORTAL_ID = 'konflux-ai-chat';
+
+/** Append rename/delete modals into the chat landmark so their z-index overrides apply. */
+export const getAIChatPortalContainer = (): HTMLElement =>
+  document.getElementById(KONFLUX_AI_CHAT_PORTAL_ID) ?? document.body;
+
+/** Lightspeed API limit for topic summary. */
+export const KONFLUX_AI_MAX_TOPIC_SUMMARY_LENGTH = 1000;

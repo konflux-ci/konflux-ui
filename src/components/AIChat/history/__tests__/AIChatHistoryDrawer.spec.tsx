@@ -24,6 +24,12 @@ jest.mock('~/components/AIChat/history/useConversationNavigation', () => ({
   useConversationNavigation: () => mockUseConversationNavigation(),
 }));
 
+jest.mock('~/components/AIChat/history/useConversationMutations', () => ({
+  useConversationMutations: () => ({
+    attachMenuActions: (conversations: { id: string; text: string }[]) => conversations,
+  }),
+}));
+
 jest.mock('~/components/AIChat/components/AIChatHeader', () => ({
   AIChatHeader: ({
     onToggleDrawer,
