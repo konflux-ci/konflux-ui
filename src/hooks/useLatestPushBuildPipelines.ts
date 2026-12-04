@@ -3,6 +3,12 @@ import { PUSH_BUILD_EVENT_TYPES, PipelineRunLabel, PipelineRunType } from '~/con
 import { useApplication } from '~/hooks/useApplications';
 import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
 import { PipelineRunKind } from '~/types';
+import {
+  buildPipelineRunListQueryPlan,
+  getPipelineRunMetadata,
+  MetadataStyle,
+  PipelineRunQuery,
+} from '~/utils/pipelinerun-metadata';
 
 const getTimeFromPipeline = (run: PipelineRunKind) => {
   const ts = run.status?.completionTime ?? run.status?.startTime ?? run.metadata?.creationTimestamp;
@@ -13,30 +19,34 @@ export const useLatestPushBuildPipelines = (
   namespace: string,
   applicationName: string,
   componentNames: string[] | undefined,
+  style: MetadataStyle = 'legacy',
 ): [PipelineRunKind[], boolean, unknown] => {
   const [application, applicationLoaded] = useApplication(namespace, applicationName);
 
+  const query = React.useMemo<PipelineRunQuery>(
+    () => ({
+      style,
+      filters: [{ field: 'pipelineType', operator: 'in', values: [PipelineRunType.BUILD] }],
+    }),
+    [style],
+  );
+
   const [pipelines, loaded, error, getNextPage] = usePipelineRunsV2(
     applicationLoaded ? namespace : null,
-    React.useMemo(
-      () => ({
-        selector: {
-          filterByCreationTimestampAfter: application?.metadata?.creationTimestamp,
-          matchLabels: {
-            [PipelineRunLabel.APPLICATION]: applicationName,
-            [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD,
+    React.useMemo(() => {
+      const plan = buildPipelineRunListQueryPlan(query, {
+        filterByCreationTimestampAfter: application?.metadata?.creationTimestamp,
+        matchLabels: { [PipelineRunLabel.APPLICATION]: applicationName },
+        matchExpressions: [
+          {
+            key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+            operator: 'In',
+            values: PUSH_BUILD_EVENT_TYPES,
           },
-          matchExpressions: [
-            {
-              key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
-              operator: 'In',
-              values: PUSH_BUILD_EVENT_TYPES,
-            },
-          ],
-        },
-      }),
-      [applicationName, application],
-    ),
+        ],
+      });
+      return { selector: plan.selector, filter: plan.tektonResultsFilter };
+    }, [query, application, applicationName]),
   );
 
   const latestBuilds = React.useMemo(() => {
@@ -50,7 +60,7 @@ export const useLatestPushBuildPipelines = (
 
     return componentNames.reduce<PipelineRunKind[]>((acc, componentName) => {
       const build = sortedPipelines.find(
-        (pipeline) => pipeline.metadata?.labels?.[PipelineRunLabel.COMPONENT] === componentName,
+        (pipeline) => getPipelineRunMetadata(pipeline, 'component') === componentName,
       );
       if (build) {
         acc.push(build);
@@ -65,7 +75,7 @@ export const useLatestPushBuildPipelines = (
     }
 
     const foundNames = new Set(
-      latestBuilds.map((build) => build.metadata.labels[PipelineRunLabel.COMPONENT]),
+      latestBuilds.map((build) => getPipelineRunMetadata(build, 'component')),
     );
 
     return componentNames.filter((name) => !foundNames.has(name));

@@ -1,5 +1,12 @@
 import * as React from 'react';
 import { PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
+import {
+  buildPipelineRunListQueryPlan,
+  getPipelineRunMetadata,
+  MetadataStyle,
+  PipelineRunMetadataFilter,
+  PipelineRunQuery,
+} from '~/utils/pipelinerun-metadata';
 import { PipelineRunKind } from '../types';
 import { useApplication } from './useApplications';
 import { useComponents } from './useComponents';
@@ -18,6 +25,7 @@ export const usePipelineRunsForCommitV2 = (
   limit?: number,
   filterByComponents = true,
   plrType?: PipelineRunType,
+  style: MetadataStyle = 'legacy',
 ): [PipelineRunKind[], boolean, unknown, GetNextPage, NextPageProps] => {
   const [components, componentsLoaded] = useComponents(namespace, applicationName);
   const [application] = useApplication(namespace, applicationName);
@@ -30,23 +38,39 @@ export const usePipelineRunsForCommitV2 = (
   const enabled = !!namespace && !!applicationName && !!commit;
   const commitLabelKey = plrType ? COMMIT_LABEL_FOR_PLR_TYPE[plrType] : undefined;
 
-  const options = React.useMemo(
+  const query = React.useMemo<PipelineRunQuery>(
     () => ({
-      selector: {
-        filterByCreationTimestampAfter: application?.metadata?.creationTimestamp,
-        matchLabels: {
-          [PipelineRunLabel.APPLICATION]: applicationName,
-          ...(plrType && { [PipelineRunLabel.PIPELINE_TYPE]: plrType }),
-          // Server-side commit filter when type is known
-          ...(commitLabelKey && { [commitLabelKey]: commit }),
-        },
-        // Client-side commit filter when type is unknown (handles OR logic)
-        ...(!commitLabelKey && { filterByCommit: commit }),
-      },
-      ...(limit && { limit }),
+      style,
+      filters: plrType
+        ? [
+            {
+              field: 'pipelineType',
+              operator: 'in',
+              values: [plrType],
+            } satisfies PipelineRunMetadataFilter,
+          ]
+        : [],
     }),
-    [applicationName, commit, application, limit, plrType, commitLabelKey],
+    [style, plrType],
   );
+
+  const options = React.useMemo(() => {
+    const plan = buildPipelineRunListQueryPlan(query, {
+      filterByCreationTimestampAfter: application?.metadata?.creationTimestamp,
+      matchLabels: {
+        [PipelineRunLabel.APPLICATION]: applicationName,
+        // Server-side commit filter when type is known
+        ...(commitLabelKey && { [commitLabelKey]: commit }),
+      },
+      // Client-side commit filter when type is unknown (handles OR logic)
+      ...(!commitLabelKey && { filterByCommit: commit }),
+    });
+    return {
+      selector: plan.selector,
+      filter: plan.tektonResultsFilter,
+      ...(limit && { limit }),
+    };
+  }, [query, applicationName, commit, application, limit, commitLabelKey]);
 
   const [pipelineRuns, plrsLoaded, plrError, getNextPage, nextPageProps] = usePipelineRunsV2(
     enabled ? namespace : null,
@@ -73,7 +97,7 @@ export const usePipelineRunsForCommitV2 = (
     return [
       pipelineRuns.filter((plr) =>
         filterByComponents
-          ? componentNames.includes(plr.metadata?.labels?.[PipelineRunLabel.COMPONENT])
+          ? componentNames.includes(getPipelineRunMetadata(plr, 'component'))
           : true,
       ),
       effectivelyLoaded,

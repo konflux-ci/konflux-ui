@@ -2,6 +2,11 @@ import { renderHook } from '@testing-library/react-hooks';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useKubearchiveListResourceQuery } from '~/kubearchive/hooks';
 import { DataState, testPipelineRuns } from '../../__data__/pipelinerun-data';
+import {
+  PUSH_BUILD_EVENT_TYPES,
+  PipelineRunLabel,
+  PipelineRunType,
+} from '../../consts/pipelinerun';
 import { createK8sWatchResourceMock, createUseApplicationMock } from '../../utils/test-utils';
 import { useLatestPushBuildPipelines } from '../useLatestPushBuildPipelines';
 import { useTRPipelineRuns } from '../useTektonResults';
@@ -253,5 +258,65 @@ describe('useLatestPushBuildPipelines', () => {
     rerender();
 
     expect(result.current[0][0].metadata?.name).toBe('newer-build');
+  });
+
+  it('builds the semantic selector with passthrough conditions', () => {
+    useK8sWatchResourceMock.mockReturnValue([[], true, undefined]);
+
+    renderHook(() => useLatestPushBuildPipelines('test-ns', 'test-pipelinerun', componentNames));
+
+    const selector = useK8sWatchResourceMock.mock.calls[0][0].selector;
+    expect(selector.matchLabels).toEqual({
+      [PipelineRunLabel.APPLICATION]: 'test-pipelinerun',
+    });
+    expect(selector.matchExpressions).toEqual([
+      {
+        key: PipelineRunLabel.PIPELINE_TYPE,
+        operator: 'In',
+        values: [PipelineRunType.BUILD],
+      },
+      {
+        key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+        operator: 'In',
+        values: PUSH_BUILD_EVENT_TYPES,
+      },
+    ]);
+  });
+
+  it('uses konflux keys for the pipeline type', () => {
+    useK8sWatchResourceMock.mockReturnValue([[], true, undefined]);
+
+    renderHook(() =>
+      useLatestPushBuildPipelines('test-ns', 'test-pipelinerun', componentNames, 'konflux'),
+    );
+
+    const selector = useK8sWatchResourceMock.mock.calls[0][0].selector;
+    expect(selector.matchExpressions[0]).toEqual({
+      key: 'pipelines.konflux-ci.dev/type',
+      operator: 'In',
+      values: [PipelineRunType.BUILD],
+    });
+  });
+
+  it('matches components semantically', () => {
+    const konfluxComponentRun = {
+      ...testPipelineRuns[DataState.RUNNING],
+      metadata: {
+        ...testPipelineRuns[DataState.RUNNING]?.metadata,
+        labels: {
+          'build.konflux-ci.dev/component': 'devfile-sample-node',
+          'pipelinesascode.tekton.dev/event-type': 'push',
+        },
+      },
+    };
+    useK8sWatchResourceMock.mockReturnValue([[konfluxComponentRun], true, undefined]);
+
+    const { result } = renderHook(() =>
+      useLatestPushBuildPipelines('test-ns', 'test-pipelinerun', componentNames),
+    );
+
+    expect(result.current[0].map((run) => run.metadata?.name)).toEqual([
+      konfluxComponentRun.metadata?.name,
+    ]);
   });
 });

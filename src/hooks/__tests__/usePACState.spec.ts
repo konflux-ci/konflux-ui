@@ -1,7 +1,11 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useKubearchiveListResourceQuery } from '~/kubearchive/hooks';
-import { PUSH_BUILD_EVENT_TYPES, PipelineRunLabel } from '../../consts/pipelinerun';
+import {
+  PUSH_BUILD_EVENT_TYPES,
+  PipelineRunLabel,
+  PipelineRunType,
+} from '../../consts/pipelinerun';
 import { useTRPipelineRuns } from '../../hooks/useTektonResults';
 import { ComponentKind } from '../../types';
 import {
@@ -221,5 +225,55 @@ describe('usePACState', () => {
 
     const component = createComponent(ComponentBuildState.enabled);
     expect(renderHook(() => usePACState(component)).result.current).toBe(PACState.ready);
+  });
+
+  it('builds the semantic selector and keeps limit 10', () => {
+    mockUseIsOnFeatureFlag.mockReturnValue(true);
+    useK8sWatchResourceMock.mockReturnValue([[], true]);
+    const component = {
+      ...createComponent(ComponentBuildState.enabled),
+      spec: { application: 'test-app', source: { git: { url: 'https://github.com/org/test' } } },
+    } as ComponentKind;
+
+    renderHook(() => usePACState(component));
+
+    const selector = useK8sWatchResourceMock.mock.calls[0][0].selector;
+    expect(selector.matchExpressions).toEqual([
+      {
+        key: PipelineRunLabel.PIPELINE_TYPE,
+        operator: 'In',
+        values: [PipelineRunType.BUILD],
+      },
+      { key: PipelineRunLabel.COMPONENT, operator: 'In', values: ['my-component'] },
+      {
+        key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+        operator: 'In',
+        values: PUSH_BUILD_EVENT_TYPES,
+      },
+    ]);
+    expect(selector.matchLabels).toEqual({ [PipelineRunLabel.APPLICATION]: 'test-app' });
+    expect(mockUseKubearchiveListResourceQuery.mock.calls[0][0].limit).toBe(10);
+  });
+
+  it('uses konflux keys for the semantic selector', () => {
+    mockUseIsOnFeatureFlag.mockReturnValue(true);
+    useK8sWatchResourceMock.mockReturnValue([[], true]);
+    const component = {
+      ...createComponent(ComponentBuildState.enabled),
+      spec: { application: 'test-app', source: { git: { url: 'https://github.com/org/test' } } },
+    } as ComponentKind;
+
+    renderHook(() => usePACState(component, 'konflux'));
+
+    const selector = useK8sWatchResourceMock.mock.calls[0][0].selector;
+    expect(selector.matchExpressions).toEqual([
+      { key: 'pipelines.konflux-ci.dev/type', operator: 'In', values: [PipelineRunType.BUILD] },
+      { key: 'build.konflux-ci.dev/component', operator: 'In', values: ['my-component'] },
+      {
+        key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+        operator: 'In',
+        values: PUSH_BUILD_EVENT_TYPES,
+      },
+    ]);
   });
 });
