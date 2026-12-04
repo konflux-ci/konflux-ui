@@ -93,6 +93,8 @@ describe('new-model ComponentDetailsTab', () => {
     expect(useLatestSuccessfulBuildPipelineRunForComponentV2).toHaveBeenCalledWith(
       'test-ns',
       'frontend',
+      undefined,
+      'konflux',
     );
     expect(screen.getByText('stable-pipeline')).toBeInTheDocument();
     expect(screen.queryByText('next-pipeline')).not.toBeInTheDocument();
