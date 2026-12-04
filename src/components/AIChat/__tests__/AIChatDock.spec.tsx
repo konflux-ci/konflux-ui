@@ -22,8 +22,8 @@ jest.mock('~/components/AIChat/components/AIChatPanel', () => ({
   AIChatPanel: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-jest.mock('~/components/AIChat/components/AIChatHeader', () => ({
-  AIChatHeader: () => null,
+jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
+  AIChatHistoryDrawer: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 jest.mock('~/components/AIChat/components/AIChatMessageList', () => ({
