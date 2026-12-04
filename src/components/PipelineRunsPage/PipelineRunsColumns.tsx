@@ -217,21 +217,34 @@ export const plrTestOutputColumn: ColumnDefinition<PipelineRunKind> = {
 export const plrTypeColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'type',
   header: 'Type',
-  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'pipelineType') ?? '',
   sortable: true,
   visibleFrom: 'xl',
-  cell: (info) => <>{capitalize(info.getValue() as string) || '-'}</>,
+  cell: (info) => {
+    const style = info.table.options.meta?.pipelineRunMetadataStyle;
+    const runType = getPipelineRunMetadata(
+      info.row.original,
+      'pipelineType',
+      style === 'konflux' ? 'konflux' : 'legacy',
+    );
+    return <>{capitalize(runType) || '-'}</>;
+  },
 };
 
 export const plrComponentColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'component',
   header: 'Component',
-  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.COMPONENT] ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'component') ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => {
     const plr = info.row.original;
-    const componentName = plr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+    const style = info.table.options.meta?.pipelineRunMetadataStyle;
+    const componentName = getPipelineRunMetadata(
+      plr,
+      'component',
+      style === 'konflux' ? 'konflux' : 'legacy',
+    );
     const applicationName = plr.metadata?.labels?.[PipelineRunLabel.APPLICATION];
     const namespace = plr.metadata?.namespace ?? '';
     if (!componentName) {
