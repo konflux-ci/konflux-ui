@@ -4,8 +4,10 @@ import { Flex, FlexItem, Skeleton } from '@patternfly/react-core';
 import { COMPONENT_VERSIONS_PATH } from '@routes/paths';
 import { useComponentVersionsOnboardingSummary } from '~/hooks/useComponentVersionsOnboardingSummary';
 import { ComponentKind } from '~/types';
-import { VersionOnboardingState } from '~/utils/version-onboarding-utils';
-import { LABEL_VISUALS } from './VersionOnboardingLabel';
+import {
+  VERSION_ONBOARDING_STATUS_REGISTRY,
+  VersionOnboardingState,
+} from '~/utils/version-onboarding-utils';
 
 type VersionsOnboardingSummaryCellProps = {
   component: ComponentKind;
@@ -40,7 +42,6 @@ const VersionsOnboardingSummaryCell: React.FC<VersionsOnboardingSummaryCellProps
             <Flex direction={{ default: 'row' }} spaceItems={{ default: 'spaceItemsSm' }}>
               {Object.values(VersionOnboardingState).map((state) => {
                 const count = secondaryCounts[state];
-                const { text } = LABEL_VISUALS[state];
                 if (!count) {
                   return null;
                 }
@@ -48,7 +49,7 @@ const VersionsOnboardingSummaryCell: React.FC<VersionsOnboardingSummaryCellProps
                   <React.Fragment key={state}>
                     <FlexItem>
                       <span>
-                        {count} {text}
+                        {count} {VERSION_ONBOARDING_STATUS_REGISTRY.getLabel(state)}
                       </span>
                     </FlexItem>
                   </React.Fragment>
