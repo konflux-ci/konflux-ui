@@ -216,5 +216,30 @@ describe('pipelineruns-filter-utils', () => {
       const result = filterPipelineRuns(pipelineRuns, filters);
       expect(result).toHaveLength(3);
     });
+
+    it('should filter konflux-keyed runs semantically', () => {
+      const konfluxRun = {
+        ...pipelineRuns[0],
+        metadata: {
+          ...pipelineRuns[0].metadata,
+          name: 'konflux-run',
+          uid: 'konflux-uid',
+          labels: {
+            'build.konflux-ci.dev/component': 'sample-component',
+            'pipelines.konflux-ci.dev/type': 'build',
+          },
+          annotations: {
+            'build.konflux-ci.dev/version': 'v1.0',
+          },
+        },
+      } as PipelineRunKind;
+      const result = filterPipelineRuns(
+        [konfluxRun],
+        { name: '', status: [], type: ['build'], version: 'v1' },
+        undefined,
+        'sample-component',
+      );
+      expect(result).toHaveLength(1);
+    });
   });
 });

@@ -27,6 +27,12 @@ import {
   eventTypeFilterConfig,
   pipelineTypeFilterConfig,
 } from '~/utils/pipeline-run-filter-utils';
+import {
+  applyPipelineRunClientFilters,
+  buildPipelineRunListQueryPlan,
+  PipelineRunMetadataFilter,
+  PipelineRunQuery,
+} from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 import PageLayout from '../PageLayout/PageLayout';
 import { pipelineRunsColumns } from './PipelineRunsColumns';
@@ -80,9 +86,12 @@ export const PipelineRunsPage: React.FC = () => {
     useFilterState(allFilterConfigs);
 
   // Build match expressions from API-mode filter values
-  const selectedApps = React.useMemo(() => filterValues.app ?? [], [filterValues.app]);
+  const selectedApps = React.useMemo(
+    () => (Array.isArray(filterValues.app) ? filterValues.app : []),
+    [filterValues.app],
+  );
   const selectedComponents = React.useMemo(
-    () => filterValues.component ?? [],
+    () => (Array.isArray(filterValues.component) ? filterValues.component : []),
     [filterValues.component],
   );
 
@@ -96,25 +105,21 @@ export const PipelineRunsPage: React.FC = () => {
 
   // API-mode filter values
   const selectedEventTypes = React.useMemo(
-    () => filterValues.eventType ?? [],
+    () => (Array.isArray(filterValues.eventType) ? filterValues.eventType : []),
     [filterValues.eventType],
   );
-  const selectedTypes = React.useMemo(() => filterValues.type ?? [], [filterValues.type]);
+  const selectedTypes = React.useMemo(
+    () => (Array.isArray(filterValues.type) ? filterValues.type : []),
+    [filterValues.type],
+  );
 
-  const matchExpressions = React.useMemo(() => {
+  const nonMetadataExpressions = React.useMemo(() => {
     const expressions: Array<{ key: string; operator: string; values: string[] }> = [];
     if (selectedApps.length > 0) {
       expressions.push({
         key: PipelineRunLabel.APPLICATION,
         operator: 'In',
         values: selectedApps,
-      });
-    }
-    if (selectedComponents.length > 0) {
-      expressions.push({
-        key: PipelineRunLabel.COMPONENT,
-        operator: 'In',
-        values: selectedComponents,
       });
     }
     if (hasPrNumbers) {
@@ -131,22 +136,41 @@ export const PipelineRunsPage: React.FC = () => {
         values: selectedEventTypes,
       });
     }
-    if (selectedTypes.length > 0) {
-      expressions.push({
-        key: PipelineRunLabel.PIPELINE_TYPE,
-        operator: 'In',
-        values: selectedTypes,
-      });
-    }
     return expressions;
-  }, [
-    selectedApps,
-    selectedComponents,
-    hasPrNumbers,
-    prNumbers,
-    selectedEventTypes,
-    selectedTypes,
-  ]);
+  }, [selectedApps, hasPrNumbers, prNumbers, selectedEventTypes]);
+
+  const plrQuery = React.useMemo<PipelineRunQuery>(
+    () => ({
+      // namespace-scoped page, mixed population; style becomes route-derived in KFLUXUI-1938 (ADR 0001 §7)
+      style: 'legacy',
+      filters: [
+        ...(selectedComponents.length > 0
+          ? [
+              {
+                field: 'component',
+                operator: 'in',
+                values: selectedComponents,
+              } satisfies PipelineRunMetadataFilter,
+            ]
+          : []),
+        ...(selectedTypes.length > 0
+          ? [
+              {
+                field: 'pipelineType',
+                operator: 'in',
+                values: selectedTypes,
+              } satisfies PipelineRunMetadataFilter,
+            ]
+          : []),
+      ],
+    }),
+    [selectedComponents, selectedTypes],
+  );
+
+  const queryPlan = React.useMemo(
+    () => buildPipelineRunListQueryPlan(plrQuery, { matchExpressions: nonMetadataExpressions }),
+    [plrQuery, nonMetadataExpressions],
+  );
 
   // Archive toggle
   const includeArchive = filterValues.archive === true;
@@ -154,12 +178,36 @@ export const PipelineRunsPage: React.FC = () => {
   // Fetch pipeline runs
   const [pipelineRuns, plrLoaded, plrError, getNextPage, { isFetchingNextPage, hasNextPage }] =
     usePipelineRunsV2(hasRequiredFilters ? namespace : null, {
-      selector: { matchExpressions },
+      selector: queryPlan.selector,
+      filter: queryPlan.tektonResultsFilter,
       enableArchive: includeArchive,
     });
 
   // Client-side filtering
   const { filteredData } = useFilteredData(filterConfigs, pipelineRuns, clientFilterValues);
+
+  // Apply the query plan's client-side filters to the merged data
+  const clientFilteredData = React.useMemo(
+    () => applyPipelineRunClientFilters(filteredData, queryPlan.clientFilters, 'legacy'),
+    [filteredData, queryPlan.clientFilters],
+  );
+
+  // only client-side filters can empty the list after the server query — api-mode
+  // filters are already applied server-side (hasRequiredFilters implies isFiltered,
+  // so isFiltered itself cannot gate this)
+  const hasClientFilters = React.useMemo(
+    () =>
+      Object.values(clientFilterValues ?? {}).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)),
+    [clientFilterValues],
+  );
+
+  // Keep fetching while a client-filtered view is empty and the server has more pages
+  const fetchingWhileEmpty = hasNextPage && hasClientFilters && clientFilteredData.length === 0;
+  React.useEffect(() => {
+    if (plrLoaded && fetchingWhileEmpty && !isFetchingNextPage && getNextPage) {
+      getNextPage();
+    }
+  }, [plrLoaded, fetchingWhileEmpty, isFetchingNextPage, getNextPage]);
 
   // Column definitions
 
@@ -255,15 +303,15 @@ export const PipelineRunsPage: React.FC = () => {
         </FilterToolbar>
         {hasRequiredFilters ? (
           <TableContainer
-            data={filteredData}
+            data={clientFilteredData}
             unfilteredData={pipelineRuns}
-            loaded={plrLoaded}
+            loaded={plrLoaded && !fetchingWhileEmpty}
             emptyState={<FilteredEmptyState onClearFilters={clearAll} />}
             loadError={plrError as Error | undefined}
             noDataState={<PipelineRunsEmptyState />}
           >
             <Table
-              data={filteredData}
+              data={clientFilteredData}
               columns={pipelineRunsColumns}
               getRowId={(row) => row.metadata?.uid ?? row.metadata?.name ?? ''}
               aria-label="Pipeline runs"

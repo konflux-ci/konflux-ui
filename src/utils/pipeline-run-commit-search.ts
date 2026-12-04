@@ -1,5 +1,6 @@
 import { PipelineRunLabel } from '../consts/pipelinerun';
 import { PipelineRunKind } from '../types';
+import { getPipelineRunMetadata } from './pipelinerun-metadata';
 
 /**
  * In-memory filter aligned with `commitSearchFilter` in `tekton-results.ts` for cluster and
@@ -24,7 +25,7 @@ export const pipelineRunMatchesCommitSearch = (
     fieldContainsTerm(labels[PipelineRunLabel.TEST_SERVICE_COMMIT]) ||
     fieldContainsTerm(annotations[PipelineRunLabel.COMMIT_ANNOTATION]) ||
     fieldContainsTerm(annotations[PipelineRunLabel.COMMIT_SHA_TITLE_ANNOTATION]) ||
-    fieldContainsTerm(labels[PipelineRunLabel.COMPONENT]) ||
+    fieldContainsTerm(getPipelineRunMetadata(plr, 'component')) ||
     (typeof labels[PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL] === 'string' &&
       labels[PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL].toLowerCase().includes(prSubterm))
   );
