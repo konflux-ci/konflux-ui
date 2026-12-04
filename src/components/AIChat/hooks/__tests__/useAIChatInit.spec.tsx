@@ -9,14 +9,13 @@ import {
 } from '~/components/AIChat/chat-errors';
 import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
 
-const mockUseIsInitializing = jest.fn();
+const mockSubscribe = jest.fn(() => jest.fn());
 const mockInit = jest.fn();
-const mockGetState = jest.fn(() => ({ init: mockInit, isInitialized: () => true }));
+const mockGetState = jest.fn(() => ({ init: mockInit, isInitialized: (): boolean => true }));
 const mockLoggerError = jest.fn();
 
 jest.mock('@redhat-cloud-services/ai-react-state', () => ({
   AIStateContext: React.createContext({ getState: () => ({ init: jest.fn() }) }),
-  useIsInitializing: () => mockUseIsInitializing(),
 }));
 
 jest.mock('~/monitoring/logger', () => ({
@@ -29,17 +28,21 @@ jest.mock('~/monitoring/logger', () => ({
 const {
   AIStateContext,
 }: {
-  AIStateContext: React.Context<{ getState: () => { init: typeof mockInit } }>;
+  AIStateContext: React.Context<{
+    getState: () => { init: typeof mockInit };
+    subscribe: typeof mockSubscribe;
+  }>;
 } = jest.requireMock('@redhat-cloud-services/ai-react-state');
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <AIStateContext.Provider value={{ getState: mockGetState }}>{children}</AIStateContext.Provider>
+  <AIStateContext.Provider value={{ getState: mockGetState, subscribe: mockSubscribe }}>
+    {children}
+  </AIStateContext.Provider>
 );
 
 describe('useAIChatInit', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseIsInitializing.mockReturnValue(false);
     mockInit.mockResolvedValue(undefined);
     mockGetState.mockReturnValue({ init: mockInit, isInitialized: () => true });
   });
@@ -53,7 +56,7 @@ describe('useAIChatInit', () => {
   });
 
   it('reports initializing while client init is in progress and there is no error', () => {
-    mockUseIsInitializing.mockReturnValue(true);
+    mockGetState.mockReturnValue({ init: mockInit, isInitialized: () => false });
     const { result } = renderHook(() => useAIChatInit(), { wrapper });
 
     expect(result.current.isInitializing).toBe(true);
