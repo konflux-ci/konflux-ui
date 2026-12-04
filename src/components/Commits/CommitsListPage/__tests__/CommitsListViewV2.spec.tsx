@@ -5,7 +5,7 @@ import { pipelineWithCommits } from '~/components/Commits/__data__/pipeline-with
 import { FilterContext, FilterContextProvider } from '~/components/Filter/generic/FilterContext';
 import { TEXT_SEARCH_TYPES } from '~/consts/constants';
 import { PipelineRunLabel, PipelineRunType, runStatus } from '~/consts/pipelinerun';
-import { useComponent } from '~/hooks/useComponents';
+import { useComponentV2 } from '~/hooks/useComponentsV2';
 import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
 import * as dateTime from '~/shared/components/timestamp/datetime';
 import { PipelineRunKind } from '~/types';
@@ -80,8 +80,8 @@ jest.mock('~/utils/rbac', () => ({
   useAccessReviewForModel: jest.fn(() => [true, true]),
 }));
 
-jest.mock('~/hooks/useComponents', () => ({
-  useComponent: jest.fn(),
+jest.mock('~/hooks/useComponentsV2', () => ({
+  useComponentV2: jest.fn(),
 }));
 
 jest.mock('~/hooks/usePipelineRunsV2', () => ({
@@ -92,7 +92,7 @@ jest.mock('~/hooks/useScanResults', () => ({
   usePLRVulnerabilities: jest.fn(() => ({})),
 }));
 
-const useComponentMock = useComponent as jest.Mock;
+const useComponentMock = useComponentV2 as jest.Mock;
 const useNamespaceMock = mockUseNamespaceHook('test-ns');
 const usePipelineRunsV2Mock = usePipelineRunsV2 as jest.Mock;
 
@@ -112,6 +112,28 @@ const buildPipelineRuns = [
   withBuildLabels(pipelineWithCommits[0]),
   withBuildLabels(pipelineWithCommits[2]),
 ];
+
+const withKonfluxBuildLabels = (
+  plr: PipelineRunKind,
+  version: string,
+  succeeded: boolean,
+): PipelineRunKind =>
+  ({
+    ...plr,
+    metadata: {
+      ...plr.metadata,
+      labels: {
+        ...plr.metadata?.labels,
+        'build.konflux-ci.dev/component': 'sample-component',
+        'pipelines.konflux-ci.dev/type': PipelineRunType.BUILD,
+        'pipelinesascode.tekton.dev/sha': 'commit123',
+      },
+      annotations: { ...plr.metadata?.annotations, 'build.konflux-ci.dev/version': version },
+    },
+    status: {
+      conditions: [{ type: 'Succeeded', status: succeeded ? 'True' : 'False' }],
+    },
+  }) as unknown as PipelineRunKind;
 
 const commits = getCommitsFromPLRs(buildPipelineRuns);
 
@@ -285,6 +307,13 @@ describe('CommitsListViewV2', () => {
   });
 
   it('should show Name/Version search dropdown when versionName is provided', () => {
+    usePipelineRunsV2Mock.mockReturnValue([
+      buildPipelineRuns.map((run) => withKonfluxBuildLabels(run, 'main', true)),
+      true,
+      undefined,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
     renderWithQueryClient(<CommitsListV2 versionName="main" />);
     expect(
       screen
@@ -308,7 +337,7 @@ describe('CommitsListViewV2', () => {
     expect(screen.getByTestId('commits-list-next-page-loading-spinner')).toBeVisible();
   });
 
-  it('should call usePipelineRunsV2 with correct component label selector', () => {
+  it('should call usePipelineRunsV2 with the konflux component selector', () => {
     renderWithQueryClient(<CommitsListV2 />);
 
     expect(usePipelineRunsV2Mock).toHaveBeenCalledWith(
@@ -317,7 +346,7 @@ describe('CommitsListViewV2', () => {
         selector: expect.objectContaining({
           matchExpressions: [
             {
-              key: 'appstudio.openshift.io/component',
+              key: 'build.konflux-ci.dev/component',
               operator: 'In',
               values: ['sample-component'],
             },
@@ -329,23 +358,60 @@ describe('CommitsListViewV2', () => {
     expect(usePipelineRunsV2Mock.mock.calls[0][1]?.selector?.matchLabels).toBeUndefined();
   });
 
-  it('should include version label in selector when versionName is provided', () => {
+  it('should client-filter the version when versionName is provided', () => {
     renderWithQueryClient(<CommitsListV2 versionName="main" />);
 
     expect(usePipelineRunsV2Mock).toHaveBeenCalledWith(
       'test-ns',
       expect.objectContaining({
         selector: expect.objectContaining({
-          matchExpressions: expect.arrayContaining([
+          matchExpressions: [
             {
-              key: PipelineRunLabel.COMPONENT_VERSION,
+              key: 'build.konflux-ci.dev/component',
               operator: 'In',
-              values: ['main'],
+              values: ['sample-component'],
             },
-          ]),
+          ],
         }),
+        filter: expect.stringContaining('build.konflux-ci.dev/version'),
       }),
     );
+    const expressions = usePipelineRunsV2Mock.mock.calls[0][1]?.selector?.matchExpressions ?? [];
+    expect(expressions.some((e) => e.key === 'build.konflux-ci.dev/version')).toBe(false);
+  });
+
+  it('should render commits from konflux-keyed runs', () => {
+    usePipelineRunsV2Mock.mockReturnValue([
+      [withKonfluxBuildLabels(pipelineWithCommits[0], 'main', true)],
+      true,
+      undefined,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
+
+    renderWithQueryClient(<CommitsListV2 />);
+
+    expect(screen.getByText(/test-title/)).toBeInTheDocument();
+  });
+
+  it('should compute commit status only from version-matching runs', () => {
+    usePipelineRunsV2Mock.mockReturnValue([
+      [
+        // inverted on purpose: if the status map were sourced from unfiltered
+        // runs, the v1 failure would leak and the commit would show Failed
+        withKonfluxBuildLabels(pipelineWithCommits[0], 'v1', false),
+        withKonfluxBuildLabels(pipelineWithCommits[0], 'v2', true),
+      ],
+      true,
+      undefined,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
+
+    renderWithQueryClient(<CommitsListV2 versionName="v2" />);
+
+    expect(screen.getByText('Succeeded')).toBeInTheDocument();
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument();
   });
 
   it('should render skeleton while data is not loaded', () => {

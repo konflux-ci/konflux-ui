@@ -6,7 +6,7 @@ import PipelineRunsFilterToolbar from '~/components/Filter/toolbars/PipelineRuns
 import { createFilterObj } from '~/components/Filter/utils/filter-utils';
 import { SESSION_STORAGE_KEYS, TEXT_SEARCH_TYPES } from '~/consts/constants';
 import { PipelineRunType, RUN_STATUS_PRIORITY, runStatus } from '~/consts/pipelinerun';
-import { useComponent } from '~/hooks/useComponents';
+import { useComponentV2 } from '~/hooks/useComponentsV2';
 import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
 import { useSortedResources } from '~/hooks/useSortedResources';
 import { useVisibleColumns } from '~/hooks/useVisibleColumns';
@@ -47,7 +47,7 @@ const CommitsListViewV2: React.FC<React.PropsWithChildren<CommitsListViewPropsV2
   versionName,
 }) => {
   const namespace = useNamespace();
-  const [component, compLoaded, compError] = useComponent(namespace, componentName, true);
+  const [component, compLoaded, compError] = useComponentV2(namespace, componentName, true);
   const { filters: unparsedFilters, setFilters, onClearFilters } = React.useContext(FilterContext);
 
   const [visibleColumns, setVisibleColumns] = useVisibleColumns(
@@ -78,9 +78,7 @@ const CommitsListViewV2: React.FC<React.PropsWithChildren<CommitsListViewPropsV2
 
   const plrQuery = React.useMemo<PipelineRunQuery>(
     () => ({
-      //flip to 'konflux' in KFLUXUI-1938, which is also what makes
-      // these tabs show runs at all, since new-model runs carry konflux labels
-      style: 'legacy',
+      style: 'konflux',
       filters: [
         {
           field: 'component',
@@ -117,7 +115,7 @@ const CommitsListViewV2: React.FC<React.PropsWithChildren<CommitsListViewPropsV2
 
   // Apply the query plan's client-side filters to the merged data
   const clientFilteredRuns = React.useMemo(
-    () => applyPipelineRunClientFilters(pipelineRuns, queryPlan.clientFilters, 'legacy'),
+    () => applyPipelineRunClientFilters(pipelineRuns, queryPlan.clientFilters, 'konflux'),
     [pipelineRuns, queryPlan.clientFilters],
   );
 
@@ -135,9 +133,11 @@ const CommitsListViewV2: React.FC<React.PropsWithChildren<CommitsListViewPropsV2
     [plrLoaded, buildPipelineRuns],
   );
 
+  // statuses must reflect only the runs the query plan kept (e.g. this
+  // version's runs) — a client-filtered-out run must not color a commit
   const commitPipelineRunMap = React.useMemo<Record<string, PipelineRunKind[]>>(
     () =>
-      (pipelineRuns ?? []).reduce(
+      (clientFilteredRuns ?? []).reduce(
         (acc, plr) => {
           const sha = getCommitSha(plr);
           if (sha) {
@@ -150,7 +150,7 @@ const CommitsListViewV2: React.FC<React.PropsWithChildren<CommitsListViewPropsV2
         },
         {} as Record<string, PipelineRunKind[]>,
       ),
-    [pipelineRuns],
+    [clientFilteredRuns],
   );
 
   const commitStatusMap = React.useMemo<Record<string, runStatus>>(

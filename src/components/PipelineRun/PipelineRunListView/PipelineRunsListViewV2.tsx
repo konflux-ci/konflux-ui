@@ -8,7 +8,7 @@ import {
   PipelineRunsFilterState,
 } from '~/components/Filter/utils/pipelineruns-filter-utils';
 import { SESSION_STORAGE_KEYS, TEXT_SEARCH_TYPES } from '~/consts/constants';
-import { useComponent } from '~/hooks/useComponents';
+import { useComponentV2 } from '~/hooks/useComponentsV2';
 import { useVisibleColumns } from '~/hooks/useVisibleColumns';
 import { getErrorState } from '~/shared/utils/error-utils';
 import {
@@ -75,13 +75,11 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
   );
   const [isColumnManagementOpen, setIsColumnManagementOpen] = React.useState(false);
 
-  const [component, compLoaded, compError] = useComponent(namespace, componentName, true);
+  const [component, compLoaded, compError] = useComponentV2(namespace, componentName, true);
 
   const plrQuery = React.useMemo<PipelineRunQuery>(
     () => ({
-      // flip to 'konflux' in KFLUXUI-1938, which is also what makes
-      // these tabs show runs at all, since new-model runs carry konflux labels
-      style: 'legacy',
+      style: 'konflux',
       filters: [
         {
           field: 'component',
@@ -127,19 +125,19 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
 
   // Apply the query plan's client-side filters to the merged data
   const clientFilteredRuns = React.useMemo(
-    () => applyPipelineRunClientFilters(sortedPipelineRuns, queryPlan.clientFilters, 'legacy'),
+    () => applyPipelineRunClientFilters(sortedPipelineRuns, queryPlan.clientFilters, 'konflux'),
     [sortedPipelineRuns, queryPlan.clientFilters],
   );
 
   const statusFilterObj = React.useMemo(
-    () => createFilterObj(sortedPipelineRuns, (plr) => pipelineRunStatus(plr), statuses),
-    [sortedPipelineRuns],
+    () => createFilterObj(clientFilteredRuns, (plr) => pipelineRunStatus(plr), statuses),
+    [clientFilteredRuns],
   );
 
   const typeFilterObj = React.useMemo(
     () =>
       createFilterObj(
-        sortedPipelineRuns,
+        clientFilteredRuns,
         (plr) => getPipelineRunMetadata(plr, 'pipelineType'),
         pipelineRunTypes,
         pipelineRunTypes.reduce(
@@ -150,7 +148,7 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
           {} as Record<string, string>,
         ),
       ),
-    [sortedPipelineRuns],
+    [clientFilteredRuns],
   );
 
   const filteredPLRs = React.useMemo(
@@ -158,15 +156,18 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
     [clientFilteredRuns, filters, componentName],
   );
 
-  // Keep fetching while a filtered view is empty and the server has more pages
-  const fetchingWhileEmpty = isFiltered && filteredPLRs.length === 0 && hasNextPage;
+  // Keep fetching while a filtered view is empty and the server has more pages.
+  // User filters OR route-level client filters (versionName under konflux) can
+  // empty the list — keep paging honestly in both cases (ADR 0001 pagination)
+  const fetchingWhileEmpty =
+    (isFiltered || queryPlan.clientFilters.length > 0) && filteredPLRs.length === 0 && hasNextPage;
   React.useEffect(() => {
     if (plrLoaded && fetchingWhileEmpty && !isFetchingNextPage && getNextPage) {
       getNextPage();
     }
   }, [plrLoaded, fetchingWhileEmpty, isFetchingNextPage, getNextPage]);
 
-  const vulnerabilities = usePLRVulnerabilities(nameFilter ? filteredPLRs : sortedPipelineRuns);
+  const vulnerabilities = usePLRVulnerabilities(nameFilter ? filteredPLRs : clientFilteredRuns);
 
   const EmptyMsg = () => <FilteredEmptyState onClearFilters={() => onClearFilters()} />;
   const NoDataEmptyMsg = () => <PipelineRunEmptyStateV2 />;
@@ -188,7 +189,7 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
 
   return (
     <Flex direction={{ default: 'column' }}>
-      {(isFiltered || sortedPipelineRuns.length > 0) && (
+      {(isFiltered || clientFilteredRuns.length > 0) && (
         <PipelineRunsFilterToolbar
           filters={filters}
           setFilters={setFilters}
@@ -202,7 +203,7 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
       )}
       <Table
         data={filteredPLRs}
-        unfilteredData={sortedPipelineRuns}
+        unfilteredData={clientFilteredRuns}
         EmptyMsg={isFiltered ? EmptyMsg : NoDataEmptyMsg}
         aria-label="Pipeline run List"
         customData={vulnerabilities}

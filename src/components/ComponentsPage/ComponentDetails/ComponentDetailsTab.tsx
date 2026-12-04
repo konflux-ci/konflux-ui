@@ -5,24 +5,24 @@ import ComponentBuildSettings from '~/components/ComponentsPage/ComponentDetails
 import ComponentSourceDetails from '~/components/ComponentsPage/ComponentDetails/ComponentSourceDetails';
 import ComponentSuccessfulBuild from '~/components/ComponentsPage/ComponentDetails/ComponentSuccessfulBuild';
 import { DetailsSection } from '~/components/DetailsPage';
-import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { useComponentV2 } from '~/hooks/useComponentsV2';
 import { useLatestSuccessfulBuildPipelineRunForComponentV2 } from '~/hooks/useLatestPushBuildPipeline';
 import { RouterParams } from '~/routes/utils';
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { ComponentKind } from '~/types';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { getComponentVersion } from '~/utils/version-utils';
 
 const ComponentOverview: React.FC<{ component: ComponentKind }> = ({ component }) => {
   const [pipelineRun, loaded, error] = useLatestSuccessfulBuildPipelineRunForComponentV2(
     component.metadata.namespace,
     component.metadata.name,
+    undefined,
+    'konflux',
   );
   const buildVersion =
-    !error && loaded
-      ? pipelineRun?.metadata.labels?.[PipelineRunLabel.COMPONENT_VERSION]
-      : undefined;
+    !error && loaded ? getPipelineRunMetadata(pipelineRun, 'componentVersion') : undefined;
   const version = buildVersion ? getComponentVersion(component, buildVersion) : undefined;
   return (
     <>
