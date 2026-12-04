@@ -11,6 +11,7 @@ import {
   useComponentBuildStatus,
   BUILD_STATUS_ANNOTATION,
   startNewBuild,
+  triggerVersionPushBuild,
   startNewBuildV2,
   BUILD_REQUEST_ANNOTATION,
   BuildRequest,
@@ -70,6 +71,36 @@ describe('component-utils', () => {
           value: BuildRequest.triggerPACBuild,
         },
       ],
+    });
+  });
+
+  it('requests trigger-push-build for the named version', () => {
+    const component = {
+      metadata: { name: 'human-resources', namespace: 'test-ns' },
+      spec: { source: { versions: [{ name: 'main', revision: 'abc' }] } },
+    } as ComponentKind;
+
+    void triggerVersionPushBuild(component, 'main');
+
+    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
+      model: ComponentModelV2,
+      queryOptions: { name: 'human-resources', ns: 'test-ns' },
+      patches: [{ op: 'add', path: '/spec/actions', value: { 'trigger-push-build': 'main' } }],
+    });
+  });
+
+  it('replaces an existing trigger-push-build action', () => {
+    const component = {
+      metadata: { name: 'human-resources', namespace: 'test-ns' },
+      spec: { actions: { 'trigger-push-build': 'old' } },
+    } as ComponentKind;
+
+    void triggerVersionPushBuild(component, '1.0');
+
+    expect(k8sPatchResourceMock).toHaveBeenCalledWith({
+      model: ComponentModelV2,
+      queryOptions: { name: 'human-resources', ns: 'test-ns' },
+      patches: [{ op: 'add', path: '/spec/actions/trigger-push-build', value: '1.0' }],
     });
   });
 

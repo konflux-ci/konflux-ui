@@ -24,6 +24,18 @@ jest.mock('~/hooks/usePipelineRunsV2', () => ({
 }));
 jest.mock('~/hooks/useTaskRunsV2', () => ({ useTaskRunsForPipelineRuns: () => [[], true] }));
 jest.mock('~/hooks/useScanResults', () => ({ useKarchScanResults: () => [undefined, true] }));
+jest.mock('~/components/PipelineRun/PipelineRunListView/pipelinerun-actions', () => ({
+  usePipelinerunActionsLazy: () => [
+    [
+      { id: 'rerun', label: 'Rerun', cta: jest.fn() },
+      { id: 'stop', label: 'Stop', cta: jest.fn() },
+      { id: 'cancel', label: 'Cancel', cta: jest.fn() },
+      { id: 'view-vulnerabilities', label: 'View vulnerabilities', cta: jest.fn() },
+      { id: 'download', label: 'Download YAML', cta: jest.fn() },
+    ],
+    jest.fn(),
+  ],
+}));
 
 describe('SnapshotPipelineRunsTabV2', () => {
   const params = createUseParamsMock({ groupName: 'my-group', snapshotName: 'my-snapshot' });
@@ -222,15 +234,20 @@ describe('SnapshotPipelineRunsTabV2', () => {
     expect(screen.getByRole('link', { name: 'test-run' })).toBeInTheDocument();
   });
 
-  it('offers only YAML download and leaves pagination to Table', async () => {
+  it('offers the shared row actions and leaves pagination to Table', async () => {
     const user = userEvent.setup();
     jest
       .mocked(usePipelineRunsV2)
       .mockReturnValue([[testRun], true, undefined, jest.fn(), { ...pageInfo, hasNextPage: true }]);
     renderTab();
     await user.click(screen.getAllByRole('button', { name: 'Actions' })[0]);
-    expect(await screen.findByText('Download YAML')).toBeInTheDocument();
-    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      'Rerun',
+      'Stop',
+      'Cancel',
+      'View vulnerabilities',
+      'Download YAML',
+    ]);
     expect(
       screen.queryByRole('button', { name: /Load more pipeline runs/ }),
     ).not.toBeInTheDocument();

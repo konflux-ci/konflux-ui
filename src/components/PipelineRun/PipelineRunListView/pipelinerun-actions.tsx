@@ -5,6 +5,7 @@ import { useTrackAnalyticsEvent } from '~/analytics/hooks';
 import { createDetailsPageActions } from '~/components/DetailsPage/utils';
 import { useViewVulnerabilitiesAction } from '~/components/PipelineRun/PipelineRunListView/useViewVulnerabilitiesAction';
 import { useSnapshot } from '~/hooks/useSnapshots';
+import { logger } from '~/monitoring/logger';
 import { PIPELINE_RUNS_LIST_PATH } from '~/routes/paths';
 import { useNamespace } from '~/shared/providers/Namespace';
 import { downloadYamlAction } from '~/utils/common-utils';
@@ -15,13 +16,14 @@ import {
   runStatus,
 } from '../../../consts/pipelinerun';
 import { useComponent } from '../../../hooks/useComponents';
+import { useComponentV2 } from '../../../hooks/useComponentsV2';
 import { K8sQueryPatchResource, k8sQueryGetResource } from '../../../k8s';
-import { ComponentModel, PipelineRunModel, SnapshotModel } from '../../../models';
+import { ComponentModel, ComponentModelV2, PipelineRunModel, SnapshotModel } from '../../../models';
 import { Action } from '../../../shared/components/action-menu/types';
 import { useLazyActionMenu, composeLazyActions, LazyActionHookResult } from '../../../shared/hooks';
 import { ComponentKind, PipelineRunKind } from '../../../types';
 import { Snapshot } from '../../../types/coreBuildService';
-import { startNewBuild } from '../../../utils/component-utils';
+import { startNewBuild, triggerVersionPushBuild } from '../../../utils/component-utils';
 import { pipelineRunCancel, pipelineRunStop } from '../../../utils/pipeline-actions';
 import { pipelineRunStatus } from '../../../utils/pipeline-utils';
 import { isCancellableStatus } from '../../../utils/plr-status-config';
@@ -30,6 +32,44 @@ import type { Action as DetailsPageAction } from '../../DetailsPage/types';
 
 export const BUILD_REQUEST_LABEL = 'test.appstudio.openshift.io/run';
 const PIPELINE_RUN_CANCELLING_MESSAGE = 'Cannot rerun while the pipeline run is being cancelled';
+const NO_RERUN_ACCESS = "You don't have access to rerun";
+
+const isPullRequestEvent = (eventType?: string): boolean =>
+  eventType === PipelineRunEventType.PULL ||
+  eventType === PipelineRunEventType.MERGE_REQUEST.toLowerCase();
+
+const pipelineRunComponentName = (pipelineRun?: PipelineRunKind): string | undefined =>
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT] ||
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.BUILD_COMPONENT];
+
+const pipelineRunVersionName = (pipelineRun?: PipelineRunKind): string | undefined =>
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT_VERSION] ||
+  pipelineRun?.metadata?.annotations?.[PipelineRunLabel.BUILD_VERSION_ANNOTATION];
+
+const pipelineRunType = (pipelineRun?: PipelineRunKind): string | undefined =>
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] ||
+  pipelineRun?.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE_KONFLUX];
+
+const isRevisedComponent = (component?: ComponentKind | null): boolean =>
+  Boolean(component?.spec?.source?.versions?.length);
+
+const isKonfluxComponent = (component?: ComponentKind | null): boolean =>
+  Boolean(component?.apiVersion?.startsWith(`${ComponentModelV2.apiGroup}/`));
+
+const versionMatches = (component: ComponentKind | null | undefined, version?: string): boolean =>
+  Boolean(version && component?.spec?.source?.versions?.some((item) => item.name === version));
+
+const versionIsCurrent = (component: ComponentKind | null | undefined, version?: string): boolean =>
+  isKonfluxComponent(component)
+    ? versionMatches(component, version)
+    : !isRevisedComponent(component) || versionMatches(component, version);
+
+const requestCurrentSourceBuild = (component: ComponentKind, version?: string) => {
+  if (isKonfluxComponent(component) || isRevisedComponent(component)) {
+    return version ? triggerVersionPushBuild(component, version) : Promise.resolve();
+  }
+  return startNewBuild(component);
+};
 
 // [TODO]: remove this once Snapshot details page is added
 
@@ -75,14 +115,26 @@ export const usePipelinererunAction = (
   const isIntegrationTestsPage = pathname?.includes('integrationtests') ?? false;
   const isSnapshotsPage = pathname?.includes('snapshots') ?? false;
   const namespace = useNamespace();
-  const [canPatchComponent] = useAccessReviewForModel(ComponentModel, 'patch');
+  const [canPatchLegacyComponent] = useAccessReviewForModel(ComponentModel, 'patch');
+  const [canPatchRevisedComponent] = useAccessReviewForModel(ComponentModelV2, 'patch');
+  const canPatchComponent = canPatchLegacyComponent || canPatchRevisedComponent;
   const [canPatchSnapshot] = useAccessReviewForModel(SnapshotModel, 'patch');
   const trackEvent = useTrackAnalyticsEvent();
 
-  const [component, componentLoaded, componentError] = useComponent(
+  const version = pipelineRunVersionName(pipelineRun);
+  const legacyName = pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+  const revisedName = pipelineRun?.metadata?.labels?.[PipelineRunLabel.BUILD_COMPONENT];
+  const [componentV1, componentV1Loaded, componentV1Error] = useComponent(
     namespace,
-    pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT],
+    legacyName ?? '',
   );
+  const [componentV2, componentV2Loaded, componentV2Error] = useComponentV2(
+    namespace,
+    revisedName ?? '',
+  );
+  const component = revisedName ? componentV2 : componentV1;
+  const componentLoaded = revisedName ? componentV2Loaded : componentV1Loaded;
+  const componentError = component ? undefined : revisedName ? componentV2Error : componentV1Error;
 
   const snapShotLabel = pipelineRun?.metadata?.labels?.[PipelineRunLabel.SNAPSHOT];
   const status = pipelineRunStatus(pipelineRun);
@@ -94,7 +146,7 @@ export const usePipelinererunAction = (
       PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL
     ]?.toLowerCase() as PipelineRunEventType,
   );
-  const runType = pipelineRun?.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE];
+  const runType = pipelineRunType(pipelineRun);
 
   const scenario = pipelineRun?.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
   const isCancelling = status === runStatus.Cancelling;
@@ -102,23 +154,18 @@ export const usePipelinererunAction = (
   const eventType = pipelineRun?.metadata?.labels?.[
     PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL
   ]?.toLowerCase() as PipelineRunEventType;
-  const isPR = eventType === PipelineRunEventType.PULL;
-  if (eventType !== PipelineRunEventType.PULL && eventType !== PipelineRunEventType.RETEST) {
-    // eslint-disable-next-line no-console
-    console.warn(`Unknown event type: ${eventType}. Assuming not a PR.`);
+  const isPR = isPullRequestEvent(eventType);
+  if (!isPR && eventType !== PipelineRunEventType.RETEST) {
+    logger.warn(`Unknown event type: ${eventType}. Assuming not a PR.`);
   }
 
   return React.useMemo<RerunActionReturnType>(() => {
-    if (!canPatchComponent || !canPatchSnapshot) {
-      return {
-        ...defaultEmptyAction,
-        disabledTooltip: "You don't have access to rerun",
-      };
-    }
-
     switch (runType) {
       case PipelineRunType.BUILD: {
-        if (!isPushBuildType || !componentLoaded || componentError) {
+        if (!canPatchComponent) {
+          return { ...defaultEmptyAction, disabledTooltip: NO_RERUN_ACCESS };
+        }
+        if (!isPushBuildType || !componentLoaded || componentError || !component) {
           return {
             ...defaultEmptyAction,
             disabledTooltip: isPR
@@ -126,11 +173,17 @@ export const usePipelinererunAction = (
               : 'Rerun of a specific build pipeline is not supported.',
           };
         }
+        if (!versionIsCurrent(component, version)) {
+          return {
+            ...defaultEmptyAction,
+            disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+          };
+        }
 
         return {
           ...defaultEmptyAction,
           cta: () =>
-            startNewBuild(component).then(() => {
+            requestCurrentSourceBuild(component, version).then(() => {
               if (isSnapshotsPage) return;
               navigate(
                 redirectPath ??
@@ -146,6 +199,9 @@ export const usePipelinererunAction = (
       }
 
       case PipelineRunType.TEST: {
+        if (!canPatchSnapshot) {
+          return { ...defaultEmptyAction, disabledTooltip: NO_RERUN_ACCESS };
+        }
         if (!snapshot || !scenario || snapshotError) {
           return {
             ...defaultEmptyAction,
@@ -196,6 +252,7 @@ export const usePipelinererunAction = (
     componentLoaded,
     componentError,
     component,
+    version,
     navigate,
     namespace,
     snapshot,
@@ -262,20 +319,22 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
   const namespace = useNamespace();
   const isIntegrationTestsPage = pathname?.includes('integrationtests') ?? false;
   const isSnapshotsPage = pathname?.includes('snapshots') ?? false;
-  const [canPatchComponent] = useAccessReviewForModel(ComponentModel, 'patch');
+  const [canPatchLegacyComponent] = useAccessReviewForModel(ComponentModel, 'patch');
+  const [canPatchRevisedComponent] = useAccessReviewForModel(ComponentModelV2, 'patch');
+  const canPatchComponent = canPatchLegacyComponent || canPatchRevisedComponent;
   const [canPatchSnapshot] = useAccessReviewForModel(SnapshotModel, 'patch');
-  const canPatchCompSnap = canPatchComponent && canPatchSnapshot;
   const trackEvent = useTrackAnalyticsEvent();
 
   const labels = pipelineRun?.metadata?.labels ?? {};
-  const runType = labels[PipelineRunLabel.PIPELINE_TYPE];
+  const runType = pipelineRunType(pipelineRun);
+  const version = pipelineRunVersionName(pipelineRun);
   const scenario = labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
-  const componentName = labels?.[PipelineRunLabel.COMPONENT];
+  const componentName = pipelineRunComponentName(pipelineRun);
   const snapshotName = labels?.[PipelineRunLabel.SNAPSHOT];
   const applicationName = labels?.[PipelineRunLabel.APPLICATION];
   const eventType = labels?.[PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]?.toLowerCase() as
     PipelineRunEventType | undefined;
-  const isPR = eventType === PipelineRunEventType.PULL;
+  const isPR = isPullRequestEvent(eventType);
   const isPushBuildType =
     eventType === PipelineRunEventType.PUSH || eventType === PipelineRunEventType.INCOMING;
   const status = pipelineRunStatus(pipelineRun);
@@ -288,13 +347,26 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
       let snapshot: Snapshot | null = null;
 
       if (runType === PipelineRunType.BUILD && isPushBuildType && componentName) {
-        try {
-          component = await k8sQueryGetResource<ComponentKind>({
-            model: ComponentModel,
-            queryOptions: { ns: namespace, name: componentName },
-          });
-        } catch {
-          component = null;
+        const revisedName = labels[PipelineRunLabel.BUILD_COMPONENT];
+        const legacyName = labels[PipelineRunLabel.COMPONENT];
+        if (revisedName) {
+          try {
+            component = await k8sQueryGetResource<ComponentKind>({
+              model: ComponentModelV2,
+              queryOptions: { ns: namespace, name: revisedName },
+            });
+          } catch {
+            component = null;
+          }
+        } else if (legacyName) {
+          try {
+            component = await k8sQueryGetResource<ComponentKind>({
+              model: ComponentModel,
+              queryOptions: { ns: namespace, name: legacyName },
+            });
+          } catch {
+            component = null;
+          }
         }
       }
 
@@ -314,20 +386,19 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
     buildActions: (ctx): Action[] => {
       const rerunCtx = ctx as { component: ComponentKind | null; snapshot: Snapshot | null } | null;
 
-      if (!canPatchCompSnap) {
-        return [
-          {
-            id: 'rerun',
-            label: 'Rerun',
-            cta: () => Promise.resolve(),
-            disabled: true,
-            disabledTooltip: "You don't have access to rerun",
-          },
-        ];
-      }
+      const noAccess: Action[] = [
+        {
+          id: 'rerun',
+          label: 'Rerun',
+          cta: () => Promise.resolve(),
+          disabled: true,
+          disabledTooltip: NO_RERUN_ACCESS,
+        },
+      ];
 
       switch (runType) {
         case PipelineRunType.BUILD: {
+          if (!canPatchComponent) return noAccess;
           if (!isPushBuildType || isPR) {
             return [
               {
@@ -352,12 +423,23 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
               },
             ];
           }
+          if (!versionIsCurrent(rerunCtx.component, version)) {
+            return [
+              {
+                id: 'rerun',
+                label: 'Rerun',
+                cta: () => Promise.resolve(),
+                disabled: true,
+                disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+              },
+            ];
+          }
           return [
             {
               id: 'rerun',
               label: 'Rerun',
               cta: () =>
-                startNewBuild(rerunCtx.component).then(() => {
+                requestCurrentSourceBuild(rerunCtx.component, version).then(() => {
                   if (isSnapshotsPage) return;
                   navigate(
                     PIPELINE_RUNS_LIST_PATH.createPath({
@@ -372,6 +454,7 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
           ];
         }
         case PipelineRunType.TEST: {
+          if (!canPatchSnapshot) return noAccess;
           if (!rerunCtx?.snapshot || !scenario) {
             return [
               {
@@ -479,6 +562,7 @@ export const usePipelineRunDetailsPageActions = (
   const navigate = useNavigate();
   const rerun = usePipelinererunAction(pipelineRun, redirectPath);
   const [canPatchPipelineRun] = useAccessReviewForModel(PipelineRunModel, 'patch');
+  const vulnerabilityActions = useViewVulnerabilitiesAction(pipelineRun);
 
   const sharedActions: Action[] = [
     {
@@ -489,6 +573,7 @@ export const usePipelineRunDetailsPageActions = (
       cta: rerun.cta,
     },
     ...buildStopCancelActions(pipelineRun, canPatchPipelineRun),
+    ...vulnerabilityActions,
     ...(pipelineRun ? [downloadYamlAction(pipelineRun)] : []),
   ];
 
