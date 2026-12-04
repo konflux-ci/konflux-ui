@@ -65,6 +65,34 @@ describe('NamespacePipelineRunDetailsView', () => {
     expect(window.location.pathname).toBe('/ns/team/pipelineruns/build-1/logs');
   });
 
+  it.each([DataState.PIPELINE_RUN_QUEUED_PAC, DataState.PIPELINE_RUN_QUEUED_KUEUE])(
+    'shows the Queued title badge for %s',
+    (state) => {
+      const queued = testPipelineRuns[state];
+      // Namespace-scoped runs have no application label — an app-labeled run would redirect
+      // to the application details route before the badge renders.
+      const queuedLabels = { ...queued.metadata.labels };
+      delete queuedLabels[PipelineRunLabel.APPLICATION];
+      jest.mocked(usePipelineRunV2).mockReturnValue([
+        {
+          ...queued,
+          metadata: {
+            ...queued.metadata,
+            name: 'build-1',
+            namespace: 'team',
+            labels: { ...queuedLabels, [PipelineRunLabel.COMPONENT_GROUP]: 'group' },
+          },
+        },
+        true,
+        undefined,
+      ]);
+      renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsView />);
+      const statusLabel = screen.getByText('Queued').closest('.pf-v6-c-label');
+      expect(statusLabel).toBeInTheDocument();
+      expect(statusLabel).toHaveTextContent('Queued');
+    },
+  );
+
   it('does not render breadcrumb navigation without group or component labels', () => {
     jest
       .mocked(usePipelineRunV2)

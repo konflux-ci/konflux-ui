@@ -194,6 +194,21 @@ describe('PipelineRunDetailsView', () => {
     expect(useStatusOnFaviconMock).toHaveBeenCalledWith(runStatus.Succeeded);
   });
 
+  it.each([DataState.PIPELINE_RUN_QUEUED_PAC, DataState.PIPELINE_RUN_QUEUED_KUEUE])(
+    'should render Queued badge in the title for %s',
+    (state) => {
+      mockUsePipelineRunV2.mockReturnValue(
+        mockPipelineRunStates.loaded(testPipelineRuns[state]),
+      );
+
+      routerRenderer(<PipelineRunDetailsView />);
+
+      const statusLabel = screen.getByText('Queued').closest('.pf-v6-c-label');
+      expect(statusLabel).toBeInTheDocument();
+      expect(statusLabel).toHaveTextContent('Queued');
+    },
+  );
+
   it('passes null to useStatusOnFavicon while pipeline run is loading', () => {
     mockUsePipelineRunV2.mockReturnValue(mockPipelineRunStates.loading());
 
