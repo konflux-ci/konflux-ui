@@ -209,7 +209,7 @@ const LogViewer: React.FC<Props> = ({
           addToast({
             variant: 'warning',
             title: 'Log download started with incomplete sections',
-            description: `${parts.join(' and ')} were unavailable. The downloaded file may be incomplete.`,
+            description: `${parts.join(' and ')} ${parts.length > 1 ? 'were' : 'was'} unavailable. The downloaded file may be incomplete.`,
           });
           return;
         }
