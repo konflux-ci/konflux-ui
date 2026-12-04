@@ -1,7 +1,11 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useKubearchiveListResourceQuery } from '~/kubearchive/hooks';
-import { PUSH_BUILD_EVENT_TYPES, PipelineRunLabel } from '../../consts/pipelinerun';
+import {
+  PUSH_BUILD_EVENT_TYPES,
+  PipelineRunLabel,
+  PipelineRunType,
+} from '../../consts/pipelinerun';
 import { useTRPipelineRuns } from '../../hooks/useTektonResults';
 import { ComponentKind } from '../../types';
 import {
@@ -267,5 +271,74 @@ describe('usePACStatesForComponents', () => {
     const results = renderHook(() => usePACStatesForComponents(components)).result.current;
 
     expect(results['my-pending-component']).toBe(PACState.pending);
+  });
+
+  it('builds the semantic selector with application passthrough', () => {
+    useK8sWatchResourceMock.mockReturnValue([[], true]);
+    const components = [
+      {
+        ...createComponent('my-component', ComponentBuildState.enabled),
+        spec: { application: 'test-app', source: { git: { url: 'https://github.com/org/test' } } },
+      } as ComponentKind,
+    ];
+
+    renderHook(() => usePACStatesForComponents(components));
+
+    const selector = useK8sWatchResourceMock.mock.calls[0][0].selector;
+    expect(selector.matchExpressions).toEqual([
+      {
+        key: PipelineRunLabel.PIPELINE_TYPE,
+        operator: 'In',
+        values: [PipelineRunType.BUILD],
+      },
+      {
+        key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+        operator: 'In',
+        values: PUSH_BUILD_EVENT_TYPES,
+      },
+    ]);
+    expect(selector.matchLabels).toEqual({ [PipelineRunLabel.APPLICATION]: 'test-app' });
+  });
+
+  it('uses konflux keys for the pipeline type', () => {
+    useK8sWatchResourceMock.mockReturnValue([[], true]);
+    const components = [
+      {
+        ...createComponent('my-component', ComponentBuildState.enabled),
+        spec: { application: 'test-app', source: { git: { url: 'https://github.com/org/test' } } },
+      } as ComponentKind,
+    ];
+
+    renderHook(() => usePACStatesForComponents(components, 'konflux'));
+
+    const selector = useK8sWatchResourceMock.mock.calls[0][0].selector;
+    expect(selector.matchExpressions).toEqual([
+      { key: 'pipelines.konflux-ci.dev/type', operator: 'In', values: [PipelineRunType.BUILD] },
+      {
+        key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+        operator: 'In',
+        values: PUSH_BUILD_EVENT_TYPES,
+      },
+    ]);
+  });
+
+  it('matches component runs semantically', () => {
+    useK8sWatchResourceMock.mockReturnValue([
+      [
+        {
+          metadata: {
+            name: 'test',
+            creationTimestamp: '2023-07-25T00:00:00Z',
+            labels: { 'build.konflux-ci.dev/component': 'my-ready-component' },
+          },
+        },
+      ],
+      true,
+    ]);
+    const components = [createComponent('my-ready-component', ComponentBuildState.enabled)];
+
+    const results = renderHook(() => usePACStatesForComponents(components)).result.current;
+
+    expect(results['my-ready-component']).toBe(PACState.ready);
   });
 });

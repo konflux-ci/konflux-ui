@@ -51,7 +51,9 @@ describe('useLatestIntegrationTestPipelines', () => {
       if (watchOptions.groupVersionKind.kind === 'Component') {
         return [[], true];
       }
-      pipelineType = watchOptions.selector.matchLabels[PipelineRunLabel.PIPELINE_TYPE];
+      pipelineType = watchOptions.selector.matchExpressions?.find(
+        (e) => e.key === PipelineRunLabel.PIPELINE_TYPE,
+      )?.values?.[0];
       return [[testPipelineRuns[DataState.RUNNING]], true, undefined];
     });
     const { result } = renderHook(() =>
@@ -75,5 +77,47 @@ describe('useLatestIntegrationTestPipelines', () => {
 
     renderHook(() => useLatestIntegrationTestPipelines('test-ns', 'test-pipelinerun', testNames2));
     expect(getNextPageMock).toHaveBeenCalled();
+  });
+
+  it('builds the semantic selector with scenario passthrough', () => {
+    useK8sWatchResourceMock.mockReturnValue([[], true, undefined]);
+
+    renderHook(() => useLatestIntegrationTestPipelines('test-ns', 'test-pipelinerun', testNames));
+
+    const selector = useK8sWatchResourceMock.mock.calls
+      .map((call) => call[0])
+      .find((init) => init?.groupVersionKind?.kind === 'PipelineRun')?.selector;
+    expect(selector.matchLabels).toEqual({
+      [PipelineRunLabel.APPLICATION]: 'test-pipelinerun',
+    });
+    expect(selector.matchExpressions).toEqual([
+      {
+        key: PipelineRunLabel.PIPELINE_TYPE,
+        operator: 'In',
+        values: [PipelineRunType.TEST],
+      },
+      {
+        key: PipelineRunLabel.TEST_SERVICE_SCENARIO,
+        operator: 'In',
+        values: testNames,
+      },
+    ]);
+  });
+
+  it('uses konflux keys for the pipeline type', () => {
+    useK8sWatchResourceMock.mockReturnValue([[], true, undefined]);
+
+    renderHook(() =>
+      useLatestIntegrationTestPipelines('test-ns', 'test-pipelinerun', testNames, 'konflux'),
+    );
+
+    const selector = useK8sWatchResourceMock.mock.calls
+      .map((call) => call[0])
+      .find((init) => init?.groupVersionKind?.kind === 'PipelineRun')?.selector;
+    expect(selector.matchExpressions[0]).toEqual({
+      key: 'pipelines.konflux-ci.dev/type',
+      operator: 'In',
+      values: [PipelineRunType.TEST],
+    });
   });
 });

@@ -1,6 +1,11 @@
 import * as React from 'react';
 import { PipelineRunLabel, PipelineRunType } from '../consts/pipelinerun';
 import { PipelineRunKind } from '../types';
+import {
+  buildPipelineRunListQueryPlan,
+  MetadataStyle,
+  PipelineRunQuery,
+} from '../utils/pipelinerun-metadata';
 import { useComponents } from './useComponents';
 import { usePipelineRunsV2 } from './usePipelineRunsV2';
 
@@ -8,6 +13,7 @@ export const useLatestIntegrationTestPipelines = (
   namespace: string,
   applicationName: string,
   integrationTestNames: string[],
+  style: MetadataStyle = 'legacy',
 ): [PipelineRunKind[], boolean, unknown] => {
   const [foundNames, setFoundNames] = React.useState<string[]>([]);
   const [latestTestPipelines, setLatestTestPipelines] = React.useState<PipelineRunKind[]>([]);
@@ -28,26 +34,29 @@ export const useLatestIntegrationTestPipelines = (
     [integrationTestNames, foundNames],
   );
 
+  const query = React.useMemo<PipelineRunQuery>(
+    () => ({
+      style,
+      filters: [{ field: 'pipelineType', operator: 'in', values: [PipelineRunType.TEST] }],
+    }),
+    [style],
+  );
+
   const [pipelineRuns, pipelineRunsLoaded, plrError, getNextPage] = usePipelineRunsV2(
     !componentsLoaded || !neededNames.length ? null : namespace,
-    React.useMemo(
-      () => ({
-        selector: {
-          matchLabels: {
-            [PipelineRunLabel.APPLICATION]: applicationName,
-            [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.TEST,
+    React.useMemo(() => {
+      const plan = buildPipelineRunListQueryPlan(query, {
+        matchLabels: { [PipelineRunLabel.APPLICATION]: applicationName },
+        matchExpressions: [
+          {
+            key: PipelineRunLabel.TEST_SERVICE_SCENARIO,
+            operator: 'In',
+            values: neededNames,
           },
-          matchExpressions: [
-            {
-              key: PipelineRunLabel.TEST_SERVICE_SCENARIO,
-              operator: 'In',
-              values: neededNames,
-            },
-          ],
-        },
-      }),
-      [applicationName, neededNames],
-    ),
+        ],
+      });
+      return { selector: plan.selector, filter: plan.tektonResultsFilter };
+    }, [query, applicationName, neededNames]),
   );
 
   React.useEffect(() => {
