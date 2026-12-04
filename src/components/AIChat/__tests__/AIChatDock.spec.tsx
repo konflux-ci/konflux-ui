@@ -3,22 +3,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AIChatDock from '~/components/AIChat/AIChatDock';
 
-const mockUseAIChatInit = jest.fn();
-const mockUseAIChatSend = jest.fn();
-const mockUseInProgress = jest.fn();
+const mockUseAIChatSession = jest.fn();
 const mockAIChatFooter = jest.fn();
 
-jest.mock('@redhat-cloud-services/ai-react-state', () => ({
-  AIStateProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useInProgress: () => mockUseInProgress(),
-}));
-
-jest.mock('~/components/AIChat/hooks/useAIChatInit', () => ({
-  useAIChatInit: () => mockUseAIChatInit(),
-}));
-
-jest.mock('~/components/AIChat/hooks/useAIChatSend', () => ({
-  useAIChatSend: () => mockUseAIChatSend(),
+jest.mock('~/components/AIChat/AIChatSessionContext', () => ({
+  useAIChatSession: () => mockUseAIChatSession(),
 }));
 
 jest.mock('~/components/AIChat/components/AIChatToggle', () => ({
@@ -54,21 +43,28 @@ describe('AIChatDock', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseInProgress.mockReturnValue(false);
-    mockUseAIChatSend.mockReturnValue({
-      sendError: undefined,
+    mockUseAIChatSession.mockReturnValue({
+      isInitializing: false,
+      isSendDisabled: false,
+      retryInit,
       clearSendError,
       sendMessage: jest.fn(),
     });
   });
 
+  it('renders the toggle inside the AI Chat landmark', () => {
+    render(<AIChatDock />);
+
+    const landmark = screen.getByRole('complementary', { name: 'AI Chat' });
+
+    expect(landmark.tagName).toBe('ASIDE');
+    expect(landmark).not.toHaveAttribute('role');
+    expect(landmark.parentElement).toBe(document.body);
+    expect(landmark).toContainElement(screen.getByRole('button', { name: 'Toggle chat' }));
+  });
+
   it('does not retry initialization when opening a healthy chat panel', async () => {
     const user = userEvent.setup();
-    mockUseAIChatInit.mockReturnValue({
-      initError: undefined,
-      isInitializing: false,
-      retryInit,
-    });
 
     render(<AIChatDock />);
     await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
@@ -79,7 +75,8 @@ describe('AIChatDock', () => {
 
   it('retries initialization when opening after an initialization error', async () => {
     const user = userEvent.setup();
-    mockUseAIChatInit.mockReturnValue({
+    mockUseAIChatSession.mockReturnValue({
+      clearSendError,
       initError: 'Initialization failed',
       isInitializing: false,
       retryInit,
@@ -92,12 +89,8 @@ describe('AIChatDock', () => {
   });
 
   it('allows sending after a send error when initialization is healthy', () => {
-    mockUseAIChatInit.mockReturnValue({
-      initError: undefined,
-      isInitializing: false,
-      retryInit,
-    });
-    mockUseAIChatSend.mockReturnValue({
+    mockUseAIChatSession.mockReturnValue({
+      isSendDisabled: false,
       sendError: 'Sending failed',
       clearSendError,
       sendMessage: jest.fn(),

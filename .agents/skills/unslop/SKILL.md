@@ -1,13 +1,15 @@
 ---
 name: unslop
-description: Cleans generated or verbose Konflux UI code while authoring changes. Removes comments that restate code, impossible defensive checks, one-caller helpers, vague names, speculative abstractions, duplicate logic, and custom styles replaceable by PatternFly or shared components. Use while writing or editing code.
+description: Cleans up generated or verbose Konflux UI code while preserving caller behavior. Use when writing or editing code, or making a final pass over your own diff for redundant comments, helpers, logic, or styles.
 ---
 
 # Konflux UI Unslop
 
+## Overview
+
 Clean up newly written or modified Konflux UI code before requesting review. Preserve behavior and project conventions. This is an authoring-time skill, not a PR review dimension.
 
-## When to use
+## When to Use
 
 - While generating or editing Konflux UI code.
 - After finishing a feature, bug fix, refactor, or test change.
@@ -63,9 +65,24 @@ Name the exact replacement before changing custom styling. If there is no equiva
 2. Read the required and targeted guidelines.
 3. Identify concrete cleanup candidates and exclude unrelated code.
 4. Apply only behavior-preserving cleanups. If a candidate changes behavior or a public contract, leave it for a separate task.
-5. Re-read the full diff and changed files.
-6. Run checks relevant to the touched files. Use `docs/guidelines/single-file-verification.md` for file-scoped lint and type checks, and run targeted tests when a related test exists.
-7. If rendered UI behavior could have changed, inspect the affected component or route.
+
+## Common Rationalizations
+
+| Rationale                                | What to check                                                                                                                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| “The shared helper does the same thing.” | Compare its defaults with the existing call site.                                                                                                                                                                        |
+| “The signature already documents this.”  | Check what a caller could learn from the comment alone. Keep those details at the declaration using the [TSDoc guideline](../../../docs/guidelines/hooks-and-data-fetching.md#documenting-exported-hooks-and-utilities). |
+
+## Red Flags
+
+- A filtering change introduces `textMatch` with its default trimming even though callers can search for literal leading or trailing spaces.
+- A removed `@returns` block was the only place a caller could learn that a legacy null input yields an empty list.
+
+## Verification
+
+- [ ] Re-read the full diff and changed files.
+- [ ] Run checks relevant to the touched files. Use `docs/guidelines/single-file-verification.md` for file-scoped lint and type checks, and run targeted tests when a related test exists.
+- [ ] If rendered UI behavior could have changed, inspect the affected component or route.
 
 ## Output
 

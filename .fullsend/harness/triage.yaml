@@ -1,5 +1,5 @@
 # .fullsend/harness/triage.yaml
-base: https://raw.githubusercontent.com/fullsend-ai/agents/27399d0707897bb705e544588df8ecccfc8f9b43/harness/triage.yaml#sha256=4ac80dccd7199c183e730e41a236e934ea8ae0d353032e741dc8558b988a0380 # v0.50.0
+base: https://raw.githubusercontent.com/fullsend-ai/agents/ea29de9bb8b1729b04c0597b48a5c7aae62deb71/harness/triage.yaml#sha256=ce30d5eea5c13c7cf33a7feffa9342d33cb918d485d0587c1030e04766884a0d # v0.57.1
 
 trigger: >
   event.entity.kind == "work_item"
