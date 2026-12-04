@@ -238,7 +238,7 @@ export class DetailsTab {
   }
 
   static waitForPLRAndDownloadAllLogs(
-    timeoutDuration: number = 1800000, // 30 minutes
+    timeoutDuration?: number,
     allTaskLogs = true,
     expectedStatus = 'Succeeded',
   ) {
