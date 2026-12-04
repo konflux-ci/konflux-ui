@@ -32,7 +32,7 @@ export const AppRoot: React.FC = () => {
   }, [isActive]);
 
   return (
-    <>
+    <AIChatGate>
       <KonfluxBanner />
       <Page
         sidebar={<AppSideBar isOpen={isSideBarOpen} />}
@@ -54,7 +54,6 @@ export const AppRoot: React.FC = () => {
           <Outlet />
         </SidePanelHost>
       </Page>
-      <AIChatGate />
-    </>
+    </AIChatGate>
   );
 };

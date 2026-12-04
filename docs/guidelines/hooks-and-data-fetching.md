@@ -189,12 +189,27 @@ type SecretEditSensitiveContextValue = {
 
 Consumers use `useOptionalSecretEditSensitive()` to access the context, and `useAreSecretSensitiveFieldsHidden()` to conditionally render reveal/hide UI.
 
+### Documenting exported hooks and utilities
+
+Write TSDoc above the exported declaration. Use `@param name - description` to explain each input and any default that affects the caller. For a non-void result, use a single [`@returns` block](https://tsdoc.org/pages/tags/returns/) to explain how to interpret the value. For tuples, pair each label with its type in the TypeScript signature and explain each position in order in the comment.
+
 ### Building Custom Hooks
 
 Every domain hook wrapping `useK8sWatchResource` follows a consistent pattern:
 
 ```ts
-export const useMyResources = (namespace: string): [MyKind[], boolean, unknown] => {
+/**
+ * Lists resources that are not pending deletion.
+ *
+ * @param namespace - Kubernetes namespace to list resources from.
+ * @returns A tuple with the following entries in order:
+ * - `resources` contains the matching resources, or an empty list before data arrives.
+ * - `loaded` is false during the initial fetch. It is true even if the fetch failed.
+ * - `error` holds the fetch error on failure. Check it before showing an empty state.
+ */
+export const useMyResources = (
+  namespace: string,
+): [resources: MyKind[], loaded: boolean, error: unknown] => {
   const { data, isLoading, error } = useK8sWatchResource<MyKind[]>(
     { groupVersionKind: MyGroupVersionKind, namespace, isList: true },
     MyModel,

@@ -106,6 +106,7 @@ runs:
         JOB_TYPE: ${{ inputs.job-type }}
       run: |
         : Build konflux-ui image
+        unset GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN
         ./pr_check.sh build
       shell: bash
 

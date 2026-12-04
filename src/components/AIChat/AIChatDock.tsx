@@ -1,59 +1,65 @@
 import * as React from 'react';
-import { AIStateProvider, useInProgress } from '@redhat-cloud-services/ai-react-state';
+import { useAIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import { AIChatFooter } from '~/components/AIChat/components/AIChatFooter';
-import { AIChatHeader } from '~/components/AIChat/components/AIChatHeader';
 import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageList';
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
-import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
-import { useAIChatSend } from '~/components/AIChat/hooks/useAIChatSend';
-import { getLightspeedClient } from '~/lightspeed/lightspeedClient';
+import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
+import { Portal } from '~/shared/components/Portal';
 import { useToggle } from '~/shared/hooks/useToggle';
 
 import '@patternfly/chatbot/dist/css/main.css';
 import './AIChat.scss';
 
-const AIChatDockContent: React.FC = () => {
+const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
-  const { initError, isInitializing, retryInit } = useAIChatInit();
-  const { sendError, clearSendError, sendMessage } = useAIChatSend();
-  const isInProgress = useInProgress();
+  const session = useAIChatSession();
 
-  const handleToggle = React.useCallback(() => {
+  if (!session) return null;
+
+  const handleToggle = () => {
     if (!isVisible) {
-      clearSendError();
-      if (initError) {
-        retryInit();
+      session.clearSendError();
+      if (session.initError) {
+        session.retryInit();
       }
     }
     toggle();
-  }, [clearSendError, initError, isVisible, retryInit, toggle]);
+  };
 
-  const chatError = sendError ?? initError;
-  const isSendDisabled = isInProgress || !!initError || isInitializing;
+  const hideChat = () => {
+    if (isVisible) {
+      toggle();
+    }
+  };
+
+  const isHistoryEnabled = !session.isInitializing && !session.initError;
 
   return (
-    <div className="ai-chat" data-test="ai-chat-dock">
-      <AIChatToggle isVisible={isVisible} onToggle={handleToggle} />
-      <AIChatPanel isVisible={isVisible}>
-        <AIChatHeader onClose={toggle} />
-        <AIChatMessageList isInitializing={isInitializing} chatError={chatError} />
-        <AIChatFooter
-          isSendDisabled={isSendDisabled}
-          onSend={(message) => {
-            void sendMessage(message);
-          }}
-        />
-      </AIChatPanel>
-    </div>
+    <Portal>
+      <aside aria-label="AI Chat" className="ai-chat" data-test="ai-chat-dock">
+        <AIChatToggle isVisible={isVisible} onToggle={handleToggle} />
+        <AIChatPanel isVisible={isVisible}>
+          <AIChatHistoryDrawer
+            isHistoryEnabled={isHistoryEnabled}
+            isChatVisible={isVisible}
+            onCloseChat={hideChat}
+          >
+            <AIChatMessageList
+              isInitializing={session.isInitializing}
+              chatError={session.sendError ?? session.initError}
+            />
+            <AIChatFooter
+              isSendDisabled={session.isSendDisabled}
+              onSend={(message) => {
+                void session.sendMessage(message);
+              }}
+            />
+          </AIChatHistoryDrawer>
+        </AIChatPanel>
+      </aside>
+    </Portal>
   );
 };
-
-/** PatternFly chatbot dock backed by the Red Hat AI state provider. */
-const AIChatDock: React.FC = () => (
-  <AIStateProvider client={getLightspeedClient()}>
-    <AIChatDockContent />
-  </AIStateProvider>
-);
 
 export default AIChatDock;
