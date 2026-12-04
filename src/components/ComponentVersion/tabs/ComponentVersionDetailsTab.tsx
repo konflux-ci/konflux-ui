@@ -22,6 +22,7 @@ const VersionOverview: React.FC<{ component: ComponentKind; version: ComponentVe
     component.metadata.namespace,
     component.metadata.name,
     version.name,
+    'konflux',
   );
   return (
     <>

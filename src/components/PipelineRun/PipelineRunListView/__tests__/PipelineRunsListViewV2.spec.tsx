@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { FilterContext, FilterContextProvider } from '~/components/Filter/generic/FilterContext';
 import { TEXT_SEARCH_TYPES } from '~/consts/constants';
 import { PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
-import { useComponent } from '~/hooks/useComponents';
+import { useComponentV2 } from '~/hooks/useComponentsV2';
 import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
 import { PipelineRunKind, PipelineRunStatus } from '~/types';
 import { mockUseNamespaceHook } from '~/unit-test-utils/mock-namespace';
@@ -79,8 +79,8 @@ jest.mock('~/utils/rbac', () => ({
   useAccessReviewForModel: jest.fn(() => [true, true]),
 }));
 
-jest.mock('~/hooks/useComponents', () => ({
-  useComponent: jest.fn(),
+jest.mock('~/hooks/useComponentsV2', () => ({
+  useComponentV2: jest.fn(),
 }));
 
 jest.mock('~/hooks/usePipelineRunsV2', () => ({
@@ -102,7 +102,7 @@ jest.mock('~/hooks/useScanResults', () => ({
   usePLRVulnerabilities: jest.fn(() => ({ vulnerabilities: {}, fetchedPipelineRuns: [] })),
 }));
 
-const useComponentMock = useComponent as jest.Mock;
+const useComponentMock = useComponentV2 as jest.Mock;
 const usePipelineRunsV2Mock = usePipelineRunsV2 as jest.Mock;
 
 const pipelineRuns: PipelineRunKind[] = [
@@ -216,6 +216,14 @@ const TestedComponentV2 = ({ versionName }: { versionName?: string }) => (
     <PipelineRunsListViewV2 componentName="sample-component" versionName={versionName} />
   </FilterContextProvider>
 );
+
+const withKonfluxVersion = (run: PipelineRunKind, version: string): PipelineRunKind => ({
+  ...run,
+  metadata: {
+    ...run.metadata,
+    annotations: { ...(run.metadata?.annotations ?? {}), 'build.konflux-ci.dev/version': version },
+  },
+});
 
 describe('PipelineRunsListViewV2', () => {
   mockUseNamespaceHook('test-ns');
@@ -332,6 +340,13 @@ describe('PipelineRunsListViewV2', () => {
   });
 
   it('should show Name/Version search dropdown when versionName is provided', () => {
+    usePipelineRunsV2Mock.mockReturnValue([
+      pipelineRuns.map((run) => withKonfluxVersion(run, 'main')),
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
     renderWithQueryClient(<TestedComponentV2 versionName="main" />);
     expect(
       screen
@@ -353,7 +368,7 @@ describe('PipelineRunsListViewV2', () => {
     expect(screen.getByLabelText('Loading more pipeline runs')).toBeInTheDocument();
   });
 
-  it('should call usePipelineRunsV2 with correct selector including component label', () => {
+  it('should call usePipelineRunsV2 with the konflux component selector', () => {
     renderWithQueryClient(<TestedComponentV2 />);
     expect(usePipelineRunsV2Mock).toHaveBeenCalledWith(
       'test-ns',
@@ -361,7 +376,7 @@ describe('PipelineRunsListViewV2', () => {
         selector: expect.objectContaining({
           matchExpressions: [
             {
-              key: 'appstudio.openshift.io/component',
+              key: 'build.konflux-ci.dev/component',
               operator: 'In',
               values: ['sample-component'],
             },
@@ -372,23 +387,158 @@ describe('PipelineRunsListViewV2', () => {
     expect(usePipelineRunsV2Mock.mock.calls[0][1]?.selector?.matchLabels).toBeUndefined();
   });
 
-  it('should include component version label in selector when versionName is provided', () => {
+  it('should client-filter the version when versionName is provided', () => {
     renderWithQueryClient(<TestedComponentV2 versionName="main" />);
     expect(usePipelineRunsV2Mock).toHaveBeenCalledWith(
       'test-ns',
       expect.objectContaining({
         selector: expect.objectContaining({
-          matchExpressions: expect.arrayContaining([
+          matchExpressions: [
             {
-              key: PipelineRunLabel.COMPONENT_VERSION,
+              key: 'build.konflux-ci.dev/component',
               operator: 'In',
-              values: ['main'],
+              values: ['sample-component'],
             },
-          ]),
+          ],
           filterByCreationTimestampAfter: '2022-01-01T00:00:00Z',
         }),
+        filter: expect.stringContaining('build.konflux-ci.dev/version'),
       }),
     );
+    const expressions = usePipelineRunsV2Mock.mock.calls[0][1]?.selector?.matchExpressions ?? [];
+    expect(expressions.some((e) => e.key === 'build.konflux-ci.dev/version')).toBe(false);
+  });
+
+  it('should exclude runs of other versions in a version-scoped view', async () => {
+    const v1Run = {
+      ...pipelineRuns[0],
+      metadata: {
+        ...pipelineRuns[0].metadata,
+        name: 'other-version-run',
+        uid: 'uid-v1',
+        labels: { 'build.konflux-ci.dev/component': 'sample-component' },
+        annotations: { 'build.konflux-ci.dev/version': 'v1' },
+      },
+    } as PipelineRunKind;
+    const v2Run = {
+      ...pipelineRuns[0],
+      metadata: {
+        ...pipelineRuns[0].metadata,
+        name: 'matching-version-run',
+        uid: 'uid-v2',
+        labels: { 'build.konflux-ci.dev/component': 'sample-component' },
+        annotations: { 'build.konflux-ci.dev/version': 'v2' },
+      },
+    } as PipelineRunKind;
+    usePipelineRunsV2Mock.mockReturnValue([
+      [v1Run, v2Run],
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
+
+    renderWithQueryClient(<TestedComponentV2 versionName="v2" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('matching-version-run')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('other-version-run')).not.toBeInTheDocument();
+  });
+
+  it('should hide the toolbar when the client-filtered list is empty', () => {
+    const v1Run = {
+      ...pipelineRuns[0],
+      metadata: {
+        ...pipelineRuns[0].metadata,
+        name: 'other-version-run',
+        uid: 'uid-v1',
+        labels: { 'build.konflux-ci.dev/component': 'sample-component' },
+        annotations: { 'build.konflux-ci.dev/version': 'v1' },
+      },
+    } as PipelineRunKind;
+    usePipelineRunsV2Mock.mockReturnValue([
+      [v1Run],
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
+
+    renderWithQueryClient(<TestedComponentV2 versionName="v2" />);
+    expect(screen.queryByPlaceholderText('Filter by name...')).not.toBeInTheDocument();
+
+    const v2Run = {
+      ...v1Run,
+      metadata: {
+        ...v1Run.metadata,
+        name: 'matching-version-run',
+        uid: 'uid-v2',
+        annotations: { 'build.konflux-ci.dev/version': 'v2' },
+      },
+    } as PipelineRunKind;
+    usePipelineRunsV2Mock.mockReturnValue([
+      [v2Run],
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
+    renderWithQueryClient(<TestedComponentV2 versionName="v2" />);
+    expect(screen.getByPlaceholderText('Filter by name...')).toBeInTheDocument();
+  });
+
+  it('should show loading while scanning for version-matching runs', () => {
+    const v1Run = {
+      ...pipelineRuns[0],
+      metadata: {
+        ...pipelineRuns[0].metadata,
+        name: 'other-version-run',
+        uid: 'uid-v1',
+        labels: { 'build.konflux-ci.dev/component': 'sample-component' },
+        annotations: { 'build.konflux-ci.dev/version': 'v1' },
+      },
+    } as PipelineRunKind;
+    usePipelineRunsV2Mock.mockReturnValue([
+      [v1Run],
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+
+    renderWithQueryClient(<TestedComponentV2 versionName="v2" />);
+
+    expect(screen.getByTestId('data-table-skeleton')).toBeInTheDocument();
+  });
+
+  it('should prefer the konflux version annotation over the legacy label', async () => {
+    const run = {
+      ...pipelineRuns[0],
+      metadata: {
+        ...pipelineRuns[0].metadata,
+        name: 'dual-keyed-run',
+        uid: 'uid-dual',
+        labels: {
+          'build.konflux-ci.dev/component': 'sample-component',
+          [PipelineRunLabel.COMPONENT_VERSION]: 'old',
+        },
+        annotations: { 'build.konflux-ci.dev/version': 'v2' },
+      },
+    } as PipelineRunKind;
+    usePipelineRunsV2Mock.mockReturnValue([
+      [run],
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
+
+    renderWithQueryClient(<TestedComponentV2 versionName="v2" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('dual-keyed-run')).toBeInTheDocument();
+    });
   });
 
   it('should fetch the next page while filtered-empty', () => {
@@ -580,7 +730,20 @@ describe('PipelineRunsListViewV2', () => {
   it('should filter by version using search dropdown on fixed-version pages', async () => {
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
+    usePipelineRunsV2Mock.mockReturnValue([
+      pipelineRuns.map((run) => withKonfluxVersion(run, 'main')),
+      true,
+      null,
+      jest.fn(),
+      { isFetchingNextPage: false, hasNextPage: false },
+    ]);
     const view = renderWithQueryClient(<TestedComponentV2 versionName="main" />);
+
+    // both runs pass the route version filter (annotation 'main') — visible before searching
+    await waitFor(() => {
+      expect(screen.getByText('basic-node-js-first')).toBeInTheDocument();
+      expect(screen.getByText('basic-node-js-second')).toBeInTheDocument();
+    });
 
     const nameSearchToggle = screen
       .getAllByRole('button', { name: TEXT_SEARCH_TYPES.NAME })
@@ -599,8 +762,8 @@ describe('PipelineRunsListViewV2', () => {
     view.rerender(<TestedComponentV2 versionName="main" />);
 
     await waitFor(() => {
-      expect(screen.queryByText('basic-node-js-second')).toBeInTheDocument();
       expect(screen.queryByText('basic-node-js-first')).not.toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-second')).not.toBeInTheDocument();
     });
   });
 });
