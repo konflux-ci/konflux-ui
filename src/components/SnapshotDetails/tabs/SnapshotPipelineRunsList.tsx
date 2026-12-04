@@ -91,7 +91,7 @@ const SnapshotPipelineRunsList: React.FC<React.PropsWithChildren<SnapshotPipelin
   );
 
   const filteredPLRs: PipelineRunKind[] = React.useMemo(
-    () => filterPipelineRuns(snapshotPipelineRuns, filters, customFilter),
+    () => filterPipelineRuns(snapshotPipelineRuns, filters, customFilter, undefined, 'legacy'),
     [snapshotPipelineRuns, filters, customFilter],
   );
 

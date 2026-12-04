@@ -116,6 +116,7 @@ const CommitsPipelineRunTab: React.FC = () => {
         getRowId={(row) => row.metadata?.uid ?? row.metadata?.name ?? ''}
         aria-label="Commit pipeline runs"
         columnStateKey={COLUMN_STATE_KEY}
+        meta={{ pipelineRunMetadataStyle: 'konflux' } as const}
         enableSorting
       />
     </TableContainer>
