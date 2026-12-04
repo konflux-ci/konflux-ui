@@ -9,6 +9,12 @@ import {
   getPACProvision,
   SAMPLE_ANNOTATION,
 } from '../utils/component-utils';
+import {
+  buildPipelineRunListQueryPlan,
+  getPipelineRunMetadata,
+  MetadataStyle,
+  PipelineRunQuery,
+} from '../utils/pipelinerun-metadata';
 import { useApplicationPipelineGitHubApp } from './useApplicationPipelineGitHubApp';
 import { useApplication } from './useApplications';
 import { PACState } from './usePACState';
@@ -53,7 +59,10 @@ const getInitialPacStates = (components: ComponentKind[]): PacStatesForComponent
     return acc;
   }, {} as PacStatesForComponents);
 
-const usePACStatesForComponents = (components: ComponentKind[]): PacStatesForComponents => {
+const usePACStatesForComponents = (
+  components: ComponentKind[],
+  style: MetadataStyle = 'legacy',
+): PacStatesForComponents => {
   const [componentPacStates, setComponentPacStates] = React.useState<PacStatesForComponents>(
     getInitialPacStates(components),
   );
@@ -76,27 +85,30 @@ const usePACStatesForComponents = (components: ComponentKind[]): PacStatesForCom
     [componentPacStates, components],
   );
 
+  const query = React.useMemo<PipelineRunQuery>(
+    () => ({
+      style,
+      filters: [{ field: 'pipelineType', operator: 'in', values: [PipelineRunType.BUILD] }],
+    }),
+    [style],
+  );
+
   const [pipelineBuildRuns, pipelineBuildRunsLoaded, , getNextPage] = usePipelineRunsV2(
     applicationLoaded ? namespace : null,
-    React.useMemo(
-      () => ({
-        selector: {
-          filterByCreationTimestampAfter: application?.metadata?.creationTimestamp,
-          matchLabels: {
-            [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD,
-            [PipelineRunLabel.APPLICATION]: applicationName,
+    React.useMemo(() => {
+      const plan = buildPipelineRunListQueryPlan(query, {
+        filterByCreationTimestampAfter: application?.metadata?.creationTimestamp,
+        matchLabels: { [PipelineRunLabel.APPLICATION]: applicationName },
+        matchExpressions: [
+          {
+            key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+            operator: 'In',
+            values: PUSH_BUILD_EVENT_TYPES,
           },
-          matchExpressions: [
-            {
-              key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
-              operator: 'In',
-              values: PUSH_BUILD_EVENT_TYPES,
-            },
-          ],
-        },
-      }),
-      [applicationName, application],
-    ),
+        ],
+      });
+      return { selector: plan.selector, filter: plan.tektonResultsFilter };
+    }, [query, application, applicationName]),
   );
 
   React.useEffect(() => {
@@ -111,7 +123,7 @@ const usePACStatesForComponents = (components: ComponentKind[]): PacStatesForCom
 
         const runsForComponent = pipelineBuildRuns?.filter(
           (p) =>
-            p.metadata.labels?.[PipelineRunLabel.COMPONENT] === componentName &&
+            getPipelineRunMetadata(p, 'component', style) === componentName &&
             (configurationTime
               ? new Date(p.metadata.creationTimestamp) > new Date(configurationTime)
               : true),
@@ -139,7 +151,15 @@ const usePACStatesForComponents = (components: ComponentKind[]): PacStatesForCom
         getNextPage();
       }
     }
-  }, [components, getNextPage, neededNames, pipelineBuildRuns, pipelineBuildRunsLoaded, prBotName]);
+  }, [
+    components,
+    getNextPage,
+    neededNames,
+    pipelineBuildRuns,
+    pipelineBuildRunsLoaded,
+    prBotName,
+    style,
+  ]);
 
   return componentPacStates;
 };
