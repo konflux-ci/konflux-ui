@@ -4,14 +4,14 @@ import { ResourceSource } from '~/types/k8s';
 import { TaskRunKind } from '../../../../types';
 import { PodKind } from '../../types';
 import Logs from './Logs';
-import { getRenderContainers } from './logs-utils';
+import { type DownloadAllLogsResult, getRenderContainers } from './logs-utils';
 
 type MultiStreamLogsProps = {
   resource: PodKind;
   taskRun: TaskRunKind | null;
   resourceName: string;
   downloadAllLabel?: string;
-  onDownloadAll?: () => Promise<Error>;
+  onDownloadAll?: () => Promise<DownloadAllLogsResult>;
   source?: ResourceSource;
 };
 

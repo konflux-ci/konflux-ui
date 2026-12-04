@@ -3,6 +3,7 @@ import { Bullseye, Button, Spinner, Content, ContentVariants } from '@patternfly
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { TaskRunKind } from '~/types';
 import { WatchK8sResource } from '~/types/k8s';
+import type { DownloadAllLogsResult } from './logs-utils';
 
 const K8sAndKarchLogsWrapper = React.lazy(
   () => import('./K8sAndKarchLogsWrapper' /* webpackChunkName: "kubearchive-logs" */),
@@ -44,7 +45,7 @@ class LoadErrorBoundary extends React.Component<
 type LogsWrapperComponentProps = {
   taskRun: TaskRunKind;
   downloadAllLabel?: string;
-  onDownloadAll?: () => Promise<Error>;
+  onDownloadAll?: () => Promise<DownloadAllLogsResult>;
   resource: WatchK8sResource;
 };
 
