@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { VersionOnboardingState } from '~/utils/version-onboarding-utils';
-import { LABEL_VISUALS } from '../VersionOnboardingLabel';
+import {
+  VERSION_ONBOARDING_STATUS_REGISTRY,
+  VersionOnboardingState,
+} from '~/utils/version-onboarding-utils';
 import VersionOnboardingStatusLegend from '../VersionOnboardingStatusLegend';
 
 describe('VersionOnboardingStatusLegend', () => {
@@ -18,7 +20,9 @@ describe('VersionOnboardingStatusLegend', () => {
     await user.click(screen.getByRole('button', { name: 'Version onboarding statuses explained' }));
 
     Object.values(VersionOnboardingState).forEach((state) => {
-      expect(screen.getByText(LABEL_VISUALS[state].text)).toBeInTheDocument();
+      expect(
+        screen.getByText(VERSION_ONBOARDING_STATUS_REGISTRY.getLabel(state)),
+      ).toBeInTheDocument();
     });
     expect(screen.getByText(/fully onboarded/)).toBeInTheDocument();
     expect(screen.getByText(/could not confirm the config PR was merged/)).toBeInTheDocument();

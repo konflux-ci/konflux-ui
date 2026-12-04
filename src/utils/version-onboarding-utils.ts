@@ -1,6 +1,7 @@
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { K8sQueryPatchResource } from '~/k8s';
 import { ComponentModelV2 } from '~/models';
+import { createStatusRegistry } from '~/shared/utils/status-registry';
 import {
   ComponentCreatePipelineConfiguration,
   ComponentKind,
@@ -37,51 +38,147 @@ const isVersionRequestedForConfigPr = (
     createConfig.version === versionName ||
     (createConfig.versions ?? []).includes(versionName));
 
+type VersionOnboardingInput = {
+  component: ComponentKind | undefined | null;
+  versionName: string | undefined;
+  hasMergedPushBuild: boolean;
+};
+
+type VersionOnboardingContext = {
+  versionStatus: ComponentVersionStatus | undefined;
+  createConfig: ComponentCreatePipelineConfiguration | undefined;
+  prUrl: string | undefined;
+};
+
+const resolveVersionOnboardingContext = ({
+  component,
+  versionName,
+}: VersionOnboardingInput): VersionOnboardingContext => {
+  const versionStatus = component?.status?.versions?.find((v) => v.name === versionName);
+  return {
+    versionStatus,
+    createConfig: component?.spec?.actions?.['create-pipeline-configuration-pr'],
+    prUrl: versionStatus?.['configuration-merge-url'],
+  };
+};
+
 /**
- * Derives the user-facing onboarding state for one Component version.
+ * Version onboarding status registry. Array position = predicate evaluation order
+ * (first match wins); `weight` = display sort order (lower = more prominent).
  *
- * `hasMergedPushBuild` must be computed by the caller (a push-type build PipelineRun for this
- * component+version, triggered by a non-bot actor, after the version's onboarding-time) -- this
- * function stays framework-free and only combines signals it's given.
- *
- * `hasMergedPushBuild` can only prove a PR was merged, never that it was closed
- * unmerged -- that state (PrClosedWithoutMerge) and PrStateUnknown have no local-data proxy today
- * and are never returned.
+ * `hasMergedPushBuild` is computed by the caller (a push-type build PipelineRun for this
+ * component+version, triggered by a non-bot actor, after the version's onboarding-time).
+ * It can only prove a PR was merged, never that it was closed unmerged -- PrClosedWithoutMerge
+ * and PrStateUnknown have no local-data proxy today and are never derived (see KFLUXUI-1935).
+ */
+export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
+  VersionOnboardingState,
+  VersionOnboardingInput,
+  VersionOnboardingContext
+>()({
+  createContext: resolveVersionOnboardingContext,
+  statuses: [
+    {
+      status: VersionOnboardingState.StatusUnavailable,
+      match: (v, ctx) =>
+        !v.component ||
+        !v.versionName ||
+        (!!ctx.versionStatus &&
+          ctx.versionStatus['onboarding-status'] !== 'failed' &&
+          ctx.versionStatus['onboarding-status'] !== 'succeeded'),
+      category: 'neutral',
+      label: 'Status unavailable',
+      weight: 90,
+    },
+    {
+      status: VersionOnboardingState.ConfigPrRequested,
+      match: (v, ctx) =>
+        !ctx.versionStatus && isVersionRequestedForConfigPr(ctx.createConfig, v.versionName),
+      category: 'info',
+      label: 'Config PR requested',
+      weight: 30,
+    },
+    {
+      status: VersionOnboardingState.PendingOnboarding,
+      match: (v, ctx) =>
+        !ctx.versionStatus && !isVersionRequestedForConfigPr(ctx.createConfig, v.versionName),
+      category: 'info',
+      label: 'Pending onboarding',
+      weight: 40,
+    },
+    {
+      status: VersionOnboardingState.SetupFailed,
+      match: (_v, ctx) => ctx.versionStatus?.['onboarding-status'] === 'failed',
+      category: 'danger',
+      label: 'Setup failed',
+      reason: (_v, ctx) => ctx.versionStatus?.message,
+      weight: 50,
+    },
+    {
+      status: VersionOnboardingState.Onboarded,
+      match: (v, ctx) =>
+        ctx.versionStatus?.['onboarding-status'] === 'succeeded' &&
+        !!ctx.prUrl &&
+        v.hasMergedPushBuild,
+      category: 'success',
+      label: 'Onboarded',
+      weight: 10,
+    },
+    {
+      status: VersionOnboardingState.AwaitingPrMerge,
+      match: (_v, ctx) => ctx.versionStatus?.['onboarding-status'] === 'succeeded' && !!ctx.prUrl,
+      category: 'info',
+      label: 'Awaiting PR merge',
+      weight: 20,
+    },
+    {
+      status: VersionOnboardingState.ConfigurationNotVerified,
+      match: (_v, ctx) => ctx.versionStatus?.['onboarding-status'] === 'succeeded' && !ctx.prUrl,
+      category: 'neutral',
+      label: 'Configuration not verified',
+      weight: 70,
+    },
+    {
+      status: VersionOnboardingState.PrClosedWithoutMerge,
+      match: () => false,
+      category: 'warning',
+      label: 'PR closed without merge',
+      weight: 60,
+    },
+    {
+      status: VersionOnboardingState.PrStateUnknown,
+      match: () => false,
+      category: 'neutral',
+      label: 'PR state unknown',
+      weight: 80,
+    },
+  ],
+});
+
+/**
+ * Derives the user-facing onboarding state for one Component version via
+ * VERSION_ONBOARDING_STATUS_REGISTRY; see its doc comment for the state model.
  */
 export const getVersionOnboardingState = (
   component: ComponentKind | undefined | null,
   versionName: string | undefined,
   hasMergedPushBuild: boolean,
 ): VersionOnboardingInfo => {
-  if (!component || !versionName) {
-    return { state: VersionOnboardingState.StatusUnavailable };
+  const input: VersionOnboardingInput = { component, versionName, hasMergedPushBuild };
+  const state = VERSION_ONBOARDING_STATUS_REGISTRY.deriveStatus(input);
+  const message = VERSION_ONBOARDING_STATUS_REGISTRY.getReason(input);
+  const { prUrl } = resolveVersionOnboardingContext(input);
+
+  if (state === VersionOnboardingState.SetupFailed) {
+    return { state, prUrl, message };
   }
-
-  const versionStatus = component.status?.versions?.find((v) => v.name === versionName);
-  const createConfig = component.spec?.actions?.['create-pipeline-configuration-pr'];
-
-  if (!versionStatus) {
-    return isVersionRequestedForConfigPr(createConfig, versionName)
-      ? { state: VersionOnboardingState.ConfigPrRequested }
-      : { state: VersionOnboardingState.PendingOnboarding };
+  if (
+    state === VersionOnboardingState.AwaitingPrMerge ||
+    state === VersionOnboardingState.Onboarded
+  ) {
+    return { state, prUrl };
   }
-
-  const prUrl = versionStatus['configuration-merge-url'];
-
-  if (versionStatus['onboarding-status'] === 'failed') {
-    return { state: VersionOnboardingState.SetupFailed, prUrl, message: versionStatus.message };
-  }
-
-  if (versionStatus['onboarding-status'] === 'succeeded') {
-    if (!prUrl) {
-      return { state: VersionOnboardingState.ConfigurationNotVerified };
-    }
-    return hasMergedPushBuild
-      ? { state: VersionOnboardingState.Onboarded, prUrl }
-      : { state: VersionOnboardingState.AwaitingPrMerge, prUrl };
-  }
-
-  return { state: VersionOnboardingState.StatusUnavailable };
+  return { state };
 };
 
 // component-v2's generated PipelineRuns carry the version under V2_COMPONENT_VERSION -- usually as
