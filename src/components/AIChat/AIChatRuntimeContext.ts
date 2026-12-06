@@ -4,6 +4,7 @@ export type AIChatRuntime = {
   isNavigating: boolean;
   tryAcquireNavigation: () => boolean;
   releaseNavigation: () => void;
+  deleteConversation: (id: string) => Promise<void>;
 };
 
 export const AIChatRuntimeContext = createContext<AIChatRuntime | null>(null);

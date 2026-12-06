@@ -6,6 +6,8 @@ import {
 } from '@redhat-cloud-services/ai-react-state';
 import { AIChatRuntimeContext, type AIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
 import type { AIChatSession } from '~/components/AIChat/AIChatSessionContext';
+import { KONFLUX_AI_DELETED_CHAT_RECOVERY } from '~/components/AIChat/const';
+import { useDeleteConversation } from '~/components/AIChat/history/useDeleteConversation';
 import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
 import { useAIChatSend } from '~/components/AIChat/hooks/useAIChatSend';
 import { getLightspeedClient } from '~/lightspeed/lightspeedClient';
@@ -37,23 +39,40 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
     setIsNavigating(false);
   }, []);
 
-  const runtime = React.useMemo<AIChatRuntime>(
-    () => ({ isNavigating, tryAcquireNavigation, releaseNavigation }),
-    [isNavigating, tryAcquireNavigation, releaseNavigation],
-  );
+  const { deleteConversation, deletedConversationId } = useDeleteConversation({
+    tryAcquireNavigation,
+    releaseNavigation,
+  });
+  const activeConversationDeleted =
+    deletedConversationId !== undefined && activeConversation?.id === deletedConversationId;
 
   const isConversationLocked = Boolean(activeConversation?.locked);
   const isSendDisabled =
-    isInitializing || !!initError || isInProgress || isNavigating || isConversationLocked;
+    isInitializing ||
+    !!initError ||
+    isInProgress ||
+    isNavigating ||
+    isConversationLocked ||
+    activeConversationDeleted;
   const isSendDisabledRef = React.useRef(isSendDisabled);
   isSendDisabledRef.current = isSendDisabled;
+
+  const runtime = React.useMemo<AIChatRuntime>(
+    () => ({
+      isNavigating,
+      tryAcquireNavigation,
+      releaseNavigation,
+      deleteConversation,
+    }),
+    [isNavigating, tryAcquireNavigation, releaseNavigation, deleteConversation],
+  );
 
   const session = React.useMemo<AIChatSession>(
     () => ({
       isInitializing,
       initError,
       retryInit,
-      sendError,
+      sendError: activeConversationDeleted ? KONFLUX_AI_DELETED_CHAT_RECOVERY : sendError,
       clearSendError,
       isSendDisabled,
       sendMessage: async (message) => {
@@ -70,6 +89,7 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
       },
     }),
     [
+      activeConversationDeleted,
       clearSendError,
       getState,
       initError,
