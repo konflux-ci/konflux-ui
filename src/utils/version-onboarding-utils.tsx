@@ -1,6 +1,12 @@
+import { CheckCircleIcon } from '@patternfly/react-icons/dist/esm/icons/check-circle-icon';
+import { ExclamationCircleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-circle-icon';
+import { ExclamationTriangleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
+import { RhUiPendingIcon } from '@patternfly/react-icons/dist/esm/icons/rh-ui-pending-icon';
+import { RhUiSyncIcon } from '@patternfly/react-icons/dist/esm/icons/rh-ui-sync-icon';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { K8sQueryPatchResource } from '~/k8s';
 import { ComponentModelV2 } from '~/models';
+import { createStatusComponents } from '~/shared/components/StatusRegistry/StatusRegistryComponents';
 import { createStatusRegistry } from '~/shared/utils/status-registry';
 import {
   ComponentCreatePipelineConfiguration,
@@ -62,6 +68,15 @@ const resolveVersionOnboardingContext = ({
   };
 };
 
+const warningIconColor = 'var(--pf-t--global--color--status--warning--default)';
+const successIconColor = 'var(--pf-t--global--color--status--success--default)';
+const dangerIconColor = 'var(--pf-t--global--color--status--danger--default)';
+const orangeIconColor = 'var(--pf-t--global--color--nonstatus--orange--clicked)';
+const blackIconColor = 'var(--pf-t--global--icon--color--nonstatus--on-gray--default)';
+
+const syncIcon = <RhUiSyncIcon style={{ color: orangeIconColor }} />;
+const pendingIcon = <RhUiPendingIcon style={{ color: blackIconColor }} />;
+
 /**
  * Version onboarding status registry. Array position = predicate evaluation order
  * (first match wins); `weight` = display sort order (lower = more prominent).
@@ -88,6 +103,8 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
           ctx.versionStatus['onboarding-status'] !== 'succeeded'),
       category: 'neutral',
       label: 'Status unavailable',
+      icon: pendingIcon,
+      description: 'The onboarding status could not be loaded for this version.',
       weight: 90,
     },
     {
@@ -96,6 +113,8 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
         !ctx.versionStatus && isVersionRequestedForConfigPr(ctx.createConfig, v.versionName),
       category: 'info',
       label: 'Config PR requested',
+      icon: syncIcon,
+      description: 'A config PR has been requested for this version and is being prepared.',
       weight: 30,
     },
     {
@@ -104,6 +123,9 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
         !ctx.versionStatus && !isVersionRequestedForConfigPr(ctx.createConfig, v.versionName),
       category: 'info',
       label: 'Pending onboarding',
+      icon: syncIcon,
+      description:
+        'No onboarding has happened yet for this version. Request a config PR to start setting it up.',
       weight: 40,
     },
     {
@@ -111,6 +133,8 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
       match: (_v, ctx) => ctx.versionStatus?.['onboarding-status'] === 'failed',
       category: 'danger',
       label: 'Setup failed',
+      icon: <ExclamationCircleIcon style={{ color: dangerIconColor }} />,
+      description: 'Onboarding failed. The label includes additional error details.',
       reason: (_v, ctx) => ctx.versionStatus?.message,
       weight: 50,
     },
@@ -122,6 +146,8 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
         v.hasMergedPushBuild,
       category: 'success',
       label: 'Onboarded',
+      icon: <CheckCircleIcon style={{ color: successIconColor }} />,
+      description: 'The config PR was merged and this version is fully onboarded.',
       weight: 10,
     },
     {
@@ -129,6 +155,9 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
       match: (_v, ctx) => ctx.versionStatus?.['onboarding-status'] === 'succeeded' && !!ctx.prUrl,
       category: 'info',
       label: 'Awaiting PR merge',
+      icon: syncIcon,
+      description:
+        'We could not confirm the config PR was merged. If it is still open, merge it to finish onboarding this version.',
       weight: 20,
     },
     {
@@ -136,6 +165,9 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
       match: (_v, ctx) => ctx.versionStatus?.['onboarding-status'] === 'succeeded' && !ctx.prUrl,
       category: 'neutral',
       label: 'Configuration not verified',
+      icon: pendingIcon,
+      description:
+        'Onboarding finished without creating a config PR, so no pipeline configuration was verified for this version.',
       weight: 70,
     },
     {
@@ -143,6 +175,8 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
       match: () => false,
       category: 'warning',
       label: 'PR closed without merge',
+      icon: <ExclamationTriangleIcon style={{ color: warningIconColor }} />,
+      description: 'The config PR was closed without being merged. Request a new one to retry.',
       weight: 60,
     },
     {
@@ -150,10 +184,16 @@ export const VERSION_ONBOARDING_STATUS_REGISTRY = createStatusRegistry<
       match: () => false,
       category: 'neutral',
       label: 'PR state unknown',
+      icon: pendingIcon,
+      description: "The state of this version's config PR could not be determined.",
       weight: 80,
     },
   ],
 });
+
+export const VersionOnboardingStatusComponents = createStatusComponents(
+  VERSION_ONBOARDING_STATUS_REGISTRY,
+);
 
 /**
  * Derives the user-facing onboarding state for one Component version via

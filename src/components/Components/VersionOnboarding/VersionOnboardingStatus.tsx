@@ -1,27 +1,15 @@
 import * as React from 'react';
-import { Flex, FlexItem, Tooltip } from '@patternfly/react-core';
+import { Flex, FlexItem } from '@patternfly/react-core';
 import ExternalLink from '~/shared/components/links/ExternalLink';
-import { VersionOnboardingInfo, VersionOnboardingState } from '~/utils/version-onboarding-utils';
-import VersionOnboardingLabel from './VersionOnboardingLabel';
+import {
+  VersionOnboardingInfo,
+  VersionOnboardingState,
+  VersionOnboardingStatusComponents,
+} from '~/utils/version-onboarding-utils';
 
 type VersionOnboardingStatusProps = {
   info: VersionOnboardingInfo;
   versionName?: string;
-};
-
-const VersionOnboardingLabelWithTooltip: React.FC<{
-  state: VersionOnboardingState;
-  message?: string;
-}> = ({ state, message }) => {
-  return message ? (
-    <Tooltip content={message}>
-      <span tabIndex={0}>
-        <VersionOnboardingLabel state={state} />
-      </span>
-    </Tooltip>
-  ) : (
-    <VersionOnboardingLabel state={state} />
-  );
 };
 
 const VersionOnboardingStatus: React.FC<VersionOnboardingStatusProps> = ({ info, versionName }) => {
@@ -31,7 +19,10 @@ const VersionOnboardingStatus: React.FC<VersionOnboardingStatusProps> = ({ info,
   return (
     <Flex>
       <FlexItem>
-        <VersionOnboardingLabelWithTooltip state={state} message={message} />
+        <VersionOnboardingStatusComponents.StatusIconWithTextLabel
+          status={state}
+          tooltip={message}
+        />
       </FlexItem>
       <FlexItem>
         {prUrl && (

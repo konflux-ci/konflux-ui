@@ -26,5 +26,12 @@ describe('VersionOnboardingStatusLegend', () => {
     });
     expect(screen.getByText(/fully onboarded/)).toBeInTheDocument();
     expect(screen.getByText(/could not confirm the config PR was merged/)).toBeInTheDocument();
+    expect(screen.getByText('Onboarded').closest('.pf-v6-c-label')).toHaveClass('pf-m-green');
+    expect(screen.getByText('Onboarded').closest('.pf-v6-c-label')).toHaveClass('pf-m-outline');
+    // grey is PatternFly's default label color, so a neutral state carries no color modifier
+    const neutral = screen.getByText('Status unavailable').closest('.pf-v6-c-label');
+    ['pf-m-green', 'pf-m-blue', 'pf-m-yellow', 'pf-m-red', 'pf-m-orange'].forEach((cls) => {
+      expect(neutral).not.toHaveClass(cls);
+    });
   });
 });

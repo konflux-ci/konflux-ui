@@ -2,8 +2,11 @@ import * as React from 'react';
 import { Flex, FlexItem, Popover, PopoverPosition } from '@patternfly/react-core';
 import { HelpIcon } from '@patternfly/react-icons/dist/esm/icons/help-icon';
 import AnalyticsButton from '~/components/AnalyticsButton/AnalyticsButton';
-import { VersionOnboardingState } from '~/utils/version-onboarding-utils';
-import VersionOnboardingLabel, { LABEL_VISUALS } from './VersionOnboardingLabel';
+import {
+  VERSION_ONBOARDING_STATUS_REGISTRY,
+  VersionOnboardingState,
+  VersionOnboardingStatusComponents,
+} from '~/utils/version-onboarding-utils';
 
 const VersionOnboardingStatusLegend: React.FC = () => (
   <Popover
@@ -17,9 +20,9 @@ const VersionOnboardingStatusLegend: React.FC = () => (
           <FlexItem key={state}>
             <Flex direction={{ default: 'row' }} spaceItems={{ default: 'spaceItemsSm' }}>
               <FlexItem>
-                <VersionOnboardingLabel state={state} />
+                <VersionOnboardingStatusComponents.StatusIconWithTextLabel status={state} />
               </FlexItem>
-              <FlexItem>{LABEL_VISUALS[state].description}</FlexItem>
+              <FlexItem>{VERSION_ONBOARDING_STATUS_REGISTRY.getDescription(state)}</FlexItem>
             </Flex>
           </FlexItem>
         ))}
