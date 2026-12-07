@@ -79,14 +79,25 @@ describe('pipelinerun-metadata', () => {
       });
       expect(plan).toEqual({
         selectors: [
-          {
-            matchExpressions: [
-              { key: 'build.konflux-ci.dev/component', operator: 'In', values: ['api'] },
-            ],
-          },
+          // single-value in-filters emit matchLabels (Equals), not In expressions
+          { matchLabels: { 'build.konflux-ci.dev/component': 'api' } },
         ],
         clientFilters: [{ field: 'componentVersion', operator: 'in', values: ['v1'] }],
       });
+    });
+
+    it('should use In expressions for multi-value in-filters', () => {
+      const plan = toPipelineRunK8sQueryPlan({
+        style: 'legacy',
+        filters: [{ field: 'component', operator: 'in', values: ['api', 'web'] }],
+      });
+      expect(plan.selectors).toEqual([
+        {
+          matchExpressions: [
+            { key: PipelineRunLabel.COMPONENT, operator: 'In', values: ['api', 'web'] },
+          ],
+        },
+      ]);
     });
 
     it('should use legacy keys for legacy style', () => {
@@ -99,10 +110,10 @@ describe('pipelinerun-metadata', () => {
       });
       expect(plan.selectors).toEqual([
         {
-          matchExpressions: [
-            { key: PipelineRunLabel.COMPONENT, operator: 'In', values: ['api'] },
-            { key: PipelineRunLabel.COMPONENT_VERSION, operator: 'In', values: ['v1'] },
-          ],
+          matchLabels: {
+            [PipelineRunLabel.COMPONENT]: 'api',
+            [PipelineRunLabel.COMPONENT_VERSION]: 'v1',
+          },
         },
       ]);
       expect(plan.clientFilters).toEqual([]);
@@ -126,16 +137,10 @@ describe('pipelinerun-metadata', () => {
         ],
       });
       expect(plan.selectors).toEqual([
+        { matchLabels: { 'build.konflux-ci.dev/component': 'api' } },
         {
-          matchExpressions: [
-            { key: 'build.konflux-ci.dev/component', operator: 'In', values: ['api'] },
-          ],
-        },
-        {
-          matchExpressions: [
-            { key: PipelineRunLabel.COMPONENT, operator: 'In', values: ['api'] },
-            { key: 'build.konflux-ci.dev/component', operator: 'DoesNotExist' },
-          ],
+          matchLabels: { [PipelineRunLabel.COMPONENT]: 'api' },
+          matchExpressions: [{ key: 'build.konflux-ci.dev/component', operator: 'DoesNotExist' }],
         },
       ]);
       expect(plan.clientFilters).toEqual([
@@ -218,6 +223,14 @@ describe('pipelinerun-metadata', () => {
           `(!data.metadata.labels.contains("build.konflux-ci.dev/component") && ` +
           `data.metadata.labels["${PipelineRunLabel.COMPONENT}"] == "a\\"b\\\\c"))`,
       );
+      expect(plan.clientFilters).toEqual([]);
+    });
+
+    it('should escape line breaks in CEL values', () => {
+      const plan = toPipelineRunTektonResultsFilter({
+        filters: [{ field: 'component', operator: 'in', values: ['a\nb\rc'] }],
+      });
+      expect(plan.cel).toContain('== "a\\nb\\rc"');
       expect(plan.clientFilters).toEqual([]);
     });
 
