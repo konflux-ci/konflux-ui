@@ -420,4 +420,69 @@ describe('pipelinerun-metadata', () => {
       ).toThrow(/Mixed queries are not supported/);
     });
   });
+
+  describe('inferPipelineRunMetadataStyle', () => {
+    it('should infer konflux when the field itself carries a konflux binding', () => {
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ labels: { 'build.konflux-ci.dev/component': 'api' } }),
+          'component',
+        ),
+      ).toBe('konflux');
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ labels: { 'pipelines.konflux-ci.dev/type': 'build' } }),
+          'pipelineType',
+        ),
+      ).toBe('konflux');
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ annotations: { 'build.konflux-ci.dev/version': 'v1' } }),
+          'componentVersion',
+        ),
+      ).toBe('konflux');
+    });
+
+    it('should infer legacy for a field whose konflux binding is absent (split-key runs)', () => {
+      // a transition run can carry a new key for one field and a legacy key
+      // for another (ADR 0001 §5) — the style must follow the queried field
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ labels: { 'pipelines.konflux-ci.dev/type': 'build' } }),
+          'component',
+        ),
+      ).toBe('legacy');
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ labels: { 'build.konflux-ci.dev/component': 'api' } }),
+          'pipelineType',
+        ),
+      ).toBe('legacy');
+    });
+
+    it('should infer konflux for dual-labelled runs', () => {
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({
+            labels: {
+              [PipelineRunLabel.COMPONENT]: 'api',
+              'build.konflux-ci.dev/component': 'api',
+            },
+          }),
+          'component',
+        ),
+      ).toBe('konflux');
+    });
+
+    it('should infer legacy for legacy-only and undefined runs', () => {
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'api' } }),
+          'component',
+        ),
+      ).toBe('legacy');
+      expect(inferPipelineRunMetadataStyle(undefined, 'component')).toBe('legacy');
+      expect(inferPipelineRunMetadataStyle(createRun({}), 'component')).toBe('legacy');
+    });
+  });
 });

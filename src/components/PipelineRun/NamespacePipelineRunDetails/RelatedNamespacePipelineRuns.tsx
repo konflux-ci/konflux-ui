@@ -5,22 +5,36 @@ import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
 import { PipelineRunKind } from '~/types';
 import { getCommitSha } from '~/utils/commits-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
+import {
+  buildPipelineRunListQueryPlan,
+  getPipelineRunMetadata,
+  inferPipelineRunMetadataStyle,
+} from '~/utils/pipelinerun-metadata';
 
 const RelatedNamespacePipelineRuns = ({ pipelineRun }: { pipelineRun: PipelineRunKind }) => {
   const labels = pipelineRun.metadata.labels;
   const groupName = labels?.[PipelineRunLabel.COMPONENT_GROUP];
-  const componentName = labels?.[PipelineRunLabel.COMPONENT];
+  const componentName = getPipelineRunMetadata(pipelineRun, 'component');
   const commit = getCommitSha(pipelineRun);
   const enabled = !!commit && !!(groupName || componentName);
+
+  const componentPlan =
+    !groupName && componentName
+      ? buildPipelineRunListQueryPlan(
+          {
+            style: inferPipelineRunMetadataStyle(pipelineRun, 'component'),
+            filters: [{ field: 'component', operator: 'in', values: [componentName] }],
+          },
+          { filterByCommit: commit },
+        )
+      : undefined;
   const [runs, loaded, error, getNextPage, { hasNextPage, isFetchingNextPage }] = usePipelineRunsV2(
     enabled ? pipelineRun.metadata.namespace : null,
     {
-      selector: {
-        matchLabels: groupName
-          ? { [PipelineRunLabel.COMPONENT_GROUP]: groupName }
-          : { [PipelineRunLabel.COMPONENT]: componentName },
-        filterByCommit: commit,
-      },
+      selector: groupName
+        ? { matchLabels: { [PipelineRunLabel.COMPONENT_GROUP]: groupName }, filterByCommit: commit }
+        : componentPlan?.selector,
+      filter: componentPlan?.tektonResultsFilter,
     },
   );
   if (!enabled) return <>-</>;

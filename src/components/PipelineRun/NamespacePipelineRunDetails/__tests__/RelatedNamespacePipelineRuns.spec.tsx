@@ -94,7 +94,49 @@ describe('RelatedNamespacePipelineRuns', () => {
         matchLabels: { [PipelineRunLabel.COMPONENT]: 'api' },
         filterByCommit: 'test-sha',
       },
+      filter: expect.stringContaining(PipelineRunLabel.COMPONENT),
     });
+  });
+
+  it('uses the legacy component key for split-key transition runs', () => {
+    const splitKeyRun = {
+      ...run,
+      metadata: {
+        ...run.metadata,
+        labels: {
+          [PipelineRunLabel.COMPONENT]: 'api',
+          'pipelines.konflux-ci.dev/type': 'build',
+          [PipelineRunLabel.COMMIT_LABEL]: 'sha',
+        },
+      },
+    };
+    renderWithQueryClientAndRouter(<RelatedNamespacePipelineRuns pipelineRun={splitKeyRun} />);
+    expect(usePipelineRunsV2).toHaveBeenCalledWith('team', {
+      selector: {
+        matchLabels: { [PipelineRunLabel.COMPONENT]: 'api' },
+        filterByCommit: 'sha',
+      },
+      filter: expect.stringContaining(PipelineRunLabel.COMPONENT),
+    });
+  });
+
+  it('scopes related runs by the konflux component', () => {
+    const konfluxRun = {
+      ...run,
+      metadata: {
+        ...run.metadata,
+        labels: { 'build.konflux-ci.dev/component': 'api', [PipelineRunLabel.COMMIT_LABEL]: 'sha' },
+      },
+    };
+    renderWithQueryClientAndRouter(<RelatedNamespacePipelineRuns pipelineRun={konfluxRun} />);
+    expect(usePipelineRunsV2).toHaveBeenCalledWith('team', {
+      selector: {
+        matchLabels: { 'build.konflux-ci.dev/component': 'api' },
+        filterByCommit: 'sha',
+      },
+      filter: expect.stringContaining('build.konflux-ci.dev/component'),
+    });
+    expect(screen.getByRole('button', { name: '0 pipeline runs' })).toBeInTheDocument();
   });
 
   it.each([

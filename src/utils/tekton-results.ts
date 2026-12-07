@@ -1,5 +1,6 @@
 import { curry } from 'lodash-es';
 import { PipelineRunLabel } from '../consts/pipelinerun';
+import { pipelineRunMetadataSchema } from '../consts/pipelinerun-metadata';
 import { commonFetchJSON, commonFetchText } from '../k8s';
 import { PipelineRunModel, TaskRunModel } from '../models';
 import { PipelineRunKindV1Beta1, TaskRunKindV1Beta1 } from '../types';
@@ -123,9 +124,9 @@ export const commitSearchFilter = (searchTerm: string): string => {
     CONTAINS(`data.metadata.labels["${PipelineRunLabel.TEST_SERVICE_COMMIT}"]`, term),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`, term),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_SHA_TITLE_ANNOTATION}"]`, term),
-    CONTAINS(`data.metadata.labels["${PipelineRunLabel.V2_COMPONENT}"]`, term),
+    CONTAINS(`data.metadata.labels["${pipelineRunMetadataSchema.component.konflux.key}"]`, term),
     // The konflux component label takes precedence; match the legacy label only without it.
-    `(!("${PipelineRunLabel.V2_COMPONENT}" in data.metadata.labels) && ${CONTAINS(
+    `(!("${pipelineRunMetadataSchema.component.konflux.key}" in data.metadata.labels) && ${CONTAINS(
       `data.metadata.labels["${PipelineRunLabel.COMPONENT}"]`,
       term,
     )})`,

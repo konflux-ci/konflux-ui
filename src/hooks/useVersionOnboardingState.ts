@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { PUSH_BUILD_EVENT_TYPES, PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
 import { ComponentKind } from '~/types';
+import { buildPipelineRunListQueryPlan, PipelineRunQuery } from '~/utils/pipelinerun-metadata';
 import {
   getVersionOnboardingState,
   hasMergedPushBuildForVersion,
@@ -30,28 +31,35 @@ export const useVersionOnboardingState = (
 
   const { name: prBotName } = useApplicationPipelineGitHubApp();
 
-  // TODO - KFLUXUI-1935: once the resource-scoped metadata work lands, we should query
-  // PipelineRuns through it instead of building label selectors by hand here.
+  const onboardingRunsQuery = React.useMemo<PipelineRunQuery>(
+    () => ({
+      style: 'konflux',
+      filters: [
+        { field: 'pipelineType', operator: 'in', values: [PipelineRunType.BUILD] },
+        { field: 'component', operator: 'in', values: [component?.metadata?.name ?? ''] },
+      ],
+    }),
+    [component?.metadata?.name],
+  );
+  const onboardingRunsPlan = React.useMemo(
+    () =>
+      buildPipelineRunListQueryPlan(onboardingRunsQuery, {
+        matchExpressions: [
+          {
+            key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+            operator: 'In',
+            values: PUSH_BUILD_EVENT_TYPES,
+          },
+        ],
+      }),
+    [onboardingRunsQuery],
+  );
   const [pipelineRuns, pipelineRunsLoaded, pipelineRunsError] = usePipelineRunsV2(
     onboardingStatusNeedsMergeCheck ? (component?.metadata?.namespace ?? null) : null,
-    React.useMemo(
-      () => ({
-        selector: {
-          matchLabels: {
-            [PipelineRunLabel.V2_PIPELINE_TYPE]: PipelineRunType.BUILD,
-            [PipelineRunLabel.V2_COMPONENT]: component?.metadata?.name,
-          },
-          matchExpressions: [
-            {
-              key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
-              operator: 'In',
-              values: PUSH_BUILD_EVENT_TYPES,
-            },
-          ],
-        },
-      }),
-      [component?.metadata?.name],
-    ),
+    {
+      selector: onboardingRunsPlan.selector,
+      filter: onboardingRunsPlan.tektonResultsFilter,
+    },
   );
 
   const hasMergedPushBuild = React.useMemo(

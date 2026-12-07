@@ -34,8 +34,11 @@ const mockPipelineRun = (versionName: string, creationTimestamp = '2026-01-02T00
     metadata: {
       name: `${versionName}-build`,
       creationTimestamp,
-      labels: { [PipelineRunLabel.V2_COMPONENT_VERSION]: versionName },
-      annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human' },
+      labels: {},
+      annotations: {
+        [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human',
+        'build.konflux-ci.dev/version': versionName,
+      },
     },
   }) as unknown as PipelineRunKind;
 
