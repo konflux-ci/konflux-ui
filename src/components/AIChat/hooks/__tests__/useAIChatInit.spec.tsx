@@ -1,20 +1,21 @@
 import * as React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AIClientError } from '@redhat-cloud-services/ai-client-common';
+import { LightspeedClientError } from '@redhat-cloud-services/lightspeed-client';
 import {
   KONFLUX_AI_ERROR_PERMISSION,
+  KONFLUX_AI_ERROR_QUOTA,
   KONFLUX_AI_ERROR_UNAVAILABLE,
-} from '~/components/AIChat/const';
+} from '~/components/AIChat/chat-errors';
 import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
 
-const mockUseIsInitializing = jest.fn();
+const mockSubscribe = jest.fn(() => jest.fn());
 const mockInit = jest.fn();
-const mockGetState = jest.fn(() => ({ init: mockInit }));
+const mockGetState = jest.fn(() => ({ init: mockInit, isInitialized: (): boolean => true }));
 const mockLoggerError = jest.fn();
 
 jest.mock('@redhat-cloud-services/ai-react-state', () => ({
   AIStateContext: React.createContext({ getState: () => ({ init: jest.fn() }) }),
-  useIsInitializing: () => mockUseIsInitializing(),
 }));
 
 jest.mock('~/monitoring/logger', () => ({
@@ -24,12 +25,17 @@ jest.mock('~/monitoring/logger', () => ({
 }));
 
 // Re-import after mock so the hook uses our mocked AIStateContext value via a wrapper.
-const { AIStateContext }: {
-  AIStateContext: React.Context<{ getState: () => { init: typeof mockInit } }>;
+const {
+  AIStateContext,
+}: {
+  AIStateContext: React.Context<{
+    getState: () => { init: typeof mockInit };
+    subscribe: typeof mockSubscribe;
+  }>;
 } = jest.requireMock('@redhat-cloud-services/ai-react-state');
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <AIStateContext.Provider value={{ getState: mockGetState }}>
+  <AIStateContext.Provider value={{ getState: mockGetState, subscribe: mockSubscribe }}>
     {children}
   </AIStateContext.Provider>
 );
@@ -37,9 +43,8 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 describe('useAIChatInit', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseIsInitializing.mockReturnValue(false);
     mockInit.mockResolvedValue(undefined);
-    mockGetState.mockReturnValue({ init: mockInit });
+    mockGetState.mockReturnValue({ init: mockInit, isInitialized: () => true });
   });
 
   it('initializes the Lightspeed client on mount', async () => {
@@ -51,7 +56,7 @@ describe('useAIChatInit', () => {
   });
 
   it('reports initializing while client init is in progress and there is no error', () => {
-    mockUseIsInitializing.mockReturnValue(true);
+    mockGetState.mockReturnValue({ init: mockInit, isInitialized: () => false });
     const { result } = renderHook(() => useAIChatInit(), { wrapper });
 
     expect(result.current.isInitializing).toBe(true);
@@ -67,6 +72,15 @@ describe('useAIChatInit', () => {
     });
     expect(result.current.isInitializing).toBe(false);
     expect(mockLoggerError).toHaveBeenCalled();
+  });
+
+  it('maps LightspeedClientError status codes to the same user-facing init errors', async () => {
+    mockInit.mockRejectedValue(new LightspeedClientError(429, 'Too Many Requests', 'quota'));
+    const { result } = renderHook(() => useAIChatInit(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.initError).toBe(KONFLUX_AI_ERROR_QUOTA);
+    });
   });
 
   it('maps unexpected init failures to the unavailable message', async () => {

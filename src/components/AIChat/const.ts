@@ -2,8 +2,7 @@ import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 
 export const KONFLUX_AI_DISPLAY_MODE = ChatbotDisplayMode.default;
 
-export const KONFLUX_AI_FOOTNOTE =
-  'Always review AI-generated content before use.';
+export const KONFLUX_AI_FOOTNOTE = 'Always review AI-generated content before use.';
 
 export const KONFLUX_AI_WELCOME_TITLE = 'Hello';
 
@@ -18,16 +17,18 @@ export const KONFLUX_AI_TOGGLE_TOOLTIP = 'Konflux AI assistant';
 
 export const KONFLUX_AI_TOGGLE_BUTTON_LABEL = 'Open Konflux AI assistant';
 
-export const KONFLUX_AI_ERROR_PERMISSION =
-  'You do not have permission to use Konflux AI.';
+export const KONFLUX_AI_HISTORY_SEARCH_PLACEHOLDER = 'Search conversations';
 
-export const KONFLUX_AI_ERROR_NOT_FOUND = 'The requested conversation was not found.';
+export const KONFLUX_AI_HISTORY_NO_RESULTS_TITLE = 'No results found';
 
-export const KONFLUX_AI_ERROR_MESSAGE_TOO_LONG =
-  'Your message is too long. Please shorten it and try again.';
+export const KONFLUX_AI_HISTORY_NO_RESULTS_BODY = 'Try a different search term.';
 
-export const KONFLUX_AI_ERROR_QUOTA =
-  'Konflux AI is temporarily unavailable due to quota limits. Please try again later.';
+export const KONFLUX_AI_HISTORY_EMPTY_TITLE = 'No conversations yet';
 
-export const KONFLUX_AI_ERROR_UNAVAILABLE =
-  'Konflux AI is temporarily unavailable. Please try again later.';
+export const KONFLUX_AI_HISTORY_EMPTY_BODY = 'Start a new chat to begin.';
+
+export const KONFLUX_AI_HISTORY_SELECT_RECOVERY =
+  'Try refreshing the list, selecting another conversation, or starting a new chat.';
+
+export const KONFLUX_AI_HISTORY_BUSY =
+  'Another conversation change is already in progress.';

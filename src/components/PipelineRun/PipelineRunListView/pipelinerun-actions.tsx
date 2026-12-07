@@ -463,7 +463,12 @@ export const usePipelinerunActionsLazy = (
   ];
   const downloadYamlHook = useDownloadYamlActionLazy(pipelineRun);
 
-  return composeLazyActions(rerunHook, stopCancelHook, viewVulnerabilitiesActions, downloadYamlHook);
+  return composeLazyActions(
+    rerunHook,
+    stopCancelHook,
+    viewVulnerabilitiesActions,
+    downloadYamlHook,
+  );
 };
 
 /** Returns all PipelineRun actions converted to the DetailsPage action shape. */
