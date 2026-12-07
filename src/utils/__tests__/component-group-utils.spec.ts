@@ -114,9 +114,9 @@ describe('component group pipeline run filtering', () => {
     metadata: {
       name,
       labels: {
-        ...(component && { [PipelineRunLabel.COMPONENT]: component }),
-        ...(version && { [PipelineRunLabel.COMPONENT_VERSION]: version }),
+        ...(component && { 'build.konflux-ci.dev/component': component }),
       },
+      ...(version && { annotations: { 'build.konflux-ci.dev/version': version } }),
     },
     spec: {},
   });
@@ -149,6 +149,58 @@ describe('component group pipeline run filtering', () => {
       filterPipelineRunsByComponentVersions(runs, getComponentGroupVersionMap(components)),
     ).toEqual([frontend, backend, stable]);
     expect(runs).toEqual(original);
+  });
+
+  it('matches konflux-keyed runs against the version map', () => {
+    const konfluxRun = {
+      ...run('konflux-build', 'unused', 'unused'),
+      metadata: {
+        name: 'konflux-build',
+        labels: { 'build.konflux-ci.dev/component': 'frontend' },
+        annotations: { 'build.konflux-ci.dev/version': 'main' },
+      },
+    };
+    expect(
+      filterPipelineRunsByComponentVersions([konfluxRun], getComponentGroupVersionMap(components)),
+    ).toEqual([konfluxRun]);
+  });
+
+  it('prefers konflux values on dual-keyed runs', () => {
+    const dualRun = {
+      ...run('dual-build', 'frontend', 'stable'),
+      metadata: {
+        name: 'dual-build',
+        labels: {
+          [PipelineRunLabel.COMPONENT]: 'frontend',
+          'build.konflux-ci.dev/component': 'frontend',
+          [PipelineRunLabel.COMPONENT_VERSION]: 'not-in-map',
+        },
+        annotations: { 'build.konflux-ci.dev/version': 'main' },
+      },
+    };
+    expect(
+      filterPipelineRunsByComponentVersions([dualRun], getComponentGroupVersionMap(components)),
+    ).toEqual([dualRun]);
+  });
+
+  it('ignores legacy bindings on dual-keyed runs without konflux versions', () => {
+    const splitVersionRun = {
+      ...run('split-build', 'k-frontend', 'main'),
+      metadata: {
+        name: 'split-build',
+        labels: {
+          'build.konflux-ci.dev/component': 'frontend',
+          [PipelineRunLabel.COMPONENT]: 'other-component',
+          [PipelineRunLabel.COMPONENT_VERSION]: 'main',
+        },
+      },
+    };
+    expect(
+      filterPipelineRunsByComponentVersions(
+        [splitVersionRun],
+        getComponentGroupVersionMap(components),
+      ),
+    ).toEqual([]);
   });
 
   it('rejects missing labels and returns no runs for an empty group', () => {

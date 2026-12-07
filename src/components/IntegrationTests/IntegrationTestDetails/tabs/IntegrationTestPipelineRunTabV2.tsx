@@ -39,6 +39,7 @@ import { PIPELINE_RUN_EVENT_TYPE_OPTIONS } from '~/utils/pipeline-run-filter-uti
 import { PLRStatus } from '~/utils/plr-status-config';
 
 const COLUMN_STATE_KEY = 'group-integration-test-pipeline-runs';
+const TABLE_META = { pipelineRunMetadataStyle: 'konflux' } as const;
 const integrationTestColumns = [
   plrNameColumn,
   plrStartedColumn,
@@ -127,6 +128,7 @@ const IntegrationTestPipelineRunTabV2: React.FC = () => {
             getRowId={(row) => row.metadata?.uid ?? row.metadata?.name ?? ''}
             aria-label="Pipeline runs"
             columnStateKey={COLUMN_STATE_KEY}
+            meta={TABLE_META}
             hasNextPage={hasNextPage}
             isFetchingNextPage={isFetchingNextPage}
             fetchNextPage={getNextPage}
