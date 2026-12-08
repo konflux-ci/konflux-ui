@@ -62,6 +62,10 @@ export const decodeValue = (value: string) => atob(value);
 export const decodeValueJson = (value: string) => (value ? JSON.parse(decodeValue(value)) : null);
 
 // filter functions
+/** Escape a value for interpolation into a CEL string literal (backslash, double quote, line breaks). */
+export const escapeCelString = (value: string): string =>
+  value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+
 export const AND = (...expressions: string[]) => expressions.filter((x) => x).join(' && ');
 export const OR = (...expressions: string[]) => {
   const filteredExpressions = expressions.filter((x) => x);
