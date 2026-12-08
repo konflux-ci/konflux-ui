@@ -1,10 +1,10 @@
 import React from 'react';
+import { ActivityTabV2 } from '~/components/ActivityTabV2/ActivityTabV2';
 import { linkedSecretsListViewLoader } from '~/components/Components/LinkedSecretsListView';
 import { LinkedSecretsListView } from '~/components/Components/LinkedSecretsListView/LinkedSecretsListView';
 import { ComponentDependencyTab } from '~/components/ComponentsPage/tabs/ComponentDependencyTab';
 import { ComponentVersionsTab } from '~/components/ComponentsPage/tabs/ComponentVersionsTab';
 import { ensureFeatureFlagOnLoader } from '~/feature-flags/utils';
-import { ActivityTabV2 } from '~/shared/components/activity-tab/ActivityTabV2';
 import {
   ComponentDetailsTab,
   ComponentDetailsViewLayout,

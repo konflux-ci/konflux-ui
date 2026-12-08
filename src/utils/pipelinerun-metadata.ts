@@ -76,6 +76,21 @@ export const getPipelineRunMetadata = (
 };
 
 /**
+ * Applies the client-side portion of a semantic PipelineRun query.
+ *
+ * Callers must use this before paginating or reporting an empty result whenever
+ * `toPipelineRunK8sQueryPlan` returns annotation-backed filters.
+ */
+export const pipelineRunMatchesMetadataFilters = (
+  run: PipelineRunKind,
+  filters: PipelineRunMetadataFilter[],
+  style: MetadataStyle = 'konflux',
+): boolean =>
+  filters.every((filter) =>
+    filter.values.includes(getPipelineRunMetadata(run, filter.field, style) ?? ''),
+  );
+
+/**
  * Translate a semantic query into what Kubernetes/KubeArchive label selectors
  * can execute.
  *

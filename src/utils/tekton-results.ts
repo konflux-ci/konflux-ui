@@ -124,6 +124,7 @@ export const commitSearchFilter = (searchTerm: string): string => {
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`, term),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_SHA_TITLE_ANNOTATION}"]`, term),
     CONTAINS(`data.metadata.labels["${PipelineRunLabel.COMPONENT}"]`, term),
+    CONTAINS(`data.metadata.labels["${PipelineRunLabel.V2_COMPONENT}"]`, term),
     CONTAINS(
       `data.metadata.labels["${PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL}"]`,
       term.replace('#', ''),

@@ -1,12 +1,12 @@
 import { COMPONENT_VERSION_DETAILS_PATH } from '@routes/paths';
 import { RouteErrorBoundry } from '@routes/RouteErrorBoundary';
 import { RouterParams } from '@routes/utils';
+import { ActivityTabV2 } from '~/components/ActivityTabV2/ActivityTabV2';
 import {
   ComponentVersionDetailsViewLayout,
   componentVersionDetailsViewLoader,
 } from '~/components/ComponentVersion';
 import ComponentVersionDetailsTab from '~/components/ComponentVersion/tabs/ComponentVersionDetailsTab';
-import { ActivityTabV2 } from '~/shared/components/activity-tab/ActivityTabV2';
 
 const componentVersionRoutes = [
   {

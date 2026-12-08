@@ -319,10 +319,13 @@ describe('tekton-results', () => {
         );
       });
 
-      it('should search across component label', () => {
+      it('should search across component labels', () => {
         const result = commitSearchFilter('my-component');
         expect(result).toContain(
           'data.metadata.labels["appstudio.openshift.io/component"].contains("my-component")',
+        );
+        expect(result).toContain(
+          'data.metadata.labels["build.konflux-ci.dev/component"].contains("my-component")',
         );
       });
 
