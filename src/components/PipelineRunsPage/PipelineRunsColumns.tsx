@@ -26,6 +26,7 @@ import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata, type MetadataStyle } from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 import PipelineRunStatusCell from './PipelineRunStatus';
 
@@ -53,13 +54,16 @@ const PipelineRunAttestation: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => 
   );
 };
 
-const shouldShowScanResults = (plr: PipelineRunKind): boolean =>
-  plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD &&
+const shouldShowScanResults = (plr: PipelineRunKind, style?: MetadataStyle): boolean =>
+  getPipelineRunMetadata(plr, 'pipelineType', style) === PipelineRunType.BUILD &&
   !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr)) &&
   plr.status?.completionTime !== undefined;
 
-const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => {
-  const showScan = shouldShowScanResults(plr);
+const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind; style?: MetadataStyle }> = ({
+  plr,
+  style,
+}) => {
+  const showScan = shouldShowScanResults(plr, style);
   const [scanResults, scanLoaded, scanError] = useKarchScanResults(
     showScan ? (plr.metadata?.name ?? '') : '',
   );
@@ -137,7 +141,15 @@ export const plrVulnerabilitiesColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'vulnerabilities',
   header: 'Vulnerabilities',
   visibleFrom: 'xl',
-  cell: (info) => <VulnerabilitiesCell plr={info.row.original} />,
+  cell: (info) => {
+    const style = info.table.options.meta?.pipelineRunMetadataStyle;
+    return (
+      <VulnerabilitiesCell
+        plr={info.row.original}
+        style={style === 'konflux' ? 'konflux' : 'legacy'}
+      />
+    );
+  },
 };
 
 export const plrDurationColumn: ColumnDefinition<PipelineRunKind> = {
