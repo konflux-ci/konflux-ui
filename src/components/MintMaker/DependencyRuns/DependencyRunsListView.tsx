@@ -13,7 +13,7 @@ import {
 import { Table, TableContainer } from '~/shared/components/TableV2';
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
-import { statuses } from '~/utils/commits-utils';
+import { PLRStatus } from '~/utils/plr-status-config';
 import {
   DEPENDENCY_RUNS_COLUMN_STATE_KEY,
   getDependencyRunsTableColumns,
@@ -107,7 +107,10 @@ export const DependencyRunsListView = ({
 
   const { filteredData } = useFilteredData(filterConfig, dependencyRunsList, clientFilterValues);
 
-  const statusOptions = React.useMemo(() => buildOptions(statuses, (s) => capitalize(s)), []);
+  const statusOptions = React.useMemo(
+    () => buildOptions(PLRStatus.registry.allStatuses, (s) => capitalize(s)),
+    [],
+  );
 
   const componentOptions = React.useMemo(
     () => buildOptions(componentNames, (component) => component),

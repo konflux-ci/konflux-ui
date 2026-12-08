@@ -173,6 +173,14 @@ describe('getCommitStatusFromPipelineRuns', () => {
     expect(getCommitStatusFromPipelineRuns(pipelineRuns)).toBe(runStatus.Pending);
   });
 
+  it('should return Pending when a queued run is followed by a cancelled run', () => {
+    const pipelineRuns = [
+      createMockPipelineRun(runStatus.Queued),
+      createMockPipelineRun(runStatus.Cancelled),
+    ];
+    expect(getCommitStatusFromPipelineRuns(pipelineRuns)).toBe(runStatus.Pending);
+  });
+
   it('should prioritize Pending status over Succeeded status', () => {
     const pipelineRuns = [
       createMockPipelineRun(runStatus.Succeeded),
