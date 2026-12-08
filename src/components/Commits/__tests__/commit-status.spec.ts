@@ -71,6 +71,17 @@ const createMockPipelineRun = (status: runStatus): PipelineRunKind => {
         },
       ];
       break;
+    case runStatus.Queued:
+      basePipelineRun.metadata.labels = { 'pipelinesascode.tekton.dev/state': 'queued' };
+      basePipelineRun.spec.status = SucceedConditionReason.PipelineRunPending;
+      basePipelineRun.status.conditions = [
+        {
+          type: 'Succeeded',
+          status: 'Unknown',
+          reason: SucceedConditionReason.PipelineRunPending,
+        },
+      ];
+      break;
     case runStatus.Cancelled:
       basePipelineRun.status.conditions = [
         {
@@ -152,6 +163,14 @@ describe('getCommitStatusFromPipelineRuns', () => {
     ];
 
     expect(getCommitStatusFromPipelineRuns(pipelineRuns)).toBe(runStatus.Cancelled);
+  });
+
+  it('should not return Succeeded when a pipeline run is Queued', () => {
+    const pipelineRuns = [
+      createMockPipelineRun(runStatus.Succeeded),
+      createMockPipelineRun(runStatus.Queued),
+    ];
+    expect(getCommitStatusFromPipelineRuns(pipelineRuns)).toBe(runStatus.Pending);
   });
 
   it('should prioritize Pending status over Succeeded status', () => {

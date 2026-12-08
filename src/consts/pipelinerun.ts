@@ -156,6 +156,9 @@ export const STALE_ARCHIVE_SUCCEEDED_REASONS: ReadonlySet<string> = new Set([
 
 export const UNFINISHED_PLR_STATUSES = [
   runStatus.Pending,
+  // Queued runs have not started: no attestation icon, no duration, no scan/test fetch.
+  // The registry derives Queued for them, so keep it unfinished here.
+  runStatus.Queued,
   runStatus.Running,
   runStatus.Idle,
   runStatus.Cancelling,
