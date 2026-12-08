@@ -163,9 +163,8 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
     customData,
   );
 
-  // Legacy helper on purpose: the finished-check and the duration dash below
-  // must treat a queued run as unfinished. The registry returns Queued for those, which is
-  // not in UNFINISHED_PLR_STATUSES, so they would wrongly count as finished.
+  // The status cell derives Queued from the registry. Queued is in UNFINISHED_PLR_STATUSES,
+  // so this check keeps queued runs unfinished: no attestation icon and a '-' duration.
   const status = pipelineRunStatus(obj);
   const isFinished = !UNFINISHED_PLR_STATUSES.includes(status);
   const [actions, onOpen] = usePipelinerunActionsLazy(obj);
@@ -353,9 +352,8 @@ const DynamicPipelineRunListRow: React.FC<
     customData,
   );
 
-  // Legacy helper on purpose: the finished-check and the duration dash below
-  // must treat a queued run as unfinished. The registry returns Queued for those, which is
-  // not in UNFINISHED_PLR_STATUSES, so they would wrongly count as finished.
+  // The status cell derives Queued from the registry. Queued is in UNFINISHED_PLR_STATUSES,
+  // so this check keeps queued runs unfinished: no attestation icon and a '-' duration.
   const status = pipelineRunStatus(obj);
   const isFinished = !UNFINISHED_PLR_STATUSES.includes(status);
   const [actions, onOpen] = usePipelinerunActionsLazy(obj);
