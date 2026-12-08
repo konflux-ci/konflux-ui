@@ -5,6 +5,7 @@ import { PipelineRunLabel, PipelineRunType, runStatus } from '../../../../consts
 import { useComponents } from '../../../../hooks/useComponents';
 import { useIntegrationTestScenarios } from '../../../../hooks/useIntegrationTestScenarios';
 import { Commit, ComponentKind, PipelineRunKind } from '../../../../types';
+import { isITSApplicableToCommit } from '../../../../utils/its-context-utils';
 import { pipelineRunStatus } from '../../../../utils/pipeline-utils';
 import { DEFAULT_NODE_HEIGHT } from '../../../topology/const';
 import { getLabelWidth } from '../../../topology/utils';
@@ -180,6 +181,12 @@ export const useCommitWorkflowData = (
               ),
             );
 
+            const testStatus = matchedTest
+              ? pipelineRunStatus(matchedTest as PipelineRunKind)
+              : isITSApplicableToCommit(test, commit)
+                ? runStatus.Pending
+                : runStatus.Skipped;
+
             const testNode: CommitWorkflowNodeModel = {
               id: addPrefixToResourceName(compName, testName),
               label: testName,
@@ -188,9 +195,7 @@ export const useCommitWorkflowData = (
               height: DEFAULT_NODE_HEIGHT,
               runAfterTasks: [buildNode.id],
               data: {
-                status: matchedTest
-                  ? pipelineRunStatus(matchedTest as PipelineRunKind)
-                  : runStatus.Pending,
+                status: testStatus,
                 workflowType: CommitWorkflowNodeType.APPLICATION_TEST,
                 resource: matchedTest,
                 application: commit.application,
