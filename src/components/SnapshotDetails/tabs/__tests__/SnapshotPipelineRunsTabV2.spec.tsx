@@ -23,7 +23,10 @@ jest.mock('~/hooks/usePipelineRunsV2', () => ({
   usePipelineRunsV2: jest.fn(),
 }));
 jest.mock('~/hooks/useTaskRunsV2', () => ({ useTaskRunsForPipelineRuns: () => [[], true] }));
-jest.mock('~/hooks/useScanResults', () => ({ useKarchScanResults: () => [undefined, true] }));
+jest.mock('~/hooks/useScanResults', () => ({
+  useKarchScanResults: () => [undefined, true],
+  useScanResults: () => [undefined, true],
+}));
 
 describe('SnapshotPipelineRunsTabV2', () => {
   const params = createUseParamsMock({ groupName: 'my-group', snapshotName: 'my-snapshot' });

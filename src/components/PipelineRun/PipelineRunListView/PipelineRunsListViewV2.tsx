@@ -172,7 +172,16 @@ const PipelineRunsListViewV2: React.FC<PipelineRunsListViewPropsV2> = ({
     [component?.spec?.source?.versions],
   );
 
-  // TODO: continue loading archive pages when a version has no matching runs.
+  // KubeArchive ignores the version CEL filter, so a page can hold only other versions.
+  // The table that drives infinite scroll is not mounted while nothing matches.
+  const isSearchingVersionRuns =
+    !!versionName && plrLoaded && !plrError && versionPipelineRuns.length === 0 && !!hasNextPage;
+
+  React.useEffect(() => {
+    if (isSearchingVersionRuns && !isFetchingNextPage) {
+      getNextPage?.();
+    }
+  }, [isSearchingVersionRuns, isFetchingNextPage, getNextPage]);
 
   const { filteredData } = useFilteredData(configs, versionPipelineRuns, clientFilterValues);
 
@@ -195,7 +204,7 @@ const PipelineRunsListViewV2: React.FC<PipelineRunsListViewPropsV2> = ({
     <TableContainer
       data={filteredData}
       unfilteredData={versionPipelineRuns}
-      loaded={compLoaded && plrLoaded}
+      loaded={compLoaded && plrLoaded && !isSearchingVersionRuns}
       emptyState={<FilteredEmptyState onClearFilters={clearAll} />}
       noDataState={
         isFiltered ? <FilteredEmptyState onClearFilters={clearAll} /> : <PipelineRunEmptyStateV2 />

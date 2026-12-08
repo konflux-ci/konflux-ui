@@ -14,8 +14,9 @@ import {
   runStatus,
   UNFINISHED_PLR_STATUSES,
 } from '~/consts/pipelinerun';
+import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { usePipelineRunTestOutputResult } from '~/hooks/usePipelineRunTestOutputResult';
-import { useKarchScanResults } from '~/hooks/useScanResults';
+import { useKarchScanResults, useScanResults } from '~/hooks/useScanResults';
 import { COMPONENT_DETAILS_PATH } from '~/routes/paths';
 import ActionMenu from '~/shared/components/action-menu/ActionMenu';
 import { Duration } from '~/shared/components/duration';
@@ -59,25 +60,44 @@ const shouldShowScanResults = (plr: PipelineRunKind, style?: MetadataStyle): boo
   !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr)) &&
   plr.status?.completionTime !== undefined;
 
-const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind; style?: MetadataStyle }> = ({
-  plr,
-  style,
+const ScanResultsStatus: React.FC<{ scan: ReturnType<typeof useKarchScanResults> }> = ({
+  scan: [scanResults, scanLoaded, scanError],
 }) => {
-  const showScan = shouldShowScanResults(plr, style);
-  const [scanResults, scanLoaded, scanError] = useKarchScanResults(
-    showScan ? (plr.metadata?.name ?? '') : '',
-  );
-
   if (scanError) {
     return <>N/A</>;
   }
-  if (!showScan || (scanLoaded && !scanResults)) {
+  if (scanLoaded && !scanResults) {
     return <>-</>;
   }
   if (scanLoaded) {
     return <ScanStatus scanResults={scanResults} />;
   }
   return <Skeleton />;
+};
+
+const KubearchiveScanResults: React.FC<{ pipelineRunName: string }> = ({ pipelineRunName }) => (
+  <ScanResultsStatus scan={useKarchScanResults(pipelineRunName)} />
+);
+
+const TektonResultsScanResults: React.FC<{ pipelineRunName: string }> = ({ pipelineRunName }) => (
+  <ScanResultsStatus scan={useScanResults(pipelineRunName)} />
+);
+
+const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind; style?: MetadataStyle }> = ({
+  plr,
+  style,
+}) => {
+  const kubearchiveEnabled = useIsOnFeatureFlag('taskruns-kubearchive');
+  const pipelineRunName = plr.metadata?.name ?? '';
+
+  if (!shouldShowScanResults(plr, style) || !pipelineRunName) {
+    return <>-</>;
+  }
+  return kubearchiveEnabled ? (
+    <KubearchiveScanResults pipelineRunName={pipelineRunName} />
+  ) : (
+    <TektonResultsScanResults pipelineRunName={pipelineRunName} />
+  );
 };
 
 const TestOutputCell: React.FC<{ plr: PipelineRunKind; namespace: string }> = ({

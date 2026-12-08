@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import PipelineRunsListViewV2 from '~/components/PipelineRun/PipelineRunListView/PipelineRunsListViewV2';
 import { PipelineRunLabel, PipelineRunType, runStatus } from '~/consts/pipelinerun';
+import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useComponentV2 } from '~/hooks/useComponentsV2';
 import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
-import { useKarchScanResults } from '~/hooks/useScanResults';
+import { useKarchScanResults, useScanResults } from '~/hooks/useScanResults';
 import { NAMESPACE_PIPELINE_RUN_DETAILS_PATH } from '~/routes/paths';
 import { useInfiniteScroll } from '~/shared/components/TableV2/hooks/useInfiniteScroll';
 import { PipelineRunKind } from '~/types';
@@ -22,7 +23,14 @@ jest.mock('~/shared/components/TableV2/hooks/useInfiniteScroll', () => ({
 }));
 jest.mock('~/hooks/useComponentsV2', () => ({ useComponentV2: jest.fn() }));
 jest.mock('~/hooks/usePipelineRunsV2', () => ({ usePipelineRunsV2: jest.fn() }));
-jest.mock('~/hooks/useScanResults', () => ({ useKarchScanResults: jest.fn(() => [null, true]) }));
+jest.mock('~/hooks/useScanResults', () => ({
+  useKarchScanResults: jest.fn(() => [null, true]),
+  useScanResults: jest.fn(() => [null, true]),
+}));
+jest.mock('~/feature-flags/hooks', () => ({
+  ...jest.requireActual('~/feature-flags/hooks'),
+  useIsOnFeatureFlag: jest.fn(),
+}));
 jest.mock('~/hooks/usePipelineRunTestOutputResult', () => ({
   usePipelineRunTestOutputResult: () => [null, false],
 }));
@@ -33,6 +41,8 @@ jest.mock('~/components/PipelineRun/PipelineRunListView/pipelinerun-actions', ()
 const mockUseComponent = jest.mocked(useComponentV2);
 const mockUsePipelineRuns = jest.mocked(usePipelineRunsV2);
 const mockUseKarchScanResults = jest.mocked(useKarchScanResults);
+const mockUseScanResults = jest.mocked(useScanResults);
+const mockUseIsOnFeatureFlag = jest.mocked(useIsOnFeatureFlag);
 const mockUseInfiniteScroll = jest.mocked(useInfiniteScroll);
 
 const KONFLUX_COMPONENT_LABEL = pipelineRunMetadataSchema.component.konflux.key;
@@ -113,14 +123,20 @@ const mockComponent = {
 
 const mockPipelineRunsResult = (
   runs: PipelineRunKind[] | undefined,
-  { loaded = true, error = null as unknown, hasNextPage = false, getNextPage = jest.fn() } = {},
+  {
+    loaded = true,
+    error = null as unknown,
+    hasNextPage = false,
+    isFetchingNextPage = false,
+    getNextPage = jest.fn(),
+  } = {},
 ) =>
   mockUsePipelineRuns.mockReturnValue([
     runs,
     loaded,
     error,
     getNextPage,
-    { hasNextPage, isFetchingNextPage: false },
+    { hasNextPage, isFetchingNextPage },
   ] as unknown as ReturnType<typeof usePipelineRunsV2>);
 
 const renderView = ({
@@ -157,6 +173,7 @@ describe('PipelineRunsListViewV2', () => {
     mockUseComponent.mockReturnValue([mockComponent, true, undefined] as unknown as ReturnType<
       typeof useComponentV2
     >);
+    mockUseIsOnFeatureFlag.mockReturnValue(true);
     mockPipelineRunsResult(pipelineRuns);
   });
 
@@ -222,6 +239,15 @@ describe('PipelineRunsListViewV2', () => {
     renderView();
     expect(mockUseKarchScanResults).toHaveBeenCalledWith('basic-node-js-third');
     expect(mockUseKarchScanResults).not.toHaveBeenCalledWith('basic-node-js-first');
+    expect(mockUseScanResults).not.toHaveBeenCalledWith('basic-node-js-third');
+  });
+
+  it('reads vulnerability scan results from Tekton Results when KubeArchive TaskRuns are off', () => {
+    mockUseIsOnFeatureFlag.mockReturnValue(false);
+    renderView();
+    expect(mockUseIsOnFeatureFlag).toHaveBeenCalledWith('taskruns-kubearchive');
+    expect(mockUseScanResults).toHaveBeenCalledWith('basic-node-js-third');
+    expect(mockUseKarchScanResults).not.toHaveBeenCalledWith('basic-node-js-third');
   });
 
   it('filters runs by the version in the route using the V2 version annotation', () => {
@@ -311,6 +337,54 @@ describe('PipelineRunsListViewV2', () => {
       expect.objectContaining({ hasNextPage: true, fetchNextPage: getNextPage }),
     );
     expect(screen.queryByRole('button', { name: /Load more/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps loading archive pages while no run matches the route version', () => {
+    const getNextPage = jest.fn();
+    mockPipelineRunsResult(pipelineRuns, { hasNextPage: true, getNextPage });
+    renderView({ versionName: 'missing-version' });
+    expect(getNextPage).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('table-skeleton')).toBeInTheDocument();
+  });
+
+  it('waits for the in-flight archive page before requesting another', () => {
+    const getNextPage = jest.fn();
+    mockPipelineRunsResult(pipelineRuns, {
+      hasNextPage: true,
+      isFetchingNextPage: true,
+      getNextPage,
+    });
+    renderView({ versionName: 'missing-version' });
+    expect(getNextPage).not.toHaveBeenCalled();
+  });
+
+  it('stops requesting archive pages after a page fetch fails', () => {
+    const getNextPage = jest.fn();
+    mockPipelineRunsResult(pipelineRuns, {
+      hasNextPage: true,
+      getNextPage,
+      error: { code: 504, message: 'Gateway Timeout' },
+    });
+    renderView({ versionName: 'missing-version' });
+    expect(getNextPage).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Couldn't load pipeline history \(request timed out\)/),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the no-data state once archive history has no runs for the route version', () => {
+    const getNextPage = jest.fn();
+    mockPipelineRunsResult(pipelineRuns, { hasNextPage: false, getNextPage });
+    renderView({ versionName: 'missing-version' });
+    expect(getNextPage).not.toHaveBeenCalled();
+    expect(screen.getByText('Keep tabs on components and activity')).toBeInTheDocument();
+  });
+
+  it('does not prefetch archive pages when the route version has matching runs', () => {
+    const getNextPage = jest.fn();
+    mockPipelineRunsResult(pipelineRuns, { hasNextPage: true, getNextPage });
+    renderView({ versionName: 'main' });
+    expect(getNextPage).not.toHaveBeenCalled();
   });
 
   it('renders the loading skeleton', () => {
