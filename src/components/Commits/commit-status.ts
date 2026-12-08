@@ -15,10 +15,9 @@ export const getCommitStatusFromPipelineRuns = (pipelineRuns: PipelineRunKind[])
 
   const validStatuses = pipelineRuns
     .map((plr) => pipelineRunStatus(plr))
-    // Keep Queued in the set so a commit with a queued run is not reported as Succeeded;
-    // it falls through to Pending below, as Pending did before status derivation moved
-    // to the registry.
-    .filter((status) => statuses.includes(status) || status === runStatus.Queued);
+    // Queued runs have not started; aggregate them as Pending.
+    .map((status) => (status === runStatus.Queued ? runStatus.Pending : status))
+    .filter((status) => statuses.includes(status));
 
   if (validStatuses.length === 0) {
     return runStatus.Pending;
