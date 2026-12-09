@@ -14,8 +14,9 @@ import {
   runStatus,
   UNFINISHED_PLR_STATUSES,
 } from '~/consts/pipelinerun';
+import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { usePipelineRunTestOutputResult } from '~/hooks/usePipelineRunTestOutputResult';
-import { useKarchScanResults } from '~/hooks/useScanResults';
+import { useKarchScanResults, useScanResults } from '~/hooks/useScanResults';
 import { COMPONENT_DETAILS_PATH } from '~/routes/paths';
 import ActionMenu from '~/shared/components/action-menu/ActionMenu';
 import { Duration } from '~/shared/components/duration';
@@ -26,6 +27,7 @@ import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata, type MetadataStyle } from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 import PipelineRunStatusCell from './PipelineRunStatus';
 
@@ -53,27 +55,49 @@ const PipelineRunAttestation: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => 
   );
 };
 
-const shouldShowScanResults = (plr: PipelineRunKind): boolean =>
-  plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD &&
+const shouldShowScanResults = (plr: PipelineRunKind, style?: MetadataStyle): boolean =>
+  getPipelineRunMetadata(plr, 'pipelineType', style) === PipelineRunType.BUILD &&
   !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr)) &&
   plr.status?.completionTime !== undefined;
 
-const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => {
-  const showScan = shouldShowScanResults(plr);
-  const [scanResults, scanLoaded, scanError] = useKarchScanResults(
-    showScan ? (plr.metadata?.name ?? '') : '',
-  );
-
+const ScanResultsStatus: React.FC<{ scan: ReturnType<typeof useKarchScanResults> }> = ({
+  scan: [scanResults, scanLoaded, scanError],
+}) => {
   if (scanError) {
     return <>N/A</>;
   }
-  if (!showScan || (scanLoaded && !scanResults)) {
+  if (scanLoaded && !scanResults) {
     return <>-</>;
   }
   if (scanLoaded) {
     return <ScanStatus scanResults={scanResults} />;
   }
   return <Skeleton />;
+};
+
+const KubearchiveScanResults: React.FC<{ pipelineRunName: string }> = ({ pipelineRunName }) => (
+  <ScanResultsStatus scan={useKarchScanResults(pipelineRunName)} />
+);
+
+const TektonResultsScanResults: React.FC<{ pipelineRunName: string }> = ({ pipelineRunName }) => (
+  <ScanResultsStatus scan={useScanResults(pipelineRunName)} />
+);
+
+const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind; style?: MetadataStyle }> = ({
+  plr,
+  style,
+}) => {
+  const kubearchiveEnabled = useIsOnFeatureFlag('taskruns-kubearchive');
+  const pipelineRunName = plr.metadata?.name ?? '';
+
+  if (!shouldShowScanResults(plr, style) || !pipelineRunName) {
+    return <>-</>;
+  }
+  return kubearchiveEnabled ? (
+    <KubearchiveScanResults pipelineRunName={pipelineRunName} />
+  ) : (
+    <TektonResultsScanResults pipelineRunName={pipelineRunName} />
+  );
 };
 
 const TestOutputCell: React.FC<{ plr: PipelineRunKind; namespace: string }> = ({
@@ -137,7 +161,15 @@ export const plrVulnerabilitiesColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'vulnerabilities',
   header: 'Vulnerabilities',
   visibleFrom: 'xl',
-  cell: (info) => <VulnerabilitiesCell plr={info.row.original} />,
+  cell: (info) => {
+    const style = info.table.options.meta?.pipelineRunMetadataStyle;
+    return (
+      <VulnerabilitiesCell
+        plr={info.row.original}
+        style={style === 'konflux' ? 'konflux' : 'legacy'}
+      />
+    );
+  },
 };
 
 export const plrDurationColumn: ColumnDefinition<PipelineRunKind> = {

@@ -1,6 +1,7 @@
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { MultiSelectFilterConfig, SwitchableSearchFilterConfig } from '~/shared/components/Filter';
 import { PipelineRunKind } from '~/types';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 import { textMatch } from '~/utils/text-filter-utils';
 
@@ -31,6 +32,15 @@ export const plrNameSearchConfig = {
     },
   ],
 } as const satisfies SwitchableSearchFilterConfig<PipelineRunKind>;
+
+export const plrVersionFilterConfig = {
+  type: 'multiSelect',
+  param: 'version',
+  label: 'Version',
+  group: 'attributes',
+  filterFn: (item, values) =>
+    values.includes(getPipelineRunMetadata(item, 'componentVersion') ?? ''),
+} as const satisfies MultiSelectFilterConfig<PipelineRunKind>;
 
 export const plrStatusFilterConfig: MultiSelectFilterConfig<PipelineRunKind> = {
   type: 'multiSelect',

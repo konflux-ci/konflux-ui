@@ -77,9 +77,7 @@ export const ActivityTabV2: React.FC = () => {
           eventKey="pipelineruns"
           className="activity-tab"
         >
-          <FilterContextProvider filterParams={['name', 'status', 'type', 'version']}>
-            <PipelineRunsListViewV2 componentName={componentName} versionName={versionRevision} />
-          </FilterContextProvider>
+          <PipelineRunsListViewV2 componentName={componentName} versionName={versionRevision} />
         </Tab>
       </Tabs>
     </Flex>
