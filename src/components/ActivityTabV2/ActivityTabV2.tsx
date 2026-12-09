@@ -4,7 +4,6 @@ import { Flex, Tab, Tabs, TabTitleText, Content, Title } from '@patternfly/react
 import { COMPONENT_ACTIVITY_V2_PATH, COMPONENT_VERSION_ACTIVITY_PATH } from '@routes/paths';
 import { RouterParams } from '@routes/utils';
 import CommitsList from '~/components/CommitsList/CommitsList';
-import { FilterContextProvider } from '~/components/Filter/generic/FilterContext';
 import PipelineRunsListViewV2 from '~/components/PipelineRun/PipelineRunListView/PipelineRunsListViewV2';
 import { useNamespace } from '~/shared/providers/Namespace';
 
@@ -75,9 +74,7 @@ export const ActivityTabV2: React.FC = () => {
           eventKey="pipelineruns"
           className="activity-tab"
         >
-          <FilterContextProvider filterParams={['name', 'status', 'type', 'version']}>
-            <PipelineRunsListViewV2 componentName={componentName} versionName={versionRevision} />
-          </FilterContextProvider>
+          <PipelineRunsListViewV2 componentName={componentName} versionName={versionRevision} />
         </Tab>
       </Tabs>
     </Flex>
