@@ -135,13 +135,31 @@ describe('CommitsList', () => {
     expect(screen.queryByText('test-run')).not.toBeInTheDocument();
   });
 
-  it('passes commit search to the PipelineRun query', () => {
-    renderList('?commitSearch=feature');
+  it('passes the commit SHA filter to the PipelineRun query selector', () => {
+    renderList('?commitSearch=%20abc123%20');
 
     expect(usePipelineRunsV2Mock).toHaveBeenCalledWith(
       'test-ns',
-      expect.objectContaining({ commitSearchTerm: 'feature' }),
+      expect.objectContaining({
+        selector: expect.objectContaining({ filterByCommit: 'abc123' }),
+      }),
     );
+    expect(usePipelineRunsV2Mock.mock.calls[0][1]).not.toHaveProperty('commitSearchTerm');
+  });
+
+  it('keeps loading a SHA-filtered commit until every page is read', () => {
+    const getNextPage = jest.fn();
+    usePipelineRunsV2Mock.mockReturnValue([
+      [buildRun],
+      true,
+      undefined,
+      getNextPage,
+      { hasNextPage: true, isFetchingNextPage: false },
+    ]);
+    renderList('?commitSearch=abc123');
+
+    expect(getNextPage).toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: /Add feature/i })).not.toBeInTheDocument();
   });
 
   it('filters by status', async () => {

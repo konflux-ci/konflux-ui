@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { groupBy } from 'lodash-es';
 import ColumnManagement from '~/components/ColumnManagement/ColumnManagement';
 import { getCommitStatusFromPipelineRuns } from '~/components/Commits/commit-status';
 import CommitsEmptyStateV2 from '~/components/Commits/CommitsEmptyStateV2';
@@ -63,12 +64,15 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
     return toPipelineRunK8sQueryPlan({ style: 'konflux', filters });
   }, [componentName, versionRevision]);
 
+  const commitSha = filterValues.commitSearch?.trim() || undefined;
+
   const querySelector = React.useMemo(
     () => ({
       ...queryPlan.selectors[0],
       filterByCreationTimestampAfter: component?.metadata?.creationTimestamp,
+      filterByCommit: commitSha,
     }),
-    [queryPlan, component?.metadata?.creationTimestamp],
+    [queryPlan, component?.metadata?.creationTimestamp, commitSha],
   );
 
   const [
@@ -79,7 +83,6 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
     { hasNextPage, isFetchingNextPage },
   ] = usePipelineRunsV2(componentLoaded && !componentError ? namespace : null, {
     selector: querySelector,
-    commitSearchTerm: filterValues.commitSearch,
   });
 
   const filteredPipelineRuns = React.useMemo(
@@ -98,16 +101,13 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
     [filteredPipelineRuns],
   );
 
-  const commits = React.useMemo<CommitRow[]>(
-    () =>
-      getCommitsFromPLRs(buildPipelineRuns, undefined, 'konflux').map((commit) => ({
-        ...commit,
-        status: getCommitStatusFromPipelineRuns(
-          filteredPipelineRuns.filter((run) => getCommitSha(run) === commit.sha),
-        ),
-      })),
-    [buildPipelineRuns, filteredPipelineRuns],
-  );
+  const commits = React.useMemo<CommitRow[]>(() => {
+    const runsBySha = groupBy(filteredPipelineRuns, getCommitSha);
+    return getCommitsFromPLRs(buildPipelineRuns, undefined, 'konflux').map((commit) => ({
+      ...commit,
+      status: getCommitStatusFromPipelineRuns(runsBySha[commit.sha] ?? []),
+    }));
+  }, [buildPipelineRuns, filteredPipelineRuns]);
 
   const { filteredData } = useFilteredData(filterConfigs, commits, clientFilterValues);
 
@@ -138,7 +138,8 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
     return getErrorState(error, componentError ? componentLoaded : pipelineRunsLoaded, 'commits');
   }
 
-  const loaded = pipelineRunsLoaded && !(hasNextPage && filteredData.length === 0);
+  // A SHA filter yields at most one row; its status is final only after every page is read.
+  const loaded = pipelineRunsLoaded && !(hasNextPage && (filteredData.length === 0 || !!commitSha));
 
   return (
     <TableContainer

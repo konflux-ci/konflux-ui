@@ -1,7 +1,7 @@
 import { COMPONENT_VERSION_DETAILS_PATH } from '@routes/paths';
 import { RouteErrorBoundry } from '@routes/RouteErrorBoundary';
 import { RouterParams } from '@routes/utils';
-import { ActivityTabV2 } from '~/components/ActivityTabV2/ActivityTabV2';
+import { lazyActivityTabV2 } from '~/components/ActivityTabV2/lazyActivityTabV2';
 import {
   ComponentVersionDetailsViewLayout,
   componentVersionDetailsViewLoader,
@@ -21,11 +21,11 @@ const componentVersionRoutes = [
       },
       {
         path: `activity/:${RouterParams.activityTab}`,
-        element: <ActivityTabV2 />,
+        lazy: lazyActivityTabV2,
       },
       {
         path: 'activity',
-        element: <ActivityTabV2 />,
+        lazy: lazyActivityTabV2,
       },
     ],
   },

@@ -9,7 +9,7 @@ export const commitsFilterConfig = defineFilters<CommitRow>()([
     label: 'Commit',
     mode: 'api',
     group: 'search',
-    placeholder: 'Filter by commit...',
+    placeholder: 'Filter by commit sha...',
   },
   {
     type: 'multiSelect',

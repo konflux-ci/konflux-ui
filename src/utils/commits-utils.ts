@@ -126,19 +126,20 @@ export const getCommitsFromPLRs = (
   limit?: number,
   style?: MetadataStyle,
 ): Commit[] => {
-  const commits: Commit[] = [];
+  const commitsBySha = new Map<string, Commit>();
   plrList.forEach((plr) => {
     const commitSHA = getCommitSha(plr);
     if (commitSHA) {
-      const existingCommitIndex = commits.findIndex((commit) => commit.sha === commitSHA);
-      if (existingCommitIndex > -1) {
-        commits[existingCommitIndex] = updateCommitObject(plr, commits[existingCommitIndex], style);
-      } else {
-        commits.push(createCommitObjectFromPLR(plr, style));
-      }
+      const existingCommit = commitsBySha.get(commitSHA);
+      commitsBySha.set(
+        commitSHA,
+        existingCommit
+          ? updateCommitObject(plr, existingCommit, style)
+          : createCommitObjectFromPLR(plr, style),
+      );
     }
   });
-  const sortedCommits = commits
+  const sortedCommits = Array.from(commitsBySha.values())
     .map((c) => {
       const pipelineRuns = c.pipelineRuns.sort(
         (a, b) => new Date(b.status?.startTime).getTime() - new Date(a.status?.startTime).getTime(),

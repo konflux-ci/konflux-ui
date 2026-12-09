@@ -4,6 +4,10 @@ import { RouterParams } from '@routes/utils';
 import ColumnManagement from '~/components/ColumnManagement/ColumnManagement';
 import PipelineRunEmptyStateV2 from '~/components/PipelineRun/PipelineRunEmptyStateV2';
 import {
+  plrNameSearchConfig,
+  plrTypeFilterConfig,
+} from '~/components/PipelineRunsPage/pipelineRunFilterConfigs';
+import {
   plrActionsColumn,
   plrDurationColumn,
   plrNameColumn,
@@ -14,6 +18,7 @@ import FilteredEmptyState from '~/shared/components/empty-state/FilteredEmptySta
 import {
   defineFilters,
   FilterToolbar,
+  type MultiSelectFilterConfig,
   useFilteredData,
   useFilterState,
 } from '~/shared/components/Filter';
@@ -47,20 +52,23 @@ const pipelineRunsColumns: ColumnDefinition<PipelineRunKind>[] = [
   plrActionsColumn,
 ];
 
+// The commit's runs are already loaded, so filter by type in memory.
+const typeFilterConfig: MultiSelectFilterConfig<PipelineRunKind> = {
+  ...plrTypeFilterConfig,
+  mode: 'client',
+  group: 'attributes',
+  filterFn: (run, values) => values.includes(getPipelineRunType(run)),
+};
+
 const filterConfigs = defineFilters<PipelineRunKind>()([
-  {
-    type: 'search',
-    param: 'name',
-    label: 'Name',
-    placeholder: 'Filter by name...',
-  },
-  {
-    type: 'multiSelect',
-    param: 'type',
-    label: 'Type',
-    filterFn: (run, values) => values.includes(getPipelineRunType(run)),
-  },
+  plrNameSearchConfig,
+  typeFilterConfig,
 ] as const);
+
+const filterGroups = {
+  search: { variant: 'filter-group' },
+  attributes: { variant: 'filter-group' },
+} as const;
 
 const filterOptions = { type: PIPELINE_RUN_TYPE_OPTIONS };
 
@@ -92,7 +100,7 @@ const CommitsPipelineRunTab: React.FC = () => {
         isFiltered ? <FilteredEmptyState onClearFilters={clearAll} /> : <PipelineRunEmptyStateV2 />
       }
       toolbar={
-        <FilterToolbar configs={filterConfigs} options={filterOptions}>
+        <FilterToolbar configs={filterConfigs} options={filterOptions} groups={filterGroups}>
           <SortDropdown columns={pipelineRunsColumns} columnStateKey={COLUMN_STATE_KEY} />
           <ColumnManagement
             columns={pipelineRunsColumns}

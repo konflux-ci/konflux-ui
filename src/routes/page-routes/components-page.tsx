@@ -1,7 +1,7 @@
 import { LoaderFunction } from 'react-router-dom';
 import { RouteErrorBoundry } from '@routes/RouteErrorBoundary';
 import { RouterParams } from '@routes/utils';
-import { ActivityTabV2 } from '~/components/ActivityTabV2/ActivityTabV2';
+import { lazyActivityTabV2 } from '~/components/ActivityTabV2/lazyActivityTabV2';
 import {
   linkedSecretsListViewLoader,
   LinkedSecretsListView,
@@ -49,11 +49,11 @@ const componentsPageRoutes = [
       },
       {
         path: `activity/:${RouterParams.activityTab}`,
-        element: <ActivityTabV2 />,
+        lazy: lazyActivityTabV2,
       },
       {
         path: 'activity',
-        element: <ActivityTabV2 />,
+        lazy: lazyActivityTabV2,
       },
       {
         path: `versions`,
