@@ -28,7 +28,9 @@ export const plrNameSearchConfig = {
       param: 'prNumber',
       multiValue: true,
       filterFn: (item, value) =>
-        (item.metadata?.labels?.[PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL] ?? '') === value,
+        (item.metadata?.labels?.[PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL] ??
+          item.metadata?.labels?.[PipelineRunLabel.TEST_PULL_REQUEST_NUMBER_LABEL] ??
+          '') === value,
     },
   ],
 } as const satisfies SwitchableSearchFilterConfig<PipelineRunKind>;
