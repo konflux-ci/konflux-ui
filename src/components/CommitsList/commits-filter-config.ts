@@ -1,6 +1,5 @@
 import { defineFilters } from '~/shared/components/Filter';
 import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
-import { textMatch } from '~/utils/text-filter-utils';
 import type { CommitRow } from './types';
 
 export const commitsFilterConfig = defineFilters<CommitRow>()([
@@ -20,14 +19,13 @@ export const commitsFilterConfig = defineFilters<CommitRow>()([
     filterFn: (commit, selectedStatuses) => selectedStatuses.includes(commit.status),
   },
   {
-    type: 'search',
-    param: 'branchVersion',
-    label: 'Branch / version',
+    type: 'multiSelect',
+    param: 'version',
+    label: 'Version',
     group: 'attributes',
-    filterFn: (commit, value) =>
-      textMatch(commit.branch, value) ||
+    filterFn: (commit, selectedVersions) =>
       commit.pipelineRuns.some((run) =>
-        textMatch(getPipelineRunMetadata(run, 'componentVersion', 'konflux') ?? '', value),
+        selectedVersions.includes(getPipelineRunMetadata(run, 'componentVersion', 'konflux') ?? ''),
       ),
   },
 ] as const);

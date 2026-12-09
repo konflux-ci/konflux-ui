@@ -30,23 +30,25 @@ jest.mock('~/components/CommitsList/CommitDetails', () => ({
 }));
 
 describe('component commits routes', () => {
-  it('registers the component-scoped commit details route', () => {
+  it('lazy loads the component-scoped commit details route', async () => {
     expect(componentCommitsRoutes).toHaveLength(1);
 
     const [detailsRoute] = componentCommitsRoutes;
     expect(detailsRoute.path).toBe(COMPONENT_COMMIT_DETAILS_PATH.path);
-    expect(detailsRoute.element).toEqual(<CommitDetailsView />);
     expect(detailsRoute.errorElement).toEqual(<RouteErrorBoundry />);
+    await expect(detailsRoute.lazy()).resolves.toEqual({ Component: CommitDetailsView });
   });
 
-  it('has index and pipeline runs child routes', () => {
+  it('lazy loads the index and pipeline runs child routes', async () => {
     const [detailsRoute] = componentCommitsRoutes;
     const [indexRoute, pipelineRunsRoute] = detailsRoute.children;
 
     expect(indexRoute.index).toBe(true);
-    expect(indexRoute.element).toEqual(<CommitOverviewTab />);
+    await expect(indexRoute.lazy()).resolves.toEqual({ Component: CommitOverviewTab });
     expect(pipelineRunsRoute.path).toBe('pipelineruns');
-    expect(pipelineRunsRoute.element).toEqual(<CommitsPipelineRunTab />);
+    await expect(pipelineRunsRoute.lazy()).resolves.toEqual({
+      Component: CommitsPipelineRunTab,
+    });
   });
 
   it('gates the route on the component-model feature flag and forwards loader args', () => {

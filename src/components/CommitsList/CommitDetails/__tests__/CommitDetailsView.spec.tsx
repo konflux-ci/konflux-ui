@@ -52,20 +52,14 @@ const buildRun = {
 describe('CommitDetailsView', () => {
   beforeEach(() => {
     useComponentV2Mock.mockReturnValue([component, true, undefined]);
-    usePipelineRunsForComponentCommitMock.mockReturnValue([
-      [buildRun],
-      true,
-      undefined,
-      undefined,
-      { hasNextPage: false, isFetchingNextPage: false },
-    ]);
+    usePipelineRunsForComponentCommitMock.mockReturnValue([[buildRun], true, undefined]);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  it('queries by component and commit without an application', () => {
+  it('queries every page by component and commit without an application', () => {
     renderWithQueryClientAndRouter(
       <CommitDetailsView componentName="my-component" commitName="abc123" />,
     );
@@ -74,6 +68,7 @@ describe('CommitDetailsView', () => {
       'test-ns',
       'my-component',
       'abc123',
+      true,
     );
   });
 
@@ -91,14 +86,51 @@ describe('CommitDetailsView', () => {
     expect(screen.getByRole('tab', { name: 'Pipeline runs' })).toBeInTheDocument();
   });
 
-  it('returns 404 when the commit is missing', () => {
+  it('shows a spinner until every page is fetched', () => {
+    usePipelineRunsForComponentCommitMock.mockReturnValue([[], false, undefined]);
+
+    renderWithQueryClientAndRouter(
+      <CommitDetailsView componentName="my-component" commitName="abc123" />,
+    );
+
+    expect(screen.getByTestId('spinner')).toBeInTheDocument();
+  });
+
+  it('hides the source action when the commit has no source URL', () => {
+    renderWithQueryClientAndRouter(
+      <CommitDetailsView componentName="my-component" commitName="abc123" />,
+    );
+
+    expect(screen.queryByTestId('details__actions')).not.toBeInTheDocument();
+  });
+
+  it('shows the source action when the commit has a source URL', () => {
     usePipelineRunsForComponentCommitMock.mockReturnValue([
-      [],
+      [
+        {
+          ...buildRun,
+          metadata: {
+            ...buildRun.metadata,
+            annotations: {
+              ...buildRun.metadata.annotations,
+              'build.appstudio.openshift.io/repo': 'https://github.com/org/repo',
+            },
+          },
+        },
+      ],
       true,
       undefined,
-      undefined,
-      { hasNextPage: false, isFetchingNextPage: false },
     ]);
+
+    renderWithQueryClientAndRouter(
+      <CommitDetailsView componentName="my-component" commitName="abc123" />,
+    );
+
+    expect(screen.getByTestId('details__actions')).toBeInTheDocument();
+  });
+
+  it('returns 404 when the commit is missing', () => {
+    usePipelineRunsForComponentCommitMock.mockReturnValue([[], true, undefined]);
 
     renderWithQueryClientAndRouter(
       <CommitDetailsView componentName="my-component" commitName="missing" />,

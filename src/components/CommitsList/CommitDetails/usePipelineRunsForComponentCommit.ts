@@ -1,31 +1,37 @@
 import * as React from 'react';
-import { PipelineRunType } from '~/consts/pipelinerun';
 import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
-import { GetNextPage, NextPageProps } from '~/hooks/useTektonResults';
 import { PipelineRunKind } from '~/types';
 import {
   pipelineRunMatchesMetadataFilters,
   toPipelineRunK8sQueryPlan,
-  type PipelineRunMetadataFilter,
 } from '~/utils/pipelinerun-metadata';
 
+/**
+ * Returns every PipelineRun of a component for one commit SHA, using Konflux-style metadata.
+ *
+ * KubeArchive filters by SHA only after fetching component-wide pages, so a matching run can
+ * sit on any page. When `fetchAllPages` is set, the hook keeps fetching until pagination ends
+ * and reports `loaded` only afterwards. Other callers with the same arguments share the cached
+ * pages, so only the outermost consumer needs to set it.
+ *
+ * @returns `[pipelineRuns, loaded, error]`
+ */
 export const usePipelineRunsForComponentCommit = (
   namespace: string | null,
   componentName: string,
   commitName: string,
-  plrType?: PipelineRunType,
-): [PipelineRunKind[], boolean, unknown, GetNextPage, NextPageProps] => {
+  fetchAllPages = false,
+): [PipelineRunKind[], boolean, unknown] => {
   const enabled = !!namespace && !!componentName && !!commitName;
 
-  const queryPlan = React.useMemo(() => {
-    const filters: PipelineRunMetadataFilter[] = [
-      { field: 'component', operator: 'in', values: [componentName] },
-    ];
-    if (plrType) {
-      filters.push({ field: 'pipelineType', operator: 'in', values: [plrType] });
-    }
-    return toPipelineRunK8sQueryPlan({ style: 'konflux', filters });
-  }, [componentName, plrType]);
+  const queryPlan = React.useMemo(
+    () =>
+      toPipelineRunK8sQueryPlan({
+        style: 'konflux',
+        filters: [{ field: 'component', operator: 'in', values: [componentName] }],
+      }),
+    [componentName],
+  );
 
   const querySelector = React.useMemo(
     () => ({
@@ -35,16 +41,20 @@ export const usePipelineRunsForComponentCommit = (
     [queryPlan, commitName],
   );
 
-  const [pipelineRuns, loaded, error, getNextPage, nextPageProps] = usePipelineRunsV2(
-    enabled ? namespace : null,
-    {
-      selector: querySelector,
-    },
-  );
+  const [pipelineRuns, loaded, error, getNextPage, { hasNextPage, isFetchingNextPage }] =
+    usePipelineRunsV2(enabled ? namespace : null, { selector: querySelector });
+
+  const isFetchingRemainingPages = fetchAllPages && loaded && !error && !!hasNextPage;
+
+  React.useEffect(() => {
+    if (isFetchingRemainingPages && !isFetchingNextPage) {
+      getNextPage?.();
+    }
+  }, [isFetchingRemainingPages, isFetchingNextPage, getNextPage]);
 
   return React.useMemo(() => {
-    if (!loaded || error) {
-      return [[], loaded, error, undefined, { hasNextPage: false, isFetchingNextPage: false }];
+    if (!loaded || error || isFetchingRemainingPages) {
+      return [[], loaded && !isFetchingRemainingPages, error];
     }
 
     return [
@@ -53,8 +63,6 @@ export const usePipelineRunsForComponentCommit = (
       ),
       loaded,
       error,
-      getNextPage,
-      nextPageProps,
     ];
-  }, [pipelineRuns, loaded, error, getNextPage, nextPageProps, queryPlan.clientFilters]);
+  }, [pipelineRuns, loaded, error, isFetchingRemainingPages, queryPlan.clientFilters]);
 };

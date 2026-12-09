@@ -22,6 +22,8 @@ import { commitsTableColumns } from './commits-table-config';
 import type { CommitRow } from './types';
 
 const COMMITS_LIST_COLUMN_STATE_KEY = 'component-commits-list';
+// Infinite scroll needs an overflowing table; one archive page can collapse into a few commits.
+const MIN_COMMIT_ROWS = 20;
 
 interface CommitsListProps {
   componentName: string;
@@ -41,7 +43,7 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
   const filterConfigs = React.useMemo(
     () =>
       versionRevision
-        ? commitsFilterConfig.filter((config) => config.param !== 'branchVersion')
+        ? commitsFilterConfig.filter((config) => config.param !== 'version')
         : commitsFilterConfig,
     [versionRevision],
   );
@@ -109,31 +111,34 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
 
   const { filteredData } = useFilteredData(filterConfigs, commits, clientFilterValues);
 
+  const filterOptions = React.useMemo(
+    () => ({
+      status: statusOptions,
+      version: (component?.spec?.source?.versions ?? [])
+        .map(({ name }) => ({ value: name, label: name }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    }),
+    [component?.spec?.source?.versions],
+  );
+
+  const needsMoreRows =
+    pipelineRunsLoaded &&
+    !pipelineRunsError &&
+    !!hasNextPage &&
+    filteredData.length < MIN_COMMIT_ROWS;
+
   React.useEffect(() => {
-    if (
-      pipelineRunsLoaded &&
-      filteredPipelineRuns.length === 0 &&
-      hasNextPage &&
-      !isFetchingNextPage &&
-      getNextPage
-    ) {
-      getNextPage();
+    if (needsMoreRows && !isFetchingNextPage) {
+      getNextPage?.();
     }
-  }, [
-    pipelineRunsLoaded,
-    filteredPipelineRuns.length,
-    hasNextPage,
-    isFetchingNextPage,
-    getNextPage,
-  ]);
+  }, [needsMoreRows, isFetchingNextPage, getNextPage]);
 
   const error = componentError ?? pipelineRunsError;
   if (error) {
     return getErrorState(error, componentError ? componentLoaded : pipelineRunsLoaded, 'commits');
   }
 
-  const loaded =
-    pipelineRunsLoaded && !(hasNextPage && filteredPipelineRuns.length === 0) && !componentError;
+  const loaded = pipelineRunsLoaded && !(hasNextPage && filteredData.length === 0);
 
   return (
     <TableContainer
@@ -146,7 +151,7 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
       toolbar={
         <FilterToolbar
           configs={filterConfigs}
-          options={{ status: statusOptions }}
+          options={filterOptions}
           groups={{
             search: { variant: 'filter-group' },
             attributes: { variant: 'filter-group' },

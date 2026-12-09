@@ -45,6 +45,7 @@ const CommitDetailsView: React.FC<CommitDetailsViewProps> = ({
     namespace,
     componentName,
     commitName,
+    true,
   );
 
   const buildPipelineRuns = React.useMemo(
@@ -142,13 +143,17 @@ const CommitDetailsView: React.FC<CommitDetailsViewProps> = ({
           name: commitDisplayName,
         },
       ]}
-      actions={[
-        {
-          key: 'go-to-source',
-          label: 'Go to source',
-          onClick: () => commit.shaURL && window.open(commit.shaURL),
-        },
-      ]}
+      actions={
+        commit.shaURL
+          ? [
+              {
+                key: 'go-to-source',
+                label: 'Go to source',
+                onClick: () => window.open(commit.shaURL),
+              },
+            ]
+          : []
+      }
       baseURL={COMPONENT_COMMIT_DETAILS_PATH.createPath({
         workspaceName: namespace,
         componentName,

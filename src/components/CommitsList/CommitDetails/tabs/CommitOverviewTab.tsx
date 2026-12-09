@@ -6,6 +6,8 @@ import {
   DescriptionListDescription,
   DescriptionListGroup,
   DescriptionListTerm,
+  EmptyState,
+  EmptyStateBody,
   Flex,
   FlexItem,
   Spinner,
@@ -70,7 +72,13 @@ const CommitOverviewTab: React.FC = () => {
   }
 
   if (!commit) {
-    return null;
+    return (
+      <EmptyState titleText="Commit not found" headingLevel="h4" data-test="commit-not-found">
+        <EmptyStateBody>
+          No data was found for commit {commitName} in component {componentName}.
+        </EmptyStateBody>
+      </EmptyState>
+    );
   }
 
   return (

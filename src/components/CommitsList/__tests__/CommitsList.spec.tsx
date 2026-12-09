@@ -35,6 +35,7 @@ const component = {
     namespace: 'test-ns',
     creationTimestamp: '2024-01-01T00:00:00Z',
   },
+  spec: { source: { versions: [{ name: 'main' }, { name: 'other' }] } },
 };
 
 const buildRun = {
@@ -150,11 +151,46 @@ describe('CommitsList', () => {
     expect(screen.queryByRole('link', { name: /Add feature/i })).not.toBeInTheDocument();
   });
 
-  it('filters by branch or version', async () => {
-    renderList('?branchVersion=other');
+  it('filters by component version', async () => {
+    renderList('?version=%5B%22other%22%5D');
 
     await waitFor(() => expect(screen.getByText('No results found')).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: /Add feature/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps commits from the selected component version', async () => {
+    renderList('?version=%5B%22main%22%5D');
+
+    expect(await screen.findByRole('link', { name: /Add feature/i })).toBeInTheDocument();
+  });
+
+  it('fetches more pages until enough commit rows are available', () => {
+    const getNextPage = jest.fn();
+    usePipelineRunsV2Mock.mockReturnValue([
+      [testRun],
+      true,
+      undefined,
+      getNextPage,
+      { hasNextPage: true, isFetchingNextPage: false },
+    ]);
+    renderList();
+
+    expect(getNextPage).toHaveBeenCalled();
+    expect(screen.queryByText('Monitor your CI/CD activity in one place')).not.toBeInTheDocument();
+  });
+
+  it('does not fetch another page while one is in flight', () => {
+    const getNextPage = jest.fn();
+    usePipelineRunsV2Mock.mockReturnValue([
+      [buildRun],
+      true,
+      undefined,
+      getNextPage,
+      { hasNextPage: true, isFetchingNextPage: true },
+    ]);
+    renderList();
+
+    expect(getNextPage).not.toHaveBeenCalled();
   });
 
   it('shows component errors', () => {

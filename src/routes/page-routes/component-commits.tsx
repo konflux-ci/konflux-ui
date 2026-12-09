@@ -1,11 +1,6 @@
 import type { LoaderFunction } from 'react-router-dom';
 import { COMPONENT_COMMIT_DETAILS_PATH } from '@routes/paths';
 import { RouteErrorBoundry } from '@routes/RouteErrorBoundary';
-import {
-  CommitDetailsView,
-  CommitOverviewTab,
-  CommitsPipelineRunTab,
-} from '~/components/CommitsList/CommitDetails';
 import { componentDetailsViewLoader } from '~/components/ComponentsPage/ComponentDetails';
 import { ensureFeatureFlagOnLoader } from '~/feature-flags/utils';
 
@@ -14,20 +9,34 @@ const componentCommitDetailsLoader: LoaderFunction = (args) => {
   return componentDetailsViewLoader(args);
 };
 
+const importCommitDetails = () =>
+  import(
+    '~/components/CommitsList/CommitDetails' /* webpackChunkName: "component-commit-details" */
+  );
+
 const componentCommitsRoutes = [
   {
     path: COMPONENT_COMMIT_DETAILS_PATH.path,
     errorElement: <RouteErrorBoundry />,
     loader: componentCommitDetailsLoader,
-    element: <CommitDetailsView />,
+    async lazy() {
+      const { CommitDetailsView } = await importCommitDetails();
+      return { Component: CommitDetailsView };
+    },
     children: [
       {
         index: true,
-        element: <CommitOverviewTab />,
+        async lazy() {
+          const { CommitOverviewTab } = await importCommitDetails();
+          return { Component: CommitOverviewTab };
+        },
       },
       {
         path: 'pipelineruns',
-        element: <CommitsPipelineRunTab />,
+        async lazy() {
+          const { CommitsPipelineRunTab } = await importCommitDetails();
+          return { Component: CommitsPipelineRunTab };
+        },
       },
     ],
   },
