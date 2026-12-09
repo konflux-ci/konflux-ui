@@ -5088,15 +5088,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/addon-webpack5-compiler-swc@npm:4.0.6":
-  version: 4.0.6
-  resolution: "@storybook/addon-webpack5-compiler-swc@npm:4.0.6"
+"@storybook/addon-webpack5-compiler-swc@npm:4.0.7":
+  version: 4.0.7
+  resolution: "@storybook/addon-webpack5-compiler-swc@npm:4.0.7"
   dependencies:
     "@swc/core": "npm:^1.13.5"
     swc-loader: "npm:^0.2.6"
   peerDependencies:
-    storybook: ^0.0.0-0 || ^9.0.0 || ^10.0.0-0 || ^10.1.0-0 || ^10.2.0-0 || ^10.3.0-0 || ^10.4.0-0 || ^10.5.0-0 || ^10.6.0-0 || ^11.0.0-0
-  checksum: 10/338f22a64911939aed9522e74745041a58a62e492b9de5cde4390af783b3ec17a05858c5056b7246c902dbcb55a20abfe51276f5e25a22defd702adc5596cf49
+    storybook: ^0.0.0-0 || ^9.0.0 || ^10.0.0-0 || ^10.1.0-0 || ^10.2.0-0 || ^10.3.0-0 || ^10.4.0-0 || ^10.5.0-0 || ^10.6.0-0 || ^11.0.0-0 || ^11.1.0-0
+  checksum: 10/1b79cd308cd217af98e7283b8c642a78af78054c7be38af0c3cdade7510ae3111b8c53f7c81e9fec18af21f9ab4b681651dabc28a52d40cdeaf8ead95b35e7b9
   languageName: node
   linkType: hard
 
@@ -14802,7 +14802,7 @@ __metadata:
     "@sentry/react": "npm:^10.38.0"
     "@size-limit/file": "npm:^13.0.3"
     "@storybook/addon-a11y": "npm:10.6.9"
-    "@storybook/addon-webpack5-compiler-swc": "npm:4.0.6"
+    "@storybook/addon-webpack5-compiler-swc": "npm:4.0.7"
     "@storybook/react": "npm:10.6.9"
     "@storybook/react-webpack5": "npm:10.6.9"
     "@storybook/test-runner": "npm:0.26.1"
