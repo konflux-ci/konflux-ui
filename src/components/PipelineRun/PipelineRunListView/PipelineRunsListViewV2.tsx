@@ -172,18 +172,18 @@ const PipelineRunsListViewV2: React.FC<PipelineRunsListViewPropsV2> = ({
     [component?.spec?.source?.versions],
   );
 
+  const { filteredData } = useFilteredData(configs, versionPipelineRuns, clientFilterValues);
+
   // KubeArchive ignores the version CEL filter, so a page can hold only other versions.
   // The table that drives infinite scroll is not mounted while nothing matches.
   const isSearchingVersionRuns =
-    !!versionName && plrLoaded && !plrError && versionPipelineRuns.length === 0 && !!hasNextPage;
+    !!versionName && plrLoaded && !plrError && filteredData.length === 0 && !!hasNextPage;
 
   React.useEffect(() => {
     if (isSearchingVersionRuns && !isFetchingNextPage) {
       getNextPage?.();
     }
   }, [isSearchingVersionRuns, isFetchingNextPage, getNextPage]);
-
-  const { filteredData } = useFilteredData(configs, versionPipelineRuns, clientFilterValues);
 
   const error = compError ?? plrError;
   if (error) {

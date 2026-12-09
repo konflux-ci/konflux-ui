@@ -347,6 +347,17 @@ describe('PipelineRunsListViewV2', () => {
     expect(screen.getByTestId('table-skeleton')).toBeInTheDocument();
   });
 
+  it('keeps loading archive pages while client filters hide every route version run', () => {
+    const getNextPage = jest.fn();
+    mockPipelineRunsResult(pipelineRuns, { hasNextPage: true, getNextPage });
+    renderView({
+      versionName: 'main',
+      searchParams: `?type=${filterParam([PipelineRunType.BUILD])}`,
+    });
+    expect(getNextPage).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('table-skeleton')).toBeInTheDocument();
+  });
+
   it('waits for the in-flight archive page before requesting another', () => {
     const getNextPage = jest.fn();
     mockPipelineRunsResult(pipelineRuns, {
