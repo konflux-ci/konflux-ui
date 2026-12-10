@@ -4,11 +4,12 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AIStateContext } from '@redhat-cloud-services/ai-react-state';
 import { LightspeedClient, TEMP_CONVERSATION_ID } from '@redhat-cloud-services/lightspeed-client';
-import { useAIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
+import { AIChatSessionContext } from '~/components/AIChat/AIChatSessionContext';
 import type { AIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import AIChatSessionRuntime from '~/components/AIChat/AIChatSessionRuntime';
 import { useDeleteConversationMutation } from '~/components/AIChat/history/useConversationActions';
 import { useConversationNavigation } from '~/components/AIChat/history/useConversationNavigation';
+import { useDeleteConversation } from '~/components/AIChat/history/useDeleteConversation';
 import { getLightspeedClient } from '~/lightspeed/lightspeedClient';
 import { createTestQueryClient } from '~/unit-test-utils';
 
@@ -41,27 +42,38 @@ const setup = async () => {
     },
   );
   jest.mocked(getLightspeedClient).mockReturnValue(client);
+  const queryClient = createTestQueryClient();
   let session: AIChatSession | null = null;
-  const onSessionChange = (next: AIChatSession | null) => {
+  const publishSession = (next: AIChatSession | null) => {
     session = next;
   };
-  const queryClient = createTestQueryClient();
+  const TestWrapper = ({ children }: { children: React.ReactNode }) => {
+    const [currentSession, setSession] = React.useState<AIChatSession | null>(null);
+    return (
+      <QueryClientProvider client={queryClient}>
+        <AIChatSessionContext.Provider value={currentSession}>
+          <AIChatSessionRuntime
+            onSessionChange={(next) => {
+              setSession(next);
+              publishSession(next);
+            }}
+          >
+            {children}
+          </AIChatSessionRuntime>
+        </AIChatSessionContext.Provider>
+      </QueryClientProvider>
+    );
+  };
   const { result } = renderHook(
     () => {
-      const { deleteConversation } = useAIChatRuntime();
+      const deleteConversation = useDeleteConversation();
       return {
         navigation: useConversationNavigation(),
         remove: useDeleteConversationMutation(deleteConversation),
         manager: React.useContext(AIStateContext).getState(),
       };
     },
-    {
-      wrapper: ({ children }) => (
-        <QueryClientProvider client={queryClient}>
-          <AIChatSessionRuntime onSessionChange={onSessionChange}>{children}</AIChatSessionRuntime>
-        </QueryClientProvider>
-      ),
-    },
+    { wrapper: TestWrapper },
   );
   await waitFor(() => expect(session?.isInitializing).toBe(false));
   const getSession = () => {
@@ -184,7 +196,7 @@ it('does not rerender history navigation when the transcript receives a streamed
   });
 });
 
-it('deletes the selected chat and starts one fresh draft', async () => {
+it('deletes the selected chat and checks out a draft in memory', async () => {
   const { result, fetchFunction, client } = await setup();
   fetchFunction.mockResolvedValueOnce(json(200, history));
   await act(async () => {
@@ -200,7 +212,7 @@ it('deletes the selected chat and starts one fresh draft', async () => {
     expect.stringContaining('/v1/conversations/selected'),
     expect.objectContaining({ method: 'DELETE' }),
   );
-  expect(draft).toHaveBeenCalledTimes(1);
+  expect(draft).not.toHaveBeenCalled();
   expect(result.current.navigation.activeConversationId).toBe(TEMP_CONVERSATION_ID);
 });
 
@@ -219,54 +231,78 @@ it('preserves the current transcript when deleting another chat', async () => {
   expect(result.current.manager.getActiveConversationMessages()).toHaveLength(2);
 });
 
-it('recovers from a draft failure after deletion without repeating the delete', async () => {
+it('deletes another conversation while the active conversation is streaming', async () => {
   const { result, client, fetchFunction, getSession } = await setup();
   fetchFunction.mockResolvedValueOnce(json(200, history));
   await act(async () => {
-    await result.current.navigation.selectConversation('selected');
+    await result.current.navigation.selectConversation('current');
   });
-  jest.spyOn(client, 'createNewConversation').mockRejectedValueOnce(new Error('draft failed'));
+
+  let finishSend!: () => void;
+  jest.spyOn(client, 'sendMessage').mockImplementation((conversationId, _message, options) => {
+    const reply = {
+      answer: 'streaming',
+      messageId: 'bot',
+      conversationId,
+      additionalAttributes: {},
+    };
+    return new Promise((resolve) => {
+      finishSend = () => resolve({ ...reply, date: new Date() });
+      options?.handleChunk?.(reply);
+    });
+  });
+
+  let pendingSend!: Promise<void>;
+  act(() => {
+    pendingSend = getSession().sendMessage('go');
+  });
+
   fetchFunction.mockClear().mockResolvedValueOnce(json(200, { deleted: true }));
   await act(async () => {
-    await result.current.remove.mutateAsync('selected');
+    await result.current.remove.mutateAsync('other');
   });
-  expect(getSession().sendError).toMatch(/conversation deleted/i);
-  expect(getSession().isSendDisabled).toBe(true);
-  await getSession().sendMessage('send before recovery');
+
   expect(fetchFunction).toHaveBeenCalledTimes(1);
+  expect(fetchFunction).toHaveBeenCalledWith(
+    expect.stringContaining('/v1/conversations/other'),
+    expect.objectContaining({ method: 'DELETE' }),
+  );
+  expect(result.current.navigation.activeConversationId).toBe('current');
+
   await act(async () => {
-    await result.current.navigation.startNewChat();
+    finishSend();
+    await pendingSend;
   });
-  expect(result.current.navigation.activeConversationId).toBe(TEMP_CONVERSATION_ID);
-  expect(getSession().isSendDisabled).toBe(false);
-  expect(getSession().sendError).toBeUndefined();
-  expect(fetchFunction).toHaveBeenCalledTimes(1);
 });
 
-it('blocks sends during delete and releases the guard after a failed request', async () => {
+it('allows sends while deleting another conversation', async () => {
   const { result, fetchFunction, getSession } = await setup();
   fetchFunction.mockResolvedValueOnce(json(200, history));
   await act(async () => {
-    await result.current.navigation.selectConversation('selected');
+    await result.current.navigation.selectConversation('current');
   });
-  let respond!: (response: Response) => void;
+
+  let respondDelete!: (response: Response) => void;
   fetchFunction.mockClear().mockImplementationOnce(
     () =>
       new Promise((resolve) => {
-        respond = resolve;
+        respondDelete = resolve;
       }),
   );
+
   let deletion!: Promise<void>;
   act(() => {
-    deletion = result.current.remove.mutateAsync('selected');
+    deletion = result.current.remove.mutateAsync('other');
   });
   await waitFor(() => expect(fetchFunction).toHaveBeenCalledTimes(1));
+
   await act(async () => {
     await getSession().sendMessage('during delete');
-    expect(fetchFunction).toHaveBeenCalledTimes(1);
-    respond(json(503, {}));
+    expect(fetchFunction).toHaveBeenCalledTimes(2);
+    respondDelete(json(503, {}));
     await expect(deletion).rejects.toThrow();
   });
-  expect(result.current.navigation.activeConversationId).toBe('selected');
+
+  expect(result.current.navigation.activeConversationId).toBe('current');
   expect(getSession().isSendDisabled).toBe(false);
 });

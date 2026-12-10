@@ -1,13 +1,13 @@
 import * as React from 'react';
 import {
+  AIStateContext,
   useActiveConversation,
   useCreateNewConversation,
+  useIsInitializing,
   useInProgress,
-  AIStateContext,
   useSetActiveConversation,
 } from '@redhat-cloud-services/ai-react-state';
 import { TEMP_CONVERSATION_ID } from '@redhat-cloud-services/lightspeed-client';
-import { useAIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
 import { getChatErrorMessage } from '~/components/AIChat/chat-errors';
 import {
   KONFLUX_AI_HISTORY_BUSY,
@@ -15,9 +15,9 @@ import {
 } from '~/components/AIChat/const';
 import { logger } from '~/monitoring/logger';
 
-export type ConversationCommandResult = { ok: true } | { ok: false; message: string };
+type ConversationCommandResult = { ok: true } | { ok: false; message: string };
 
-const withRecoveryGuidance = (message: string): string =>
+const wrapCommandError = (message: string): string =>
   `${message} ${KONFLUX_AI_HISTORY_SELECT_RECOVERY}`;
 
 const toError = (error: unknown, fallback: string): Error =>
@@ -33,20 +33,20 @@ export type ConversationNavigation = {
 };
 
 /**
- * Selects conversations and starts drafts against the shared AI session.
+ * Selects conversations and starts drafts while the active chat is idle.
  *
- * @returns Active conversation id for row highlight, command failure text, and
- * select/new-chat commands that acquire the runtime navigation lock.
+ * @returns Active conversation id, command failure text, and commands that reject when
+ * the Red Hat state manager is still loading a conversation or streaming a response.
  */
 export const useConversationNavigation = (): ConversationNavigation => {
-  const { isNavigating, tryAcquireNavigation, releaseNavigation } = useAIChatRuntime();
+  const { getState } = React.useContext(AIStateContext);
   const [commandError, setCommandError] = React.useState<string>();
-  const createNewConversation = useCreateNewConversation();
-  const setActiveConversation = useSetActiveConversation();
   const activeConversation = useActiveConversation();
   const activeConversationId = activeConversation?.id ?? null;
-  const { getState } = React.useContext(AIStateContext);
+  const isInitializing = useIsInitializing();
   const isInProgress = useInProgress();
+  const createNewConversation = useCreateNewConversation();
+  const setActiveConversation = useSetActiveConversation();
 
   const clearCommandError = React.useCallback(() => {
     setCommandError(undefined);
@@ -54,7 +54,8 @@ export const useConversationNavigation = (): ConversationNavigation => {
 
   const selectConversation = React.useCallback(
     async (conversationId: string): Promise<ConversationCommandResult> => {
-      if (!tryAcquireNavigation()) {
+      const manager = getState();
+      if (manager.isInitializing() || manager.getMessageInProgress()) {
         return { ok: false, message: KONFLUX_AI_HISTORY_BUSY };
       }
 
@@ -69,18 +70,17 @@ export const useConversationNavigation = (): ConversationNavigation => {
           toError(error, 'unknown selection failure'),
           { conversationId },
         );
-        const message = withRecoveryGuidance(getChatErrorMessage(error));
+        const message = wrapCommandError(getChatErrorMessage(error));
         setCommandError(message);
         return { ok: false, message };
-      } finally {
-        releaseNavigation();
       }
     },
-    [releaseNavigation, setActiveConversation, tryAcquireNavigation],
+    [getState, setActiveConversation],
   );
 
   const startNewChat = React.useCallback(async (): Promise<ConversationCommandResult> => {
-    if (!tryAcquireNavigation()) {
+    const manager = getState();
+    if (manager.isInitializing() || manager.getMessageInProgress()) {
       return { ok: false, message: KONFLUX_AI_HISTORY_BUSY };
     }
 
@@ -88,26 +88,21 @@ export const useConversationNavigation = (): ConversationNavigation => {
 
     try {
       const currentId = getState().getActiveConversationId();
-      // Before the first send, the dock already displays an empty chat.
-      if (currentId !== null) {
-        await createNewConversation(currentId !== TEMP_CONVERSATION_ID);
-      }
+      await createNewConversation(currentId !== TEMP_CONVERSATION_ID);
       return { ok: true };
     } catch (error) {
       logger.error('Failed to start new Lightspeed chat', toError(error, 'unknown create failure'));
-      const message = withRecoveryGuidance(getChatErrorMessage(error));
+      const message = wrapCommandError(getChatErrorMessage(error));
       setCommandError(message);
       return { ok: false, message };
-    } finally {
-      releaseNavigation();
     }
-  }, [getState, createNewConversation, releaseNavigation, tryAcquireNavigation]);
+  }, [createNewConversation, getState]);
 
   return React.useMemo(
     () => ({
       activeConversationId,
       commandError,
-      isCommandDisabled: isInProgress || isNavigating,
+      isCommandDisabled: isInitializing || isInProgress,
       clearCommandError,
       selectConversation,
       startNewChat,
@@ -116,8 +111,8 @@ export const useConversationNavigation = (): ConversationNavigation => {
       activeConversationId,
       clearCommandError,
       commandError,
+      isInitializing,
       isInProgress,
-      isNavigating,
       selectConversation,
       startNewChat,
     ],

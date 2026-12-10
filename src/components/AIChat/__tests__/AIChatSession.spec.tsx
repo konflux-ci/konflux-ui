@@ -3,7 +3,7 @@ import * as React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { LightspeedClientError } from '@redhat-cloud-services/lightspeed-client';
 import { AIChatGate } from '~/components/AIChat/AIChatGate';
-import { useAIChatSession } from '~/components/AIChat/AIChatSessionContext';
+import { useAIChatSession, type AIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import { KONFLUX_AI_ERROR_QUOTA } from '~/components/AIChat/chat-errors';
 
 const mockInit = jest.fn();
@@ -51,8 +51,10 @@ describe('shared AI chat session', () => {
     });
 
     const onRender = jest.fn();
+    const sessions: AIChatSession[] = [];
     const Consumer = ({ name }: { name: string }) => {
       const session = useAIChatSession();
+      if (session) sessions.push(session);
       onRender(name);
       return (
         <>
@@ -81,6 +83,11 @@ describe('shared AI chat session', () => {
     expect(second).toBeDisabled();
     act(() => finishInit({ conversations: [] }));
     await waitFor(() => expect(first).toBeEnabled());
+    await waitFor(() => expect(sessions.length).toBeGreaterThan(0));
+    const session = sessions[sessions.length - 1];
+    expect(session).not.toHaveProperty('activeConversationId');
+    expect(session).not.toHaveProperty('isMessageInProgress');
+    expect(session).not.toHaveProperty('markConversationDeleted');
     act(() => {
       first.click();
       second.click();

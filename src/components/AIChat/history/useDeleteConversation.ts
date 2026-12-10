@@ -1,57 +1,41 @@
 import * as React from 'react';
-import {
-  AIStateContext,
-  useClient,
-  useCreateNewConversation,
-} from '@redhat-cloud-services/ai-react-state';
-import type { LightspeedClient } from '@redhat-cloud-services/lightspeed-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { AIStateContext } from '@redhat-cloud-services/ai-react-state';
 import { KONFLUX_AI_HISTORY_BUSY } from '~/components/AIChat/const';
-import { logger } from '~/monitoring/logger';
+import type { KonfluxStateManager } from '~/components/AIChat/state-manager';
+import type { ConversationRecord } from '~/lightspeed/conversation-history';
+import { CONVERSATION_HISTORY_QUERY_KEY } from './useConversationList';
 
-type UseDeleteConversationOptions = {
-  tryAcquireNavigation: () => boolean;
-  releaseNavigation: () => void;
-};
-
-export const useDeleteConversation = ({
-  tryAcquireNavigation,
-  releaseNavigation,
-}: UseDeleteConversationOptions) => {
-  const client = useClient<LightspeedClient>();
-  const createNewConversation = useCreateNewConversation();
+/**
+ * Deletes a conversation and validates the active session before the request.
+ *
+ * @returns Command that updates the history list optimistically through the RedHat state manager.
+ */
+export const useDeleteConversation = () => {
+  const queryClient = useQueryClient();
   const { getState } = React.useContext(AIStateContext);
-  const [deletedConversationId, setDeletedConversationId] = React.useState<string>();
+  const stateManager = getState() as KonfluxStateManager;
 
-  const recoverAfterDelete = React.useCallback(
+  return React.useCallback(
     async (id: string) => {
-      if (getState().getActiveConversationId() !== id) return;
-      try {
-        await createNewConversation(true);
-      } catch (error) {
-        setDeletedConversationId(id);
-        logger.error(
-          'Failed to start a draft after deleting the active conversation',
-          error instanceof Error ? error : new Error(String(error)),
-        );
-      }
-    },
-    [createNewConversation, getState],
-  );
-
-  const deleteConversation = React.useCallback(
-    async (id: string) => {
-      if (!tryAcquireNavigation()) {
+      const state = stateManager.getState();
+      if (state.activeConversationId === id && state.messageInProgress) {
         throw new Error(KONFLUX_AI_HISTORY_BUSY);
       }
+
+      const previousRecords =
+        queryClient.getQueryData<ConversationRecord[]>(CONVERSATION_HISTORY_QUERY_KEY) ?? [];
+      queryClient.setQueryData<ConversationRecord[]>(CONVERSATION_HISTORY_QUERY_KEY, (records) =>
+        records?.filter((record) => record.id !== id),
+      );
+
       try {
-        await client.deleteConversation(id);
-        await recoverAfterDelete(id);
-      } finally {
-        releaseNavigation();
+        await stateManager.deleteConversation(id);
+      } catch (error) {
+        queryClient.setQueryData(CONVERSATION_HISTORY_QUERY_KEY, [...previousRecords]);
+        throw error;
       }
     },
-    [client, recoverAfterDelete, releaseNavigation, tryAcquireNavigation],
+    [queryClient, stateManager],
   );
-
-  return { deleteConversation, deletedConversationId };
 };

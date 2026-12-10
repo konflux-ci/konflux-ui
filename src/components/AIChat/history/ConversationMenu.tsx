@@ -1,8 +1,8 @@
 import { DropdownItem, DropdownList } from '@patternfly/react-core';
-import { useAIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
 import { useModalLauncher } from '~/components/modal/ModalProvider';
 import { deleteConversationModal } from './DeleteConversationModal';
 import { renameConversationModal } from './RenameConversationModal';
+import { useDeleteConversation } from './useDeleteConversation';
 
 type ConversationMenuProps = {
   id: string;
@@ -12,7 +12,7 @@ type ConversationMenuProps = {
 
 export const ConversationMenu = ({ id, text, onSaved }: ConversationMenuProps) => {
   const showModal = useModalLauncher();
-  const { deleteConversation } = useAIChatRuntime();
+  const deleteConversation = useDeleteConversation();
 
   return (
     <DropdownList>

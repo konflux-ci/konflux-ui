@@ -1,6 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AIChatRuntimeContext } from '~/components/AIChat/AIChatRuntimeContext';
 import { KONFLUX_AI_ERROR_PERMISSION } from '~/components/AIChat/chat-errors';
 import { KONFLUX_AI_HISTORY_BUSY } from '~/components/AIChat/const';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
@@ -10,12 +9,10 @@ import { ModalProvider } from '~/components/modal/ModalProvider';
 import { renderWithQueryClient } from '~/unit-test-utils';
 
 const deleteConversation = jest.fn();
-const runtime = {
-  tryAcquireNavigation: jest.fn(),
-  releaseNavigation: jest.fn(),
-  isNavigating: false,
-  deleteConversation,
-};
+
+jest.mock('~/components/AIChat/history/useDeleteConversation', () => ({
+  useDeleteConversation: () => deleteConversation,
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -49,11 +46,9 @@ const openRowMenu = async () => {
   });
   renderWithQueryClient(
     <ModalProvider>
-      <AIChatRuntimeContext.Provider value={runtime}>
-        <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-          Transcript
-        </AIChatHistoryDrawer>
-      </AIChatRuntimeContext.Provider>
+      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
+        Transcript
+      </AIChatHistoryDrawer>
     </ModalProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Chat history drawer' }));
