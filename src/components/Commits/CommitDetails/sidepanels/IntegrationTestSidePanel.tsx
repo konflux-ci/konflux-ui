@@ -16,10 +16,13 @@ import {
 import { ElementModel, GraphElement } from '@patternfly/react-topology';
 import { FeatureFlagIndicator } from '~/feature-flags/FeatureFlagIndicator';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
+import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import PipelineIcon from '../../../../assets/pipelineIcon.svg';
 import { PipelineRunLabel } from '../../../../consts/pipelinerun';
 import {
   COMPONENT_DETAILS_PATH,
+  COMPONENT_DETAILS_V2_PATH,
+  GROUP_INTEGRATION_TEST_DETAILS_PATH,
   INTEGRATION_TEST_DETAILS_PATH,
   PIPELINE_RUNS_LOG_PATH,
 } from '../../../../routes/paths';
@@ -70,11 +73,19 @@ const IntegrationTestSidePanel: React.FC<
         <span className="commit-side-panel__head-title">
           {integrationTestPipeline ? (
             <Link
-              to={INTEGRATION_TEST_DETAILS_PATH.createPath({
-                applicationName: workflowData.application,
-                workspaceName: namespace,
-                integrationTestName: workflowNode.getLabel(),
-              })}
+              to={
+                workflowData?.componentName
+                  ? GROUP_INTEGRATION_TEST_DETAILS_PATH.createPath({
+                      workspaceName: namespace,
+                      groupName: workflowData.groupName,
+                      integrationTestName: workflowNode.getLabel(),
+                    })
+                  : INTEGRATION_TEST_DETAILS_PATH.createPath({
+                      applicationName: workflowData?.application,
+                      workspaceName: namespace,
+                      integrationTestName: workflowNode.getLabel(),
+                    })
+              }
             >
               {workflowNode.getLabel()}
             </Link>
@@ -129,7 +140,16 @@ const IntegrationTestSidePanel: React.FC<
           <DescriptionListGroup>
             <DescriptionListTerm>Component</DescriptionListTerm>
             <DescriptionListDescription>
-              {integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
+              {workflowData?.componentName ? (
+                <Link
+                  to={COMPONENT_DETAILS_V2_PATH.createPath({
+                    workspaceName: namespace,
+                    componentName: workflowData.componentName,
+                  })}
+                >
+                  {workflowData.componentName}
+                </Link>
+              ) : integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
                 integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.APPLICATION] ? (
                   <Link
                     to={COMPONENT_DETAILS_PATH.createPath({
@@ -190,11 +210,15 @@ const IntegrationTestSidePanel: React.FC<
                     component={(props) => (
                       <Link
                         {...props}
-                        to={PIPELINE_RUNS_LOG_PATH.createPath({
-                          applicationName: workflowData.application,
-                          pipelineRunName: integrationTestPipeline.metadata?.name,
-                          workspaceName: namespace,
-                        })}
+                        to={
+                          workflowData?.componentName
+                            ? `${getPipelineRunDetailsPath(integrationTestPipeline)}/logs`
+                            : PIPELINE_RUNS_LOG_PATH.createPath({
+                                applicationName: workflowData?.application,
+                                pipelineRunName: integrationTestPipeline.metadata?.name,
+                                workspaceName: namespace,
+                              })
+                        }
                       />
                     )}
                   >
