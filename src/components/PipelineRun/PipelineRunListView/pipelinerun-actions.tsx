@@ -462,8 +462,14 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
               {
                 id: 'rerun',
                 label: 'Rerun',
-                // stay in the component/group context after a konflux rerun
-                cta: () => startNewBuildV2(rerunCtx.component, [version]),
+                cta: async () => {
+                  const fresh = await k8sQueryGetResource<ComponentKind>({
+                    model: ComponentModelV2,
+                    queryOptions: { ns: namespace, name: componentName },
+                  });
+                  if (!versionIsCurrent(fresh, version)) return;
+                  await startNewBuildV2(fresh, [version]);
+                },
                 disabled: isCancelling,
                 disabledTooltip: isCancelling ? PIPELINE_RUN_CANCELLING_MESSAGE : null,
               },
