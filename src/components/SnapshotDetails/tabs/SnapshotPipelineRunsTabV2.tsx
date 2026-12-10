@@ -23,7 +23,6 @@ import { usePipelineRunV2, usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
 import { useSnapshot } from '~/hooks/useSnapshots';
 import { HttpError } from '~/k8s/error';
 import { RouterParams } from '~/routes/utils';
-import ActionMenu from '~/shared/components/action-menu/ActionMenu';
 import FilteredEmptyState from '~/shared/components/empty-state/FilteredEmptyState';
 import {
   defineFilters,
@@ -36,7 +35,6 @@ import { ColumnDefinition, SortDropdown, Table, TableContainer } from '~/shared/
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { PipelineRunKind } from '~/types';
-import { downloadYamlAction } from '~/utils/common-utils';
 import { PIPELINE_RUN_TYPE_OPTIONS } from '~/utils/pipeline-run-filter-utils';
 import { PLRStatus } from '~/utils/plr-status-config';
 
@@ -49,10 +47,7 @@ const columns: ColumnDefinition<PipelineRunKind>[] = [
   plrStatusColumn,
   plrTypeColumn,
   plrTriggerReferenceColumn,
-  {
-    ...plrActionsColumn,
-    cell: ({ row }) => <ActionMenu actions={[downloadYamlAction(row.original)]} />,
-  },
+  plrActionsColumn,
 ];
 const filters = defineFilters<PipelineRunKind>()([
   plrNameSearchConfig,
