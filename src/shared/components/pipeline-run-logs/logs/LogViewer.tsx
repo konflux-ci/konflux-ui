@@ -9,8 +9,11 @@ import {
   DropdownList,
   Flex,
   FlexItem,
+  List,
+  ListItem,
   MenuToggle,
   Popover,
+  pluralize,
   SearchInput,
   Spinner,
   Toolbar,
@@ -170,19 +173,17 @@ const LogViewer: React.FC<Props> = ({
         if (result.failedSteps.length > 0) {
           addToast({
             variant: 'danger',
-            title: `Unable to download logs for ${result.failedSteps.length} step${
-              result.failedSteps.length === 1 ? '' : 's'
-            }`,
+            title: `Unable to download logs for ${pluralize(result.failedSteps.length, 'step')}`,
             description: (
               <>
                 <p>The downloaded file may be incomplete.</p>
-                <ul>
+                <List>
                   {result.failedSteps.map((step) => (
-                    <li key={`${step.taskName}-${step.stepName}`}>
+                    <ListItem key={`${step.taskName}-${step.stepName}`}>
                       {step.taskName}: {step.stepName}
-                    </li>
+                    </ListItem>
                   ))}
-                </ul>
+                </List>
               </>
             ),
           });
@@ -193,17 +194,11 @@ const LogViewer: React.FC<Props> = ({
         if (unavailableCount > 0) {
           const parts: string[] = [];
           if (result.skippedWaitingCount > 0) {
-            parts.push(
-              `${result.skippedWaitingCount} waiting step${
-                result.skippedWaitingCount === 1 ? '' : 's'
-              }`,
-            );
+            parts.push(pluralize(result.skippedWaitingCount, 'waiting step'));
           }
 
           if (result.timedOutCount > 0) {
-            parts.push(
-              `${result.timedOutCount} step${result.timedOutCount === 1 ? '' : 's'} that timed out`,
-            );
+            parts.push(`${pluralize(result.timedOutCount, 'step')} that timed out`);
           }
 
           addToast({
