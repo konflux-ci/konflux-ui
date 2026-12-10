@@ -367,6 +367,48 @@ describe('logs-utils', () => {
       expect(mockSaveAs).toHaveBeenCalledWith(expect.any(Blob), 'test-pipeline.log');
     });
 
+    it('should report progress as pod and log fetches settle', async () => {
+      const sortedTaskRunNames = ['test-taskrun'];
+      const taskRuns = [mockTaskRun];
+      const onProgress = jest.fn();
+
+      mockFetchResourceWithK8sAndKubeArchive.mockResolvedValue({
+        resource: {
+          apiVersion: 'v1',
+          kind: 'Pod',
+          metadata: { name: 'test-pod' },
+          spec: {
+            containers: [{ name: 'step-test' }],
+          },
+          status: {
+            containerStatuses: [mockContainerStatus],
+          },
+        },
+        source: ResourceSource.Cluster,
+      });
+
+      mockFeatureFlagsStore.isOn.mockReturnValue(false);
+      mockContainerToLogSourceStatus.mockReturnValue(LOG_SOURCE_TERMINATED);
+      mockGetK8sResourceURL.mockReturnValue('http://test-url');
+      mockCommonFetchText.mockResolvedValue('test log content');
+
+      const callback = getDownloadAllLogsCallback(
+        sortedTaskRunNames,
+        taskRuns,
+        'test-ns',
+        'test-pipeline',
+      );
+
+      await expect(callback(onProgress)).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
+
+      // 1 pod fetch + 1 log fetch => 0% when total is known, 50% after pods, 100% after log
+      expect(onProgress.mock.calls.map(([percentage]) => percentage)).toEqual([0, 50, 100]);
+    });
+
     it('should handle mixed container statuses correctly', async () => {
       const sortedTaskRunNames = ['test-taskrun'];
       const taskRuns = [mockTaskRun];

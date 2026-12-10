@@ -466,7 +466,14 @@ describe('LogViewer Integration Tests', () => {
 
     it('should handle download all functionality', async () => {
       const user = userEvent.setup();
-      const onDownloadAll = jest.fn().mockResolvedValue(successDownloadResult);
+      const onDownloadAll = jest.fn(
+        (onProgress?: (percentage: number) => void) =>
+          new Promise<DownloadAllLogsResult>((resolve) => {
+            onProgress?.(50);
+            onProgress?.(100);
+            resolve(successDownloadResult);
+          }),
+      );
 
       render(
         <LogViewer
@@ -480,10 +487,11 @@ describe('LogViewer Integration Tests', () => {
       await user.click(screen.getByRole('button', { name: /download logs/i }));
       await user.click(screen.getByText('Download all task logs'));
 
-      expect(onDownloadAll).toHaveBeenCalled();
-      expect(await screen.findByText('Log download started')).toBeInTheDocument();
-      expect(screen.getByText('The browser has received the file download.')).toBeInTheDocument();
+      expect(onDownloadAll).toHaveBeenCalledWith(expect.any(Function));
+      expect(await screen.findByText('Log download finished')).toBeInTheDocument();
+      expect(screen.getByText('Check your browser downloads.')).toBeInTheDocument();
       expect(screen.queryByText('Preparing task logs')).not.toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 
       // Wait for the async download to complete (promise resolves, state resets)
       // then reopen dropdown and verify item is re-enabled
@@ -492,6 +500,50 @@ describe('LogViewer Integration Tests', () => {
         const downloadAllItem = screen.getByText('Download all task logs');
         expect(downloadAllItem.closest('button')).not.toBeDisabled();
       });
+    });
+
+    it('should show a progress bar while download all is preparing', async () => {
+      const user = userEvent.setup();
+      let resolveDownload: (result: DownloadAllLogsResult) => void = () => undefined;
+      let reportProgress: ((percentage: number) => void) | undefined;
+      const onDownloadAll = jest.fn((onProgress?: (percentage: number) => void) => {
+        reportProgress = onProgress;
+        return new Promise<DownloadAllLogsResult>((resolve) => {
+          resolveDownload = resolve;
+        });
+      });
+
+      render(
+        <LogViewer
+          {...defaultProps}
+          onDownloadAll={onDownloadAll}
+          downloadAllLabel="Download all task logs"
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: /download logs/i }));
+      await user.click(screen.getByText('Download all task logs'));
+
+      expect(await screen.findByText('Preparing task logs')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for log content.')).toBeInTheDocument();
+      expect(screen.getByRole('progressbar', { name: 'Preparing task logs' })).toHaveAttribute(
+        'aria-valuenow',
+        '0',
+      );
+
+      act(() => {
+        reportProgress?.(50);
+      });
+      expect(screen.getByRole('progressbar', { name: 'Preparing task logs' })).toHaveAttribute(
+        'aria-valuenow',
+        '50',
+      );
+
+      act(() => {
+        resolveDownload(successDownloadResult);
+      });
+      expect(await screen.findByText('Log download finished')).toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     });
 
     it('should show a warning toast when some sections are unavailable', async () => {
@@ -588,7 +640,7 @@ describe('LogViewer Integration Tests', () => {
 
       expect(mockSaveAs).toHaveBeenCalled();
       expect(screen.queryByText('Preparing task logs')).not.toBeInTheDocument();
-      expect(screen.queryByText('Log download started')).not.toBeInTheDocument();
+      expect(screen.queryByText('Log download finished')).not.toBeInTheDocument();
     });
 
     it('should use default downloadAllLabel when not provided', async () => {

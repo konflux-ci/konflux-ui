@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Spinner } from '@patternfly/react-core';
+import { Button } from '@patternfly/react-core';
 import type { Meta, StoryObj } from '@storybook/react';
 import { ToastProvider, useToast } from '~/shared/components/toast';
 
@@ -87,12 +87,14 @@ const ToastInfrastructureDemo: React.FC<{ mode?: ToastDemoMode }> = ({ mode = 'a
   const startDownload = () => {
     const id = addToast({
       title: 'Preparing task logs',
-      description: (
-        <span>
-          <Spinner size="sm" /> Waiting for log content to be prepared.
-        </span>
-      ),
+      description: 'Waiting for log content.',
+      percentage: 0,
       timeout: false,
+    });
+
+    const steps = [25, 50, 75, 100];
+    steps.forEach((percentage, index) => {
+      void wait((index + 1) * 350).then(() => updateToast(id, { percentage }));
     });
 
     void wait(1500).then(() => {

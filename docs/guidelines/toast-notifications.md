@@ -83,19 +83,22 @@ Callers own execution, aggregation, and exactly-once terminal reporting. Continu
 
 For downloads, show persistent info while preparing logs, then a success toast after browser download handoff. “Log download started” is accurate; browser disk-save completion is not observable. Success may use the default 5 seconds or an explicit shorter timeout. Report incomplete content as an incomplete result rather than all-success.
 
-**Download all task logs** follows that lifecycle in `LogViewer.startDownloadAll`. `getDownloadAllLogsCallback` returns a `DownloadAllLogsResult` with failed step names, timeout count, and skipped waiting count after a best-effort `saveAs`. The viewer removes the pending toast and shows one terminal toast: success after a clean handoff, persistent warning when waiting or timed-out sections were unavailable, persistent danger when step fetches failed (with task/step details) or when preparation/handoff rejects. Partial outcomes state that the downloaded file may be incomplete. The single-task **Download** action remains toast-free.
+**Download all task logs** follows that lifecycle in `LogViewer.startDownloadAll`. `getDownloadAllLogsCallback` returns a `DownloadAllLogsResult` with failed step names, timeout count, and skipped waiting count after a best-effort `saveAs`. While preparation runs, the pending toast uses `percentage` updated as each pod/log API call settles. The viewer removes the pending toast and shows one terminal toast: success after a clean handoff, persistent warning when waiting or timed-out sections were unavailable, persistent danger when step fetches failed (with task/step details) or when preparation/handoff rejects. Partial outcomes state that the downloaded file may be incomplete. The single-task **Download** action remains toast-free.
 
-For an operation with no reliable total, omit `percentage` and keep the toast persistent while it runs. The download-all pending toast uses that shape:
+For an operation with no reliable total, omit `percentage` and keep the toast persistent while it runs. Download-all has a known total (pod fetches plus step/log fetches), so the pending toast uses percentage:
 
 ```tsx
 const downloadId = addToast({
   title: 'Preparing task logs',
-  description: <><Spinner size="sm" /> Waiting for log content.</>,
+  description: 'Waiting for log content.',
+  percentage: 0,
   timeout: false,
 });
 
 try {
-  const result = await downloadAllLogs();
+  const result = await downloadAllLogs((percentage) => {
+    updateToast(downloadId, { percentage });
+  });
   removeToast(downloadId);
   // Map result.failedSteps / timedOutCount / skippedWaitingCount to danger, warning, or success.
   addToast({

@@ -53,7 +53,7 @@ import { useContainerHeight } from '~/shared/hooks';
 import { useFullscreen } from '~/shared/hooks/fullscreen';
 import { TaskRunKind } from '~/types';
 import { useLogSearch } from '../useLogSearch';
-import type { DownloadAllLogsResult } from './logs-utils';
+import type { DownloadAllLogsCallback } from './logs-utils';
 import LogsTaskDuration from './LogsTaskDuration';
 import { useLineWrap } from './useLineWrap';
 import { useLogViewerTheme } from './useLogViewerTheme';
@@ -77,7 +77,7 @@ export type Props = {
   normalizedSections?: NormalizedLogSection[];
   allowAutoScroll?: boolean;
   downloadAllLabel?: string;
-  onDownloadAll?: () => Promise<DownloadAllLogsResult>;
+  onDownloadAll?: DownloadAllLogsCallback;
   onDownloadFullLogs?: (sectionIndex: number) => Promise<void>;
   onViewFullLogs?: (sectionIndex: number) => void;
   taskRun: TaskRunKind | null;
@@ -141,7 +141,7 @@ const LogViewer: React.FC<Props> = ({
   const [downloadAllStatus, setDownloadAllStatus] = React.useState(false);
   const [isDownloadOpen, setIsDownloadOpen] = React.useState(false);
   const [wrapLines, setWrapLines] = useLineWrap();
-  const { addToast, removeToast } = useToast();
+  const { addToast, updateToast, removeToast } = useToast();
 
   const downloadLogs = () => {
     if (!downloadData) return;
@@ -157,15 +157,14 @@ const LogViewer: React.FC<Props> = ({
     setDownloadAllStatus(true);
     const progressId = addToast({
       title: 'Preparing task logs',
-      description: (
-        <>
-          <Spinner size="sm" /> Waiting for log content.
-        </>
-      ),
+      description: 'Waiting for log content.',
+      percentage: 0,
       timeout: false,
     });
 
-    onDownloadAll()
+    onDownloadAll((percentage) => {
+      updateToast(progressId, { percentage });
+    })
       .then((result) => {
         removeToast(progressId);
         setDownloadAllStatus(false);
@@ -210,8 +209,8 @@ const LogViewer: React.FC<Props> = ({
         }
 
         addToast({
-          title: 'Log download started',
-          description: 'The browser has received the file download.',
+          title: 'Log download finished',
+          description: 'Check your browser downloads.',
           variant: 'success',
           timeout: 3000,
         });

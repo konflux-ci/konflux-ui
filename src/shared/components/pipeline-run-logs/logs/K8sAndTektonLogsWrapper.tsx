@@ -6,14 +6,14 @@ import { TaskRunKind } from '~/types';
 import { WatchK8sResource } from '~/types/k8s';
 import { PodKind } from '../../types';
 import { LOGS_QUERY_OPTIONS } from './const';
-import type { DownloadAllLogsResult } from './logs-utils';
+import type { DownloadAllLogsCallback } from './logs-utils';
 import { MultiStreamLogs } from './MultiStreamLogs';
 import { TektonTaskRunLog } from './TektonTaskRunLog';
 
 type K8sAndTektonLogsWrapperProps = {
   taskRun: TaskRunKind;
   downloadAllLabel?: string;
-  onDownloadAll?: () => Promise<DownloadAllLogsResult>;
+  onDownloadAll?: DownloadAllLogsCallback;
   resource: WatchK8sResource;
 };
 

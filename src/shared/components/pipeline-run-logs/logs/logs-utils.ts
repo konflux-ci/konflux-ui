@@ -119,6 +119,48 @@ export type DownloadAllLogsResult = {
 };
 
 /**
+ * Optional progress callback for download-all. Receives a 0–100 percentage as
+ * each tracked API call settles (success or failure).
+ */
+export type DownloadAllLogsProgress = (percentage: number) => void;
+
+/**
+ * Callback that prepares and downloads all task logs. Pass `onProgress` to
+ * receive percentage updates as pod and log fetches settle.
+ */
+export type DownloadAllLogsCallback = (
+  onProgress?: DownloadAllLogsProgress,
+) => Promise<DownloadAllLogsResult>;
+
+type ProgressReporter = {
+  expect: (count: number) => void;
+  settle: (count?: number) => void;
+};
+
+const createProgressReporter = (onProgress?: DownloadAllLogsProgress): ProgressReporter => {
+  let completed = 0;
+  let total = 0;
+
+  const report = () => {
+    if (!onProgress || total === 0) {
+      return;
+    }
+    onProgress(Math.min(100, Math.round((completed / total) * 100)));
+  };
+
+  return {
+    expect(count: number) {
+      total += count;
+      report();
+    },
+    settle(count = 1) {
+      completed += count;
+      report();
+    },
+  };
+};
+
+/**
  * Builds a callback that gathers logs for every task in a PipelineRun and
  * triggers a browser download of `{pipelineRunName}.log`.
  *
@@ -126,16 +168,22 @@ export type DownloadAllLogsResult = {
  * @param taskRuns - TaskRun resources used to resolve pods and Tekton fallbacks.
  * @param namespace - Namespace of the PipelineRun and its pods.
  * @param pipelineRunName - Used as the downloaded file basename.
- * @returns Async callback that resolves with outcome counts after `saveAs`, or
- *   rejects when preparation or browser handoff fails.
+ * @returns Async callback that accepts an optional progress reporter, resolves
+ *   with outcome counts after `saveAs`, or rejects when preparation or browser
+ *   handoff fails.
  */
 export const getDownloadAllLogsCallback = (
   sortedTaskRunNames: string[],
   taskRuns: TaskRunKind[],
   namespace: string,
   pipelineRunName: string,
-): (() => Promise<DownloadAllLogsResult>) => {
-  const getWatchUrls = async (): Promise<WatchUrlsResult> => {
+): DownloadAllLogsCallback => {
+  const getWatchUrls = async (): Promise<WatchUrlsResult & { podFetchCount: number }> => {
+    const podFetchCount = sortedTaskRunNames.filter((currTask) => {
+      const { status } = taskRuns.find((t) => t.metadata.name === currTask) ?? {};
+      return Boolean(status?.podName);
+    }).length;
+
     const orderedSteps: OrderedSteps[] = await Promise.all(
       sortedTaskRunNames.map((currTask) => {
         const { status } = taskRuns.find((t) => t.metadata.name === currTask) ?? {};
@@ -181,17 +229,25 @@ export const getDownloadAllLogsCallback = (
       };
       return acc;
     }, {});
-    return { tasks, skippedWaitingCount };
+    return { tasks, skippedWaitingCount, podFetchCount };
   };
 
   const fetchLogs = async (
-    watchUrlsPromise: Promise<WatchUrlsResult>,
+    watchUrlsPromise: Promise<WatchUrlsResult & { podFetchCount: number }>,
+    progress: ProgressReporter,
   ): Promise<DownloadAllLogsResult> => {
-    const { tasks, skippedWaitingCount } = await watchUrlsPromise;
+    const { tasks, skippedWaitingCount, podFetchCount } = await watchUrlsPromise;
     const isKubearchiveEnabled = FeatureFlagsStore.isOn('kubearchive-logs');
     const failedSteps: DownloadAllLogsResult['failedSteps'] = [];
     let timedOutCount = 0;
     let allLogs = '';
+
+    const logFetchCount = sortedTaskRunNames.reduce((count, currTask) => {
+      const stepCount = Object.keys(tasks[currTask].steps).length;
+      return count + (stepCount > 0 ? stepCount : 1);
+    }, 0);
+    progress.expect(podFetchCount + logFetchCount);
+    progress.settle(podFetchCount);
 
     for (const currTask of sortedTaskRunNames) {
       const task = tasks[currTask];
@@ -226,6 +282,7 @@ export const getDownloadAllLogsCallback = (
                     setTimeout(() => resolve({ type: 'timedOut' }), STEP_FETCH_TIMEOUT_MS);
                   }),
                 ]);
+          progress.settle();
 
           if (outcome.type === 'content') {
             allLogs += outcome.content;
@@ -240,9 +297,13 @@ export const getDownloadAllLogsCallback = (
         const pipelineRunUID = taskRun?.metadata?.ownerReferences?.find(
           (res) => res.kind === PipelineRunModel.kind,
         )?.uid;
-        allLogs += await getTaskRunLog(namespace, taskRun?.metadata?.uid, pipelineRunUID).then(
-          (log) => `${tasks[currTask].name.toUpperCase()}\n\n${log}\n\n`,
-        );
+        try {
+          allLogs += await getTaskRunLog(namespace, taskRun?.metadata?.uid, pipelineRunUID).then(
+            (log) => `${tasks[currTask].name.toUpperCase()}\n\n${log}\n\n`,
+          );
+        } finally {
+          progress.settle();
+        }
       }
     }
     const buffer = new LineBuffer();
@@ -254,5 +315,8 @@ export const getDownloadAllLogsCallback = (
     return { failedSteps, timedOutCount, skippedWaitingCount };
   };
 
-  return () => fetchLogs(getWatchUrls());
+  return (onProgress) => {
+    const progress = createProgressReporter(onProgress);
+    return fetchLogs(getWatchUrls(), progress);
+  };
 };
