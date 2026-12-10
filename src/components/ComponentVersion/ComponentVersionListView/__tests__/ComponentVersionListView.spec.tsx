@@ -25,6 +25,10 @@ jest.mock('~/hooks/useComponentsV2', () => ({
   useComponentV2: jest.fn(),
 }));
 
+jest.mock('~/shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: jest.fn() }),
+}));
+
 const useComponentMock = useComponentV2 as jest.Mock;
 
 const mockComponent: Partial<ComponentKind> = {

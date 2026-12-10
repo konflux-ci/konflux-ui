@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:8f4d04e4853182da96a2ffa6ee1e30d1850178fd1a347e55ed1bed886479c5cf AS builder
+FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:1699dcca693ac7052863ee439d86d299c953ec1ccaf2f7ba7ff5fb90ec749fcc AS builder
 
 # Run as root in builder stage (final image uses non-root USER 1001)
 USER 0
@@ -29,7 +29,7 @@ COPY aliases.config.js aliases.config.js
 RUN yarn install --immutable
 RUN yarn build
 
-FROM registry.access.redhat.com/ubi9/nginx-120@sha256:79b92d55b3a84f94873c52ec19ed2aea14aeda0920143318892181f09a993fb2
+FROM registry.access.redhat.com/ubi9/nginx-120@sha256:338467c276f0d28e0d80a18379458e336423087816ea90507525ee6972567a5b
 
 COPY --from=builder /opt/app-root/src/dist/* /opt/app-root/src/
 

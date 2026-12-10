@@ -18,7 +18,10 @@ jest.mock('@tanstack/react-virtual', () => ({ useVirtualizer: jest.fn() }));
 jest.mock('~/hooks/useTaskRunsV2', () => ({ useTaskRunsForPipelineRuns: () => [[], true] }));
 jest.mock('~/hooks/useComponentGroups', () => ({ useComponentGroup: jest.fn() }));
 jest.mock('~/hooks/usePipelineRunsV2', () => ({ usePipelineRunsV2: jest.fn() }));
-jest.mock('~/hooks/useScanResults', () => ({ useKarchScanResults: () => [null, true] }));
+jest.mock('~/hooks/useScanResults', () => ({
+  useKarchScanResults: () => [null, true],
+  useScanResults: () => [null, true],
+}));
 jest.mock('~/hooks/usePipelineRunTestOutputResult', () => ({
   usePipelineRunTestOutputResult: () => [null, false],
 }));

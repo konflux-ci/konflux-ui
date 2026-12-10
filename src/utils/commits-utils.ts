@@ -8,6 +8,7 @@ import { SnapshotLabels } from '../consts/snapshots';
 import { PipelineRunKind, Commit } from '../types';
 import { Snapshot } from '../types/coreBuildService';
 import { createPullRequestUrl } from './git-utils';
+import { getPipelineRunMetadata, type MetadataStyle } from './pipelinerun-metadata';
 import { getSourceUrl, stripQueryStringParams } from './pipelinerun-utils';
 
 export const statuses = [
@@ -26,7 +27,7 @@ export const getCommitSha = (pipelineRun: PipelineRunKind) =>
   pipelineRun?.metadata.annotations?.[PipelineRunLabel.COMMIT_ANNOTATION] ||
   pipelineRun?.metadata?.annotations?.[PipelineRunLabel.TEST_SERVICE_COMMIT];
 
-export const createCommitObjectFromPLR = (plr: PipelineRunKind): Commit => {
+export const createCommitObjectFromPLR = (plr: PipelineRunKind, style?: MetadataStyle): Commit => {
   if (!plr || !getCommitSha(plr)) {
     return null;
   }
@@ -38,7 +39,9 @@ export const createCommitObjectFromPLR = (plr: PipelineRunKind): Commit => {
     plr.metadata.annotations?.[PipelineRunLabel.TEST_COMMIT_USER_LABEL];
   const creationTime = plr.metadata.creationTimestamp;
   const application = plr.metadata.labels?.[PipelineRunLabel.APPLICATION];
-  const component = plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '';
+  const component = style
+    ? (getPipelineRunMetadata(plr, 'component', style) ?? '')
+    : (plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '');
   const repoName =
     plr.metadata.labels?.[PipelineRunLabel.COMMIT_REPO_URL_LABEL] ||
     plr.metadata.labels?.[PipelineRunLabel.TEST_REPOSITORY_NAME] ||
@@ -94,10 +97,16 @@ export const createCommitObjectFromPLR = (plr: PipelineRunKind): Commit => {
   };
 };
 
-const updateCommitObject = (plr: PipelineRunKind, commit: Commit): Commit => {
+const updateCommitObject = (
+  plr: PipelineRunKind,
+  commit: Commit,
+  style?: MetadataStyle,
+): Commit => {
   const newCommit = commit;
   const creationTime = plr.metadata.creationTimestamp;
-  const component = plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '';
+  const component = style
+    ? (getPipelineRunMetadata(plr, 'component', style) ?? '')
+    : (plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '');
 
   if (new Date(newCommit.creationTime).getTime() > new Date(creationTime).getTime()) {
     newCommit.creationTime = creationTime;
@@ -112,20 +121,25 @@ const updateCommitObject = (plr: PipelineRunKind, commit: Commit): Commit => {
   return newCommit;
 };
 
-export const getCommitsFromPLRs = (plrList: PipelineRunKind[], limit?: number): Commit[] => {
-  const commits: Commit[] = [];
+export const getCommitsFromPLRs = (
+  plrList: PipelineRunKind[],
+  limit?: number,
+  style?: MetadataStyle,
+): Commit[] => {
+  const commitsBySha = new Map<string, Commit>();
   plrList.forEach((plr) => {
     const commitSHA = getCommitSha(plr);
     if (commitSHA) {
-      const existingCommitIndex = commits.findIndex((commit) => commit.sha === commitSHA);
-      if (existingCommitIndex > -1) {
-        commits[existingCommitIndex] = updateCommitObject(plr, commits[existingCommitIndex]);
-      } else {
-        commits.push(createCommitObjectFromPLR(plr));
-      }
+      const existingCommit = commitsBySha.get(commitSHA);
+      commitsBySha.set(
+        commitSHA,
+        existingCommit
+          ? updateCommitObject(plr, existingCommit, style)
+          : createCommitObjectFromPLR(plr, style),
+      );
     }
   });
-  const sortedCommits = commits
+  const sortedCommits = Array.from(commitsBySha.values())
     .map((c) => {
       const pipelineRuns = c.pipelineRuns.sort(
         (a, b) => new Date(b.status?.startTime).getTime() - new Date(a.status?.startTime).getTime(),

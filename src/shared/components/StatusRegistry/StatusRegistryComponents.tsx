@@ -77,6 +77,12 @@ export function RegistryStatusIcon<TStatus extends string, TResource, TContext>(
   status,
   ...props
 }: RegistryStatusIconProps<TStatus, TResource, TContext>): React.ReactElement {
+  // entry-provided icon wins over the default topology StatusIcon
+  const customIcon = registry.getIcon(status);
+  if (customIcon) {
+    return <>{customIcon}</>;
+  }
+
   const pfRunStatus = registry.getRunStatus(status);
 
   // Cancelling-like statuses: use warning icon instead of default cancelled icon
@@ -118,16 +124,22 @@ export function RegistryStatusIconWithText<TStatus extends string, TResource, TC
   const pfRunStatus = registry.getRunStatus(status);
   const label = text ?? registry.getLabel(status);
   const isActive = registry.hasTag(status, 'active');
+  // custom entry icons carry their own styling, so skip the topology pill look
+  const hasCustomIcon = !!registry.getIcon(status);
 
   const content = (
     <span className="registry-status-icon-with-text">
       <span
-        className={css(
-          'pf-v6-u-mr-xs status-icon',
-          pipelineStyles.topologyPipelinesPillStatus,
-          isActive && 'icon-spin',
-          getRunStatusModifier(pfRunStatus),
-        )}
+        className={
+          hasCustomIcon
+            ? 'pf-v6-u-mr-xs status-icon'
+            : css(
+                'pf-v6-u-mr-xs status-icon',
+                pipelineStyles.topologyPipelinesPillStatus,
+                isActive && 'icon-spin',
+                getRunStatusModifier(pfRunStatus),
+              )
+        }
       >
         <RegistryStatusIcon registry={registry} status={status} />
       </span>

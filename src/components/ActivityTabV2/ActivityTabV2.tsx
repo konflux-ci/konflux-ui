@@ -3,8 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Flex, Tab, Tabs, TabTitleText, Content, Title } from '@patternfly/react-core';
 import { COMPONENT_ACTIVITY_V2_PATH, COMPONENT_VERSION_ACTIVITY_PATH } from '@routes/paths';
 import { RouterParams } from '@routes/utils';
-import CommitsListViewV2 from '~/components/Commits/CommitsListPage/CommitsListViewV2';
-import { FilterContextProvider } from '~/components/Filter/generic/FilterContext';
+import CommitsList from '~/components/CommitsList/CommitsList';
 import PipelineRunsListViewV2 from '~/components/PipelineRun/PipelineRunListView/PipelineRunsListViewV2';
 import { useNamespace } from '~/shared/providers/Namespace';
 
@@ -66,9 +65,7 @@ export const ActivityTabV2: React.FC = () => {
           eventKey="latest-commits"
           className="activity-tab"
         >
-          <FilterContextProvider filterParams={['name', 'status', 'version']}>
-            <CommitsListViewV2 componentName={componentName} versionName={versionRevision} />
-          </FilterContextProvider>
+          <CommitsList componentName={componentName} versionRevision={versionRevision} />
         </Tab>
         <Tab
           data-test={`activity__tabItem pipelineruns`}
@@ -77,9 +74,7 @@ export const ActivityTabV2: React.FC = () => {
           eventKey="pipelineruns"
           className="activity-tab"
         >
-          <FilterContextProvider filterParams={['name', 'status', 'type', 'version']}>
-            <PipelineRunsListViewV2 componentName={componentName} versionName={versionRevision} />
-          </FilterContextProvider>
+          <PipelineRunsListViewV2 componentName={componentName} versionName={versionRevision} />
         </Tab>
       </Tabs>
     </Flex>
