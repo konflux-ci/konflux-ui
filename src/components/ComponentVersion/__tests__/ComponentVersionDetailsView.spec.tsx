@@ -20,6 +20,10 @@ jest.mock('~/hooks/useComponentsV2', () => ({
   useComponentV2: jest.fn(),
 }));
 
+jest.mock('~/shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: jest.fn() }),
+}));
+
 jest.mock('~/utils/rbac', () => ({
   useAccessReviewForModel: jest.fn(() => [true, true]),
 }));
@@ -34,6 +38,7 @@ jest.mock('~/feature-flags/hooks', () => {
   return {
     useIsOnFeatureFlag: useIsOnFeatureFlagMock,
     useFeatureFlags: useFeatureFlagsMock,
+    createConditionsHook: jest.fn(() => jest.fn(() => ({}))),
     IfFeature: ({
       flag,
       children,

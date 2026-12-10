@@ -62,6 +62,10 @@ export const decodeValue = (value: string) => atob(value);
 export const decodeValueJson = (value: string) => (value ? JSON.parse(decodeValue(value)) : null);
 
 // filter functions
+/** Escape a value for interpolation into a CEL string literal (backslash, double quote, line breaks). */
+export const escapeCelString = (value: string): string =>
+  value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+
 export const AND = (...expressions: string[]) => expressions.filter((x) => x).join(' && ');
 export const OR = (...expressions: string[]) => {
   const filteredExpressions = expressions.filter((x) => x);
@@ -119,7 +123,12 @@ export const commitSearchFilter = (searchTerm: string): string => {
     CONTAINS(`data.metadata.labels["${PipelineRunLabel.TEST_SERVICE_COMMIT}"]`, term),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`, term),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_SHA_TITLE_ANNOTATION}"]`, term),
-    CONTAINS(`data.metadata.labels["${PipelineRunLabel.COMPONENT}"]`, term),
+    CONTAINS(`data.metadata.labels["${PipelineRunLabel.V2_COMPONENT}"]`, term),
+    // The konflux component label takes precedence; match the legacy label only without it.
+    `(!("${PipelineRunLabel.V2_COMPONENT}" in data.metadata.labels) && ${CONTAINS(
+      `data.metadata.labels["${PipelineRunLabel.COMPONENT}"]`,
+      term,
+    )})`,
     CONTAINS(
       `data.metadata.labels["${PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL}"]`,
       term.replace('#', ''),

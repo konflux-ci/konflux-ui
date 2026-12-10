@@ -1,10 +1,10 @@
 import React from 'react';
+import { ActivityTabV2 } from '~/components/ActivityTabV2/ActivityTabV2';
 import { linkedSecretsListViewLoader } from '~/components/Components/LinkedSecretsListView';
 import { LinkedSecretsListView } from '~/components/Components/LinkedSecretsListView/LinkedSecretsListView';
 import { ComponentDependencyTab } from '~/components/ComponentsPage/tabs/ComponentDependencyTab';
 import { ComponentVersionsTab } from '~/components/ComponentsPage/tabs/ComponentVersionsTab';
 import { ensureFeatureFlagOnLoader } from '~/feature-flags/utils';
-import { ActivityTabV2 } from '~/shared/components/activity-tab/ActivityTabV2';
 import {
   ComponentDetailsTab,
   ComponentDetailsViewLayout,
@@ -119,7 +119,7 @@ describe('Components page routes configuration', () => {
     expect(result).toEqual({ data: 'linked-secrets-data' });
   });
 
-  it('should include index, activity, version, and dependency update child routes', () => {
+  it('should include index, activity, version, and dependency update child routes', async () => {
     const [, detailsRoute] = componentsPageRoutes as [{ path: string }, PathRoute];
     const [indexRoute, activityWithTabRoute, activityRoute, versionsRoute, dependencyRoute] =
       detailsRoute.children;
@@ -128,10 +128,10 @@ describe('Components page routes configuration', () => {
     expect(indexRoute.element).toEqual(<ComponentDetailsTab />);
 
     expect(activityWithTabRoute.path).toBe('activity/:activityTab');
-    expect(activityWithTabRoute.element).toEqual(<ActivityTabV2 />);
+    expect(await activityWithTabRoute.lazy()).toEqual({ Component: ActivityTabV2 });
 
     expect(activityRoute.path).toBe('activity');
-    expect(activityRoute.element).toEqual(<ActivityTabV2 />);
+    expect(await activityRoute.lazy()).toEqual({ Component: ActivityTabV2 });
 
     expect(versionsRoute.path).toBe('versions');
     expect(versionsRoute.element).toEqual(<ComponentVersionsTab />);

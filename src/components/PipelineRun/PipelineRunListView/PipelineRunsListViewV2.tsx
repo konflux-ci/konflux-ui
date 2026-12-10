@@ -1,69 +1,119 @@
 import * as React from 'react';
-import { Bullseye, Flex, Spinner, Stack } from '@patternfly/react-core';
-import { FilterContext } from '~/components/Filter/generic/FilterContext';
-import PipelineRunsFilterToolbar from '~/components/Filter/toolbars/PipelineRunsFilterToolbar';
-import { createFilterObj } from '~/components/Filter/utils/filter-utils';
+import ColumnManagement from '~/components/ColumnManagement/ColumnManagement';
 import {
-  filterPipelineRuns,
-  PipelineRunsFilterState,
-} from '~/components/Filter/utils/pipelineruns-filter-utils';
-import { SESSION_STORAGE_KEYS, TEXT_SEARCH_TYPES } from '~/consts/constants';
-import { useComponent } from '~/hooks/useComponents';
-import { useVisibleColumns } from '~/hooks/useVisibleColumns';
+  plrEventTypeFilterConfig,
+  plrNameSearchConfig,
+  plrStatusFilterConfig,
+  plrTypeFilterConfig,
+  plrVersionFilterConfig,
+} from '~/components/PipelineRunsPage/pipelineRunFilterConfigs';
+import {
+  plrActionsColumn,
+  plrDurationColumn,
+  plrNameColumn,
+  plrStartedColumn,
+  plrStatusColumn,
+  plrTestOutputColumn,
+  plrTriggerReferenceColumn,
+  plrTypeColumn,
+  plrVulnerabilitiesColumn,
+} from '~/components/PipelineRunsPage/PipelineRunsColumns';
+import { PipelineRunLabel } from '~/consts/pipelinerun';
+import { useComponentV2 } from '~/hooks/useComponentsV2';
+import { usePipelineRunsV2 } from '~/hooks/usePipelineRunsV2';
+import FilteredEmptyState from '~/shared/components/empty-state/FilteredEmptyState';
+import {
+  defineFilters,
+  FilterToolbar,
+  useFilteredData,
+  useFilterState,
+} from '~/shared/components/Filter';
+import { SortDropdown, Table, TableContainer } from '~/shared/components/TableV2';
+import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
+import { PipelineRunKind } from '~/types';
 import {
-  PIPELINE_RUN_COLUMNS_DEFINITIONS,
-  DEFAULT_VISIBLE_PIPELINE_RUN_COLUMNS,
-  NON_HIDABLE_PIPELINE_RUN_COLUMNS,
-  PipelineRunColumnKeys,
-} from '../../../consts/pipeline';
-import { PipelineRunLabel } from '../../../consts/pipelinerun';
-import { usePipelineRunsV2 } from '../../../hooks/usePipelineRunsV2';
-import { usePLRVulnerabilities } from '../../../hooks/useScanResults';
-import { Table, useDeepCompareMemoize } from '../../../shared';
-import FilteredEmptyState from '../../../shared/components/empty-state/FilteredEmptyState';
-import ColumnManagement from '../../../shared/components/table/ColumnManagement';
-import { useNamespace } from '../../../shared/providers/Namespace';
-import { PipelineRunKind } from '../../../types';
-import { statuses } from '../../../utils/commits-utils';
-import { pipelineRunStatus } from '../../../utils/pipeline-utils';
-import { pipelineRunTypes } from '../../../utils/pipelinerun-utils';
+  PIPELINE_RUN_EVENT_TYPE_OPTIONS,
+  PIPELINE_RUN_TYPE_OPTIONS,
+} from '~/utils/pipeline-run-filter-utils';
+import {
+  getPipelineRunMetadata,
+  pipelineRunMetadataSchema,
+  toPipelineRunTektonResultsFilter,
+} from '~/utils/pipelinerun-metadata';
+import { PLRStatus } from '~/utils/plr-status-config';
 import PipelineRunEmptyStateV2 from '../PipelineRunEmptyStateV2';
-import { getPipelineRunListHeader } from './PipelineRunListHeader';
-import { PipelineRunListRowWithColumns } from './PipelineRunListRow';
+
+const COLUMN_STATE_KEY = 'component-activity-pipeline-runs';
+const KONFLUX_COMPONENT_LABEL = pipelineRunMetadataSchema.component.konflux.key;
+const TABLE_META = { pipelineRunMetadataStyle: 'konflux' } as const;
+
+const pipelineRunsColumns = [
+  plrNameColumn,
+  plrStartedColumn,
+  plrVulnerabilitiesColumn,
+  plrDurationColumn,
+  plrStatusColumn,
+  plrTestOutputColumn,
+  {
+    ...plrTypeColumn,
+    accessorFn: (row: PipelineRunKind) =>
+      getPipelineRunMetadata(row, 'pipelineType', 'konflux') ?? '',
+  },
+  plrTriggerReferenceColumn,
+  plrActionsColumn,
+];
+
+const typeFilterConfig = {
+  ...plrTypeFilterConfig,
+  mode: 'client',
+  filterFn: (item: PipelineRunKind, values: string[]) =>
+    values.includes(getPipelineRunMetadata(item, 'pipelineType', 'konflux') ?? ''),
+} as const;
+
+const filterConfigs = defineFilters<PipelineRunKind>()([
+  plrNameSearchConfig,
+  plrVersionFilterConfig,
+  plrStatusFilterConfig,
+  typeFilterConfig,
+  plrEventTypeFilterConfig,
+] as const);
+
+// A version page is already scoped to one version, so it omits the version filter.
+const versionPageFilterConfigs = defineFilters<PipelineRunKind>()([
+  plrNameSearchConfig,
+  plrStatusFilterConfig,
+  typeFilterConfig,
+  plrEventTypeFilterConfig,
+] as const);
 
 type PipelineRunsListViewPropsV2 = {
   componentName: string;
   versionName?: string;
 };
 
-const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListViewPropsV2>> = ({
+const PipelineRunsListViewV2: React.FC<PipelineRunsListViewPropsV2> = ({
   componentName,
   versionName,
 }) => {
   const namespace = useNamespace();
-  const { filters: unparsedFilters, setFilters, onClearFilters } = React.useContext(FilterContext);
-  const filters: PipelineRunsFilterState = useDeepCompareMemoize({
-    name: unparsedFilters.name ? (unparsedFilters.name as string) : '',
-    status: unparsedFilters.status ? (unparsedFilters.status as string[]) : [],
-    type: unparsedFilters.type ? (unparsedFilters.type as string[]) : [],
-    version: unparsedFilters.version ? (unparsedFilters.version as string) : '',
-  });
+  const configs = versionName ? versionPageFilterConfigs : filterConfigs;
+  const { filterValues, clientFilterValues, isFiltered, clearAll } = useFilterState(configs);
+  const nameFilter = filterValues.name;
+  const eventTypeFilter = filterValues.eventType;
 
-  const {
-    name: nameFilter,
-    status: statusFilter,
-    type: typeFilter,
-    version: versionFilter,
-  } = filters;
+  const [component, compLoaded, compError] = useComponentV2(namespace, componentName, true);
 
-  const [visibleColumns, setVisibleColumns] = useVisibleColumns(
-    SESSION_STORAGE_KEYS.PIPELINES_VISIBLE_COLUMNS,
-    DEFAULT_VISIBLE_PIPELINE_RUN_COLUMNS,
+  const tektonResultsFilter = React.useMemo(
+    () =>
+      versionName
+        ? toPipelineRunTektonResultsFilter({
+            style: 'konflux',
+            filters: [{ field: 'componentVersion', operator: 'in', values: [versionName] }],
+          }).cel
+        : undefined,
+    [versionName],
   );
-  const [isColumnManagementOpen, setIsColumnManagementOpen] = React.useState(false);
-
-  const [component, compLoaded, compError] = useComponent(namespace, componentName, true);
 
   const [pipelineRuns, plrLoaded, plrError, getNextPage, { isFetchingNextPage, hasNextPage }] =
     usePipelineRunsV2(
@@ -73,57 +123,67 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
           selector: {
             filterByCreationTimestampAfter: component?.metadata?.creationTimestamp,
             filterByName: nameFilter || undefined,
-            matchLabels: {
-              [PipelineRunLabel.COMPONENT]: componentName,
-              ...(versionName && {
-                [PipelineRunLabel.COMPONENT_VERSION]: versionName,
-              }),
-            },
+            matchLabels: { [KONFLUX_COMPONENT_LABEL]: componentName },
+            ...(eventTypeFilter.length > 0 && {
+              matchExpressions: [
+                {
+                  key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL,
+                  operator: 'In',
+                  values: eventTypeFilter,
+                },
+              ],
+            }),
           },
+          ...(tektonResultsFilter && { filter: tektonResultsFilter }),
         }),
-        [component?.metadata?.creationTimestamp, componentName, nameFilter, versionName],
+        [
+          component?.metadata?.creationTimestamp,
+          componentName,
+          nameFilter,
+          eventTypeFilter,
+          tektonResultsFilter,
+        ],
       ),
     );
 
-  const sortedPipelineRuns = React.useMemo((): PipelineRunKind[] => {
-    if (!pipelineRuns) return [];
-
-    return [...pipelineRuns].sort((a, b) =>
-      String(b.status?.startTime || '').localeCompare(String(a.status?.startTime || '')),
-    );
-  }, [pipelineRuns]);
-
-  const statusFilterObj = React.useMemo(
-    () => createFilterObj(sortedPipelineRuns, (plr) => pipelineRunStatus(plr), statuses),
-    [sortedPipelineRuns],
-  );
-
-  const typeFilterObj = React.useMemo(
+  const versionPipelineRuns = React.useMemo(
     () =>
-      createFilterObj(
-        sortedPipelineRuns,
-        (plr) => plr?.metadata.labels[PipelineRunLabel.PIPELINE_TYPE],
-        pipelineRunTypes,
-        pipelineRunTypes.reduce(
-          (acc, type) => {
-            acc[type] = type.charAt(0).toUpperCase() + type.slice(1);
-            return acc;
-          },
-          {} as Record<string, string>,
+      (pipelineRuns ?? [])
+        .filter(
+          (plr) =>
+            !versionName ||
+            getPipelineRunMetadata(plr, 'componentVersion', 'konflux') === versionName,
+        )
+        .sort((a, b) =>
+          String(b.status?.startTime || '').localeCompare(String(a.status?.startTime || '')),
         ),
-      ),
-    [sortedPipelineRuns],
+    [pipelineRuns, versionName],
   );
 
-  const filteredPLRs = React.useMemo(
-    () => filterPipelineRuns(sortedPipelineRuns, filters, undefined, componentName),
-    [sortedPipelineRuns, filters, componentName],
+  const filterOptions = React.useMemo(
+    () => ({
+      version: (component?.spec?.source?.versions ?? [])
+        .map(({ name }) => ({ value: name, label: name }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+      status: PLRStatus.filterOptions,
+      type: PIPELINE_RUN_TYPE_OPTIONS,
+      eventType: PIPELINE_RUN_EVENT_TYPE_OPTIONS,
+    }),
+    [component?.spec?.source?.versions],
   );
 
-  const vulnerabilities = usePLRVulnerabilities(nameFilter ? filteredPLRs : sortedPipelineRuns);
+  const { filteredData } = useFilteredData(configs, versionPipelineRuns, clientFilterValues);
 
-  const EmptyMsg = () => <FilteredEmptyState onClearFilters={() => onClearFilters()} />;
-  const NoDataEmptyMsg = () => <PipelineRunEmptyStateV2 />;
+  // KubeArchive ignores the version CEL filter, so a page can hold only other versions.
+  // The table that drives infinite scroll is not mounted while nothing matches.
+  const isSearchingVersionRuns =
+    !!versionName && plrLoaded && !plrError && filteredData.length === 0 && !!hasNextPage;
+
+  React.useEffect(() => {
+    if (isSearchingVersionRuns && !isFetchingNextPage) {
+      getNextPage?.();
+    }
+  }, [isSearchingVersionRuns, isFetchingNextPage, getNextPage]);
 
   const error = compError ?? plrError;
   if (error) {
@@ -140,77 +200,41 @@ const PipelineRunsListViewV2: React.FC<React.PropsWithChildren<PipelineRunsListV
     );
   }
 
-  const isFiltered =
-    nameFilter.length > 0 ||
-    typeFilter.length > 0 ||
-    statusFilter.length > 0 ||
-    versionFilter.length > 0;
-
   return (
-    <Flex direction={{ default: 'column' }}>
-      {(isFiltered || sortedPipelineRuns.length > 0) && (
-        <PipelineRunsFilterToolbar
-          filters={filters}
-          setFilters={setFilters}
-          onClearFilters={onClearFilters}
-          typeOptions={typeFilterObj}
-          statusOptions={statusFilterObj}
-          searchOptions={versionName ? Object.values(TEXT_SEARCH_TYPES) : []}
-          openColumnManagement={() => setIsColumnManagementOpen(true)}
-          totalColumns={PIPELINE_RUN_COLUMNS_DEFINITIONS.length}
-        />
-      )}
+    <TableContainer
+      data={filteredData}
+      unfilteredData={versionPipelineRuns}
+      loaded={compLoaded && plrLoaded && !isSearchingVersionRuns}
+      emptyState={<FilteredEmptyState onClearFilters={clearAll} />}
+      noDataState={
+        isFiltered ? <FilteredEmptyState onClearFilters={clearAll} /> : <PipelineRunEmptyStateV2 />
+      }
+      toolbar={
+        (isFiltered || versionPipelineRuns.length > 0) && (
+          <FilterToolbar configs={configs} options={filterOptions}>
+            <SortDropdown columns={pipelineRunsColumns} columnStateKey={COLUMN_STATE_KEY} />
+            <ColumnManagement
+              columns={pipelineRunsColumns}
+              columnStateKey={COLUMN_STATE_KEY}
+              showColumnManagement
+            />
+          </FilterToolbar>
+        )
+      }
+    >
       <Table
-        data={filteredPLRs}
-        unfilteredData={sortedPipelineRuns}
-        EmptyMsg={isFiltered ? EmptyMsg : NoDataEmptyMsg}
-        aria-label="Pipeline run List"
-        customData={vulnerabilities}
-        Header={getPipelineRunListHeader(visibleColumns)}
-        Row={(props) => (
-          // TODO: use new rows which use the new component model
-          <PipelineRunListRowWithColumns
-            obj={props.obj as PipelineRunKind}
-            columns={props.columns || []}
-            customData={vulnerabilities}
-            index={props.index}
-            visibleColumns={visibleColumns}
-          />
-        )}
-        loaded={isFetchingNextPage || plrLoaded}
-        getRowProps={(obj: PipelineRunKind) => ({
-          id: obj.metadata.name,
-        })}
-        isInfiniteLoading
-        infiniteLoaderProps={{
-          isRowLoaded: (args) => {
-            return !!filteredPLRs[args.index];
-          },
-          loadMoreRows: () => {
-            hasNextPage && !isFetchingNextPage && getNextPage?.();
-          },
-          rowCount: hasNextPage ? filteredPLRs.length + 1 : filteredPLRs.length,
-        }}
+        data={filteredData}
+        columns={pipelineRunsColumns}
+        getRowId={(row) => row.metadata?.uid ?? row.metadata?.name ?? ''}
+        aria-label="Pipeline runs"
+        columnStateKey={COLUMN_STATE_KEY}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={getNextPage}
+        enableSorting
+        meta={TABLE_META}
       />
-      {isFetchingNextPage ? (
-        <Stack style={{ marginTop: 'var(--pf-t--global--spacer--md)' }} hasGutter>
-          <Bullseye>
-            <Spinner size="lg" aria-label="Loading more pipeline runs" />
-          </Bullseye>
-        </Stack>
-      ) : null}
-      <ColumnManagement<PipelineRunColumnKeys>
-        isOpen={isColumnManagementOpen}
-        onClose={() => setIsColumnManagementOpen(false)}
-        visibleColumns={visibleColumns}
-        onVisibleColumnsChange={setVisibleColumns}
-        columns={PIPELINE_RUN_COLUMNS_DEFINITIONS}
-        defaultVisibleColumns={DEFAULT_VISIBLE_PIPELINE_RUN_COLUMNS}
-        nonHidableColumns={NON_HIDABLE_PIPELINE_RUN_COLUMNS}
-        title="Manage pipeline run columns"
-        description="Selected columns will be displayed in the pipeline runs table."
-      />
-    </Flex>
+    </TableContainer>
   );
 };
 

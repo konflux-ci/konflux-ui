@@ -1,0 +1,236 @@
+import { PipelineRunLabel } from '~/consts/pipelinerun';
+import { PipelineRunKind } from '~/types';
+import { Selector } from '~/types/k8s';
+import { AND, EQ, IN, OR, escapeCelString } from './tekton-results';
+
+export type MetadataStyle = 'legacy' | 'konflux';
+export type MetadataLocation = 'label' | 'annotation';
+export type MetadataBinding = { key: string; location: MetadataLocation };
+
+/** Single source of truth for PipelineRun metadata bindings per style. */
+export const pipelineRunMetadataSchema = {
+  component: {
+    legacy: { key: PipelineRunLabel.COMPONENT, location: 'label' },
+    konflux: { key: 'build.konflux-ci.dev/component', location: 'label' },
+  },
+  pipelineType: {
+    legacy: { key: PipelineRunLabel.PIPELINE_TYPE, location: 'label' },
+    konflux: { key: 'pipelines.konflux-ci.dev/type', location: 'label' },
+  },
+  componentVersion: {
+    legacy: { key: PipelineRunLabel.COMPONENT_VERSION, location: 'label' },
+    konflux: { key: 'build.konflux-ci.dev/version', location: 'annotation' },
+  },
+} as const satisfies Record<string, Partial<Record<MetadataStyle, MetadataBinding>>>;
+
+export type PipelineRunMetadataField = keyof typeof pipelineRunMetadataSchema;
+export type PipelineRunMetadataOperator = 'in' | 'contains';
+export type PipelineRunMetadataFilter = {
+  field: PipelineRunMetadataField;
+  operator: PipelineRunMetadataOperator;
+  values: string[];
+};
+export type PipelineRunQuery = {
+  filters: PipelineRunMetadataFilter[];
+  style?: MetadataStyle; // omitted = mixed old/new
+};
+
+const STYLES: MetadataStyle[] = ['konflux', 'legacy']; // konflux first: new key wins
+
+export type PipelineRunK8sQueryPlan = {
+  selectors: Selector[];
+  clientFilters: PipelineRunMetadataFilter[];
+};
+
+const LOCATION_TO_METADATA_FIELD: Record<MetadataLocation, 'labels' | 'annotations'> = {
+  label: 'labels',
+  annotation: 'annotations',
+};
+
+const readBinding = (run: PipelineRunKind, binding: MetadataBinding): string | undefined =>
+  run.metadata?.[LOCATION_TO_METADATA_FIELD[binding.location]]?.[binding.key];
+
+/**
+ * Read a semantic field from a PipelineRun.
+ *
+ * @param run - the run to read.
+ * @param field - the semantic field (component, pipelineType, componentVersion).
+ * @param style - with a style, read only that style's binding. **Omitted means
+ * a transition read**: prefer the konflux binding, fall back to legacy, return
+ * `undefined` if neither exists (ADR 0001 §2) — this is what keeps legacy-only
+ * and dual-labelled runs rendering during the migration.
+ * @returns the binding's value, or `undefined` when absent.
+ */
+export const getPipelineRunMetadata = (
+  run: PipelineRunKind,
+  field: PipelineRunMetadataField,
+  style?: MetadataStyle,
+): string | undefined => {
+  const bindings = pipelineRunMetadataSchema[field];
+  const candidates = style ? [bindings[style]] : STYLES.map((s) => bindings[s]);
+  for (const binding of candidates) {
+    const value = readBinding(run, binding);
+    if (value !== undefined) return value;
+  }
+  return undefined;
+};
+
+/**
+ * Applies the client-side portion of a semantic PipelineRun query.
+ *
+ * Callers must use this before paginating or reporting an empty result whenever
+ * `toPipelineRunK8sQueryPlan` returns annotation-backed filters.
+ */
+export const pipelineRunMatchesMetadataFilters = (
+  run: PipelineRunKind,
+  filters: PipelineRunMetadataFilter[],
+  style: MetadataStyle = 'konflux',
+): boolean =>
+  filters.every((filter) =>
+    filter.values.includes(getPipelineRunMetadata(run, filter.field, style) ?? ''),
+  );
+
+/**
+ * Translate a semantic query into what Kubernetes/KubeArchive label selectors
+ * can execute.
+ *
+ * @param query - the semantic query. Omitting `style` produces a *mixed*
+ * old/new query: the returned `selectors` are **alternatives** (one per
+ * metadata style) whose results the caller must merge and deduplicate by
+ * `metadata.uid`; a style-scoped query returns at most one selector. An empty
+ * `selectors` array means no metadata condition is server-side executable —
+ * query everything and filter locally.
+ * @returns `{ selectors, clientFilters }`. The caller MUST apply
+ * `clientFilters` to every result (cluster, KubeArchive, and Tekton Results
+ * alike) before paginating or reporting an empty result — dropping them
+ * returns over-broad results.
+ */
+export const toPipelineRunK8sQueryPlan = (query: PipelineRunQuery): PipelineRunK8sQueryPlan => {
+  // filters with no values are no-ops, mirroring expressionsToFilter
+  const filters = query.filters.filter((filter) => filter.values.length > 0);
+  const clientFilters: PipelineRunMetadataFilter[] = [];
+
+  if (query.style) {
+    const matchLabels: Record<string, string> = {};
+    const matchExpressions: Selector['matchExpressions'] = [];
+    for (const filter of filters) {
+      const binding = pipelineRunMetadataSchema[filter.field][query.style];
+      if (filter.operator === 'in' && binding?.location === 'label') {
+        if (filter.values.length === 1) {
+          matchLabels[binding.key] = filter.values[0];
+        } else {
+          matchExpressions.push({ key: binding.key, operator: 'In', values: filter.values });
+        }
+      } else {
+        clientFilters.push(filter);
+      }
+    }
+    const selector: Selector = {
+      ...(Object.keys(matchLabels).length ? { matchLabels } : {}),
+      ...(matchExpressions.length ? { matchExpressions } : {}),
+    };
+    return {
+      selectors: Object.keys(matchLabels).length || matchExpressions.length ? [selector] : [],
+      clientFilters,
+    };
+  }
+
+  // mixed old/new: only one field may drive the per-style selectors (ADR 0001 §5)
+  const selectorFilter = filters.find((filter) => {
+    if (filter.operator !== 'in') return false;
+    const bindings = pipelineRunMetadataSchema[filter.field];
+    return bindings.legacy?.location === 'label' && bindings.konflux?.location === 'label';
+  });
+  if (!selectorFilter) return { selectors: [], clientFilters: filters };
+
+  const { legacy, konflux } = pipelineRunMetadataSchema[selectorFilter.field];
+  const selectors: Selector[] = [];
+  if (konflux) {
+    selectors.push(
+      selectorFilter.values.length === 1
+        ? { matchLabels: { [konflux.key]: selectorFilter.values[0] } }
+        : {
+            matchExpressions: [{ key: konflux.key, operator: 'In', values: selectorFilter.values }],
+          },
+    );
+  }
+  if (legacy) {
+    const matchExpressions = [
+      // the new key wins: exclude dual-labelled runs from the legacy query
+      ...(konflux?.location === 'label' ? [{ key: konflux.key, operator: 'DoesNotExist' }] : []),
+      ...(selectorFilter.values.length > 1
+        ? [{ key: legacy.key, operator: 'In', values: selectorFilter.values }]
+        : []),
+    ];
+    selectors.push({
+      ...(selectorFilter.values.length === 1
+        ? { matchLabels: { [legacy.key]: selectorFilter.values[0] } }
+        : {}),
+      ...(matchExpressions.length ? { matchExpressions } : {}),
+    });
+  }
+  return { selectors, clientFilters: filters.filter((filter) => filter !== selectorFilter) };
+};
+
+export type PipelineRunTektonResultsPlan = {
+  cel: string;
+  clientFilters: PipelineRunMetadataFilter[];
+};
+
+const toCelField = (binding: MetadataBinding) =>
+  `data.metadata.${LOCATION_TO_METADATA_FIELD[binding.location]}["${binding.key}"]`;
+
+// same key-absence idiom expressionsToFilter uses for DoesNotExist
+const toCelKeyAbsent = (binding: MetadataBinding) =>
+  `!data.metadata.${LOCATION_TO_METADATA_FIELD[binding.location]}.contains("${binding.key}")`;
+
+/**
+ * Translate a semantic query into a Tekton Results CEL filter.
+ *
+ * Label and annotation bindings are both pushed down (OR-ed per style when
+ * `style` is omitted, with new-key precedence). `contains` conditions are
+ * never expressible in CEL (case-sensitive `.contains()`, no Unicode case
+ * folding) and are returned as `clientFilters`.
+ *
+ * @param query - the semantic query; omitted `style` means mixed old/new.
+ * @returns `{ cel, clientFilters }` — the caller MUST apply `clientFilters`
+ * to the returned records alongside the CEL query.
+ */
+export const toPipelineRunTektonResultsFilter = (
+  query: PipelineRunQuery,
+): PipelineRunTektonResultsPlan => {
+  const filters = query.filters.filter((filter) => filter.values.length > 0);
+  const clientFilters: PipelineRunMetadataFilter[] = [];
+  const expressions: string[] = [];
+
+  for (const filter of filters) {
+    // contains is always client-side: CEL .contains() is case-sensitive (ADR 0001 §3)
+    if (filter.operator !== 'in') {
+      clientFilters.push(filter);
+      continue;
+    }
+    const bindings = pipelineRunMetadataSchema[filter.field];
+    const candidates = (query.style ? [query.style] : STYLES)
+      .map((style): MetadataBinding | undefined => bindings[style])
+      .filter((binding) => !!binding);
+    if (candidates.length === 0) {
+      clientFilters.push(filter);
+      continue;
+    }
+    const values = filter.values.map(escapeCelString);
+    const match = (binding: MetadataBinding) => {
+      const field = toCelField(binding);
+      return values.length === 1 ? EQ(field, values[0]) : IN(field, values);
+    };
+    const [preferred, ...fallbacks] = candidates;
+    expressions.push(
+      OR(
+        match(preferred),
+        // new key wins: fallback bindings only match when the preferred key is absent (ADR 0001 §5)
+        ...fallbacks.map((binding) => `(${AND(toCelKeyAbsent(preferred), match(binding))})`),
+      ),
+    );
+  }
+
+  return { cel: AND(...expressions), clientFilters };
+};
