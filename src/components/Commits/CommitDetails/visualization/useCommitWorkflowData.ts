@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { usePipelineRunsForCommitV2 } from '~/hooks/usePipelineRunsForCommitV2';
 import { useNamespace } from '~/shared/providers/Namespace';
+import { isITSApplicableToCommit } from '~/utils/its-context-utils';
 import { PipelineRunLabel, PipelineRunType, runStatus } from '../../../../consts/pipelinerun';
 import { useComponents } from '../../../../hooks/useComponents';
 import { useIntegrationTestScenarios } from '../../../../hooks/useIntegrationTestScenarios';
 import { Commit, ComponentKind, PipelineRunKind } from '../../../../types';
-import { isITSApplicableToCommit } from '../../../../utils/its-context-utils';
 import { pipelineRunStatus } from '../../../../utils/pipeline-utils';
 import { DEFAULT_NODE_HEIGHT } from '../../../topology/const';
 import { getLabelWidth } from '../../../topology/utils';
