@@ -1,7 +1,9 @@
 import '@testing-library/jest-dom';
+import { useParams } from 'react-router-dom';
 import { ElementModel, GraphElement } from '@patternfly/react-topology';
 import { screen } from '@testing-library/react';
-import { runStatus } from '~/consts/pipelinerun';
+import { usePipelineRunsForComponentCommit } from '~/components/CommitsList/CommitDetails/usePipelineRunsForComponentCommit';
+import { PipelineRunLabel, runStatus } from '~/consts/pipelinerun';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
 import { Commit, PipelineRunKind } from '~/types';
 import { renderWithQueryClient, mockUseNamespaceHook } from '~/unit-test-utils';
@@ -17,7 +19,12 @@ jest.mock('react-router-dom', () => {
   const actual = jest.requireActual('react-router-dom');
   return {
     ...actual,
-    Link: (props) => <a href={props.to}>{props.children}</a>,
+    Link: ({ to, children, ...props }) => (
+      <a href={to} {...props}>
+        {children}
+      </a>
+    ),
+    useParams: jest.fn(() => ({})),
   };
 });
 
@@ -25,7 +32,13 @@ jest.mock('~/hooks/useTaskRunsV2', () => ({
   useTaskRunsForPipelineRuns: jest.fn(),
 }));
 
+jest.mock('~/components/CommitsList/CommitDetails/usePipelineRunsForComponentCommit', () => ({
+  usePipelineRunsForComponentCommit: jest.fn(),
+}));
+
 const mockUseTaskRuns = useTaskRunsForPipelineRuns as jest.Mock;
+const mockUseParams = jest.mocked(useParams);
+const mockUseComponentCommitRuns = jest.mocked(usePipelineRunsForComponentCommit);
 
 mockUseNamespaceHook('test-ns');
 
@@ -65,6 +78,63 @@ const konfluxCommit = {
   components: ['my-component'],
 } as Commit;
 
+const scenarioRun = {
+  apiVersion: 'tekton.dev/v1',
+  kind: 'PipelineRun',
+  metadata: {
+    name: 'scenario-run',
+    namespace: 'test-ns',
+    creationTimestamp: '2026-01-02T00:00:00Z',
+    labels: {
+      'build.konflux-ci.dev/component': 'my-component',
+      'pipelines.konflux-ci.dev/type': 'test',
+      [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1',
+    },
+  },
+  spec: {},
+  status: {
+    conditions: [{ type: 'Succeeded', status: 'True' }],
+  },
+} as unknown as PipelineRunKind;
+
+const succeededComponentTestRun = {
+  apiVersion: 'tekton.dev/v1',
+  kind: 'PipelineRun',
+  metadata: {
+    name: 'component-test-run',
+    namespace: 'test-ns',
+    creationTimestamp: '2026-01-03T00:00:00Z',
+    labels: {
+      'build.konflux-ci.dev/component': 'my-component',
+      'pipelines.konflux-ci.dev/type': 'test',
+      [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1',
+    },
+  },
+  spec: {},
+  status: {
+    conditions: [{ type: 'Succeeded', status: 'True' }],
+  },
+} as unknown as PipelineRunKind;
+
+const componentBuildRun = {
+  apiVersion: 'tekton.dev/v1',
+  kind: 'PipelineRun',
+  metadata: {
+    name: 'component-build-run',
+    namespace: 'test-ns',
+    creationTimestamp: '2026-01-03T00:00:00Z',
+    labels: {
+      'build.konflux-ci.dev/component': 'my-component',
+      'pipelines.konflux-ci.dev/type': 'build',
+      [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1',
+    },
+  },
+  spec: {},
+  status: {
+    conditions: [{ type: 'Succeeded', status: 'True' }],
+  },
+} as unknown as PipelineRunKind;
+
 const legacyCommit = {
   sha: 'abc123',
   shaTitle: 'a commit',
@@ -81,6 +151,8 @@ const workflowNode = (data: CommitWorkflowNodeModelData) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockUseTaskRuns.mockReturnValue([[], true, null]);
+  mockUseParams.mockReturnValue({});
+  mockUseComponentCommitRuns.mockReturnValue([[], true, null]);
 });
 
 describe('BuildSidePanel links', () => {
@@ -210,6 +282,37 @@ describe('IntegrationTestSidePanel links', () => {
       'href',
       '/ns/test-ns/components/my-component',
     );
+  });
+
+  it('renders the test-run history for the scenario in the component context', () => {
+    mockUseParams.mockReturnValue({ commitName: 'abc123' });
+    mockUseComponentCommitRuns.mockReturnValue([
+      [succeededComponentTestRun, componentBuildRun],
+      true,
+      null,
+    ]);
+
+    renderWithQueryClient(
+      <IntegrationTestSidePanel
+        workflowNode={workflowNode({
+          workflowType: CommitWorkflowNodeType.APPLICATION_TEST,
+          status: runStatus.Succeeded,
+          componentName: 'my-component',
+          groupName: 'my-group',
+          resource: scenarioRun,
+        })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Test pipeline runs')).toBeInTheDocument();
+    // only the TEST run of scenario s1 is listed, linked to the namespace path
+    expect(screen.getByRole('link', { name: 'component-test-run, Succeeded' })).toHaveAttribute(
+      'href',
+      '/ns/test-ns/pipelineruns/component-test-run',
+    );
+    // the BUILD run of the same commit is not part of the scenario history
+    expect(screen.queryByText('component-build-run')).toBeNull();
   });
 
   it('keeps the application integration-test links in the application context', () => {

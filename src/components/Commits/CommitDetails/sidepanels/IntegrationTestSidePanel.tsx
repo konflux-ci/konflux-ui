@@ -36,6 +36,7 @@ import ScanDescriptionListGroup from '../../../PipelineRun/PipelineRunDetailsVie
 import { StatusIconWithTextLabel } from '../../../topology/StatusIcon';
 import { CommitWorkflowNodeModelData } from '../visualization/commit-visualization-types';
 import { CommitIntegrationTestsList } from './CommitIntegrationTestsList';
+import { ComponentCommitIntegrationTestsList } from './ComponentCommitIntegrationTestsList';
 
 export interface IntegrationTestSidePanelBodyProps {
   onClose: () => void;
@@ -48,6 +49,9 @@ const IntegrationTestSidePanel: React.FC<
   const namespace = useNamespace();
   const workflowData = workflowNode.getData();
   const integrationTestPipeline = workflowData.resource as PipelineRunKind;
+  const integrationTestScenario =
+    integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO] ??
+    workflowNode.getLabel();
   const [taskRuns, taskRunsLoaded, taskRunsError] = useTaskRunsForPipelineRuns(
     namespace,
     integrationTestPipeline?.metadata.name,
@@ -170,13 +174,19 @@ const IntegrationTestSidePanel: React.FC<
               )}
             </DescriptionListDescription>
           </DescriptionListGroup>
-          <CommitIntegrationTestsList
-            componentName={integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.COMPONENT]}
-            integrationTestScenario={
-              integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO] ??
-              workflowNode.getLabel()
-            }
-          />
+          {workflowData?.componentName ? (
+            <ComponentCommitIntegrationTestsList
+              componentName={workflowData.componentName}
+              integrationTestScenario={integrationTestScenario}
+            />
+          ) : (
+            <CommitIntegrationTestsList
+              componentName={
+                integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.COMPONENT]
+              }
+              integrationTestScenario={integrationTestScenario}
+            />
+          )}
           {integrationTestPipeline && taskRunsLoaded && !taskRunsError ? (
             <ScanDescriptionListGroup taskRuns={taskRuns} hideIfNotFound showLogsLink />
           ) : null}
