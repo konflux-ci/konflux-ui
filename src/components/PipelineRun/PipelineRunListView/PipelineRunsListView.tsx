@@ -139,7 +139,7 @@ const PipelineRunsListView: React.FC<React.PropsWithChildren<PipelineRunsListVie
   );
 
   const filteredPLRs = React.useMemo(
-    () => filterPipelineRuns(sortedPipelineRuns, filters, customFilter, componentName),
+    () => filterPipelineRuns(sortedPipelineRuns, filters, customFilter, componentName, 'legacy'),
     [sortedPipelineRuns, filters, customFilter, componentName],
   );
 

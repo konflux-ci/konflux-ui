@@ -115,7 +115,7 @@ const CommitsPipelineRunTab: React.FC = () => {
   );
 
   const filteredPLRs = React.useMemo(
-    () => filterPipelineRuns(pipelineRuns, filters),
+    () => filterPipelineRuns(pipelineRuns, filters, undefined, undefined, 'legacy'),
     [pipelineRuns, filters],
   );
 

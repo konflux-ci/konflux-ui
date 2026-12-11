@@ -1,27 +1,16 @@
-import { PipelineRunLabel } from '~/consts/pipelinerun';
+import {
+  pipelineRunMetadataSchema,
+  type MetadataBinding,
+  type MetadataLocation,
+  type MetadataStyle,
+} from '~/consts/pipelinerun-metadata';
 import { PipelineRunKind } from '~/types';
 import { Selector } from '~/types/k8s';
+import { textMatch } from '~/utils/text-filter-utils';
 import { AND, EQ, IN, OR, escapeCelString } from './tekton-results';
 
-export type MetadataStyle = 'legacy' | 'konflux';
-export type MetadataLocation = 'label' | 'annotation';
-export type MetadataBinding = { key: string; location: MetadataLocation };
-
-/** Single source of truth for PipelineRun metadata bindings per style. */
-export const pipelineRunMetadataSchema = {
-  component: {
-    legacy: { key: PipelineRunLabel.COMPONENT, location: 'label' },
-    konflux: { key: 'build.konflux-ci.dev/component', location: 'label' },
-  },
-  pipelineType: {
-    legacy: { key: PipelineRunLabel.PIPELINE_TYPE, location: 'label' },
-    konflux: { key: 'pipelines.konflux-ci.dev/type', location: 'label' },
-  },
-  componentVersion: {
-    legacy: { key: PipelineRunLabel.COMPONENT_VERSION, location: 'label' },
-    konflux: { key: 'build.konflux-ci.dev/version', location: 'annotation' },
-  },
-} as const satisfies Record<string, Partial<Record<MetadataStyle, MetadataBinding>>>;
+export { pipelineRunMetadataSchema };
+export type { MetadataBinding, MetadataLocation, MetadataStyle };
 
 export type PipelineRunMetadataField = keyof typeof pipelineRunMetadataSchema;
 export type PipelineRunMetadataOperator = 'in' | 'contains';
@@ -69,6 +58,8 @@ export const getPipelineRunMetadata = (
   field: PipelineRunMetadataField,
   style?: MetadataStyle,
 ): string | undefined => {
+  // undefined runs are loading states at call sites (details-page actions, filter callbacks)
+  if (!run) return undefined;
   const bindings = pipelineRunMetadataSchema[field];
   const candidates = style ? [bindings[style]] : STYLES.map((s) => bindings[s]);
   for (const binding of candidates) {
@@ -253,4 +244,89 @@ export const toPipelineRunTektonResultsFilter = (
   }
 
   return { cel: AND(...expressions), clientFilters };
+};
+
+/**
+ * Apply a query plan's client-side filters to fetched runs.
+ *
+ * @param runs - the merged data from usePipelineRunsV2.
+ * @param clientFilters - the `clientFilters` from a query plan; the caller
+ * MUST apply them to every backend's results before paginating or reporting
+ * an empty result.
+ * @param style - pass the **query's** style so filter reads match the
+ * selector's; omitted means the transition read (konflux preferred, legacy
+ * fallback).
+ * @returns the runs matching every filter; the input array when empty.
+ */
+export const applyPipelineRunClientFilters = (
+  runs: PipelineRunKind[],
+  clientFilters: PipelineRunMetadataFilter[],
+  style?: MetadataStyle,
+): PipelineRunKind[] => {
+  if (clientFilters.length === 0) return runs;
+  return runs.filter((run) =>
+    clientFilters.every((filter) => {
+      if (filter.values.length === 0) return true;
+      const value = getPipelineRunMetadata(run, filter.field, style);
+      if (value === undefined) return false;
+      return filter.operator === 'in'
+        ? filter.values.includes(value)
+        : filter.values.some((term) => textMatch(value, term));
+    }),
+  );
+};
+
+export type PipelineRunListQueryPlan = {
+  /** pass to usePipelineRunsV2 as `selector` */
+  selector: Selector;
+  /** pass to usePipelineRunsV2 as `filter` (Tekton Results CEL) */
+  tektonResultsFilter?: string;
+  /** apply via applyPipelineRunClientFilters after the hook returns */
+  clientFilters: PipelineRunMetadataFilter[];
+};
+
+/**
+ * Build the options `usePipelineRunsV2` takes from one semantic query.
+ *
+ * @param query - the semantic query. **Must be style-scoped** — a mixed
+ * (style-less) query produces one selector per style and this builder
+ * throws rather than silently dropping all but the first.
+ * @param selectorExtensions - non-schema conditions (application labels,
+ * commit labels, `filterByName`, `filterByCommit`, event-type expressions)
+ * merged alongside the metadata conditions.
+ * @returns `{ selector, tektonResultsFilter, clientFilters }` — pass
+ * `selector` and `tektonResultsFilter` to the hook, and apply
+ * `clientFilters` via {@link applyPipelineRunClientFilters} afterwards.
+ */
+export const buildPipelineRunListQueryPlan = (
+  query: PipelineRunQuery,
+  selectorExtensions?: Selector,
+): PipelineRunListQueryPlan => {
+  const k8sPlan = toPipelineRunK8sQueryPlan(query);
+  if (k8sPlan.selectors.length > 1) {
+    throw new Error('Mixed queries are not supported by list views (ADR 0001 §5)');
+  }
+  const trPlan = toPipelineRunTektonResultsFilter(query);
+
+  // merge both selector forms: single-value conditions arrive as matchLabels
+  // (Equals), multi-value and non-schema conditions as matchExpressions
+  const matchLabels = {
+    ...(k8sPlan.selectors[0]?.matchLabels ?? {}),
+    ...(selectorExtensions?.matchLabels ?? {}),
+  };
+  const matchExpressions = [
+    ...(k8sPlan.selectors[0]?.matchExpressions ?? []),
+    ...(selectorExtensions?.matchExpressions ?? []),
+  ];
+  const selector: Selector = {
+    ...selectorExtensions,
+    ...(Object.keys(matchLabels).length ? { matchLabels } : {}),
+    ...(matchExpressions.length ? { matchExpressions } : {}),
+  };
+
+  return {
+    selector,
+    tektonResultsFilter: trPlan.cel || undefined,
+    clientFilters: [...new Set([...k8sPlan.clientFilters, ...trPlan.clientFilters])],
+  };
 };
