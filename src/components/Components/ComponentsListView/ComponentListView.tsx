@@ -18,8 +18,8 @@ import { BaseTextFilterToolbar } from '~/components/Filter/toolbars/BaseTextFIlt
 import { createFilterObj } from '~/components/Filter/utils/filter-utils';
 import ListLayout from '~/shared/components/list-layout/ListLayout';
 import { getErrorState } from '~/shared/utils/error-utils';
-import { statuses } from '~/utils/commits-utils';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { PLRStatus } from '~/utils/plr-status-config';
 import { textMatch } from '~/utils/text-filter-utils';
 import emptyStateImgUrl from '../../../assets/Components.svg';
 import pipelineImg from '../../../assets/Pipeline.svg';
@@ -122,7 +122,7 @@ const ComponentListView: React.FC<React.PropsWithChildren<ComponentListViewProps
       createFilterObj(
         componentsWithLatestBuild,
         (c) => pipelineRunStatus(c.latestBuildPipelineRun),
-        statuses,
+        PLRStatus.registry.allStatuses,
       ),
     [componentsWithLatestBuild],
   );

@@ -95,6 +95,62 @@ const pipelineRuns: PipelineRunKind[] = [
       key: 'key3',
     },
   },
+  {
+    kind: 'PipelineRun',
+    apiVersion: 'tekton.dev/v1beta1',
+    metadata: {
+      creationTimestamp: '2022-08-04T16:23:43Z',
+      name: 'basic-node-js-queued-pac',
+      namespace: 'test',
+      labels: {
+        'appstudio.openshift.io/component': 'sample-component',
+        [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD,
+        'pipelinesascode.tekton.dev/state': 'queued',
+      },
+    },
+    spec: {
+      key: 'key4',
+      status: 'PipelineRunPending',
+    },
+    status: {
+      conditions: [
+        {
+          status: 'Unknown',
+          type: 'Succeeded',
+          reason: 'PipelineRunPending',
+          message: 'PipelineRun is pending',
+        },
+      ],
+    } as PipelineRunStatus,
+  },
+  {
+    kind: 'PipelineRun',
+    apiVersion: 'tekton.dev/v1beta1',
+    metadata: {
+      creationTimestamp: '2022-08-04T16:23:43Z',
+      name: 'basic-node-js-queued-kueue',
+      namespace: 'test',
+      labels: {
+        'appstudio.openshift.io/component': 'sample-component',
+        [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD,
+        'kueue.x-k8s.io/queue-name': 'default-queue',
+      },
+    },
+    spec: {
+      key: 'key5',
+      status: 'PipelineRunPending',
+    },
+    status: {
+      conditions: [
+        {
+          status: 'Unknown',
+          type: 'Succeeded',
+          reason: 'PipelineRunPending',
+          message: 'PipelineRun is pending',
+        },
+      ],
+    } as PipelineRunStatus,
+  },
 ];
 
 describe('pipelineruns-filter-utils', () => {
@@ -127,11 +183,16 @@ describe('pipelineruns-filter-utils', () => {
         status: [],
         type: ['build'],
       };
-      const expectedNames = ['basic-node-js-second', 'basic-node-js-third'];
+      const expectedNames = [
+        'basic-node-js-second',
+        'basic-node-js-third',
+        'basic-node-js-queued-pac',
+        'basic-node-js-queued-kueue',
+      ];
 
       const result = filterPipelineRuns(pipelineRuns, filters);
-      expect(result.length).toBe(2);
-      const resultNames = [result[0].metadata.name, result[1].metadata.name];
+      expect(result.length).toBe(4);
+      const resultNames = result.map((plr) => plr.metadata.name);
       expect(resultNames.sort()).toStrictEqual(expectedNames.sort());
     });
 
@@ -141,13 +202,18 @@ describe('pipelineruns-filter-utils', () => {
         status: [],
         type: [],
       };
-      const expectedNames = ['basic-node-js-first', 'basic-node-js-third'];
+      const expectedNames = [
+        'basic-node-js-first',
+        'basic-node-js-third',
+        'basic-node-js-queued-pac',
+        'basic-node-js-queued-kueue',
+      ];
       const customFilter = (plr: PipelineRunKind) =>
         plr.metadata.labels['appstudio.openshift.io/component'] === 'sample-component';
 
       const result = filterPipelineRuns(pipelineRuns, filters, customFilter);
-      expect(result.length).toBe(2);
-      const resultNames = [result[0].metadata.name, result[1].metadata.name];
+      expect(result.length).toBe(4);
+      const resultNames = result.map((plr) => plr.metadata.name);
       expect(resultNames.sort()).toStrictEqual(expectedNames.sort());
     });
 
@@ -181,9 +247,38 @@ describe('pipelineruns-filter-utils', () => {
         type: [],
       };
       const result = filterPipelineRuns(pipelineRuns, filters, undefined, 'sample-component');
-      expect(result).toHaveLength(2);
+      expect(result).toHaveLength(4);
       expect(result.map((plr) => plr.metadata.name).sort()).toStrictEqual(
-        ['basic-node-js-first', 'basic-node-js-third'].sort(),
+        [
+          'basic-node-js-first',
+          'basic-node-js-third',
+          'basic-node-js-queued-pac',
+          'basic-node-js-queued-kueue',
+        ].sort(),
+      );
+    });
+
+    it('should match both PAC-queued and Kueue-queued runs for a Queued selection', () => {
+      const filters = {
+        name: '',
+        status: ['Queued'],
+        type: [],
+      };
+      const result = filterPipelineRuns(pipelineRuns, filters);
+      expect(result.map((plr) => plr.metadata.name).sort()).toStrictEqual(
+        ['basic-node-js-queued-pac', 'basic-node-js-queued-kueue'].sort(),
+      );
+    });
+
+    it('should not match queued runs for a Pending selection', () => {
+      const filters = {
+        name: '',
+        status: ['Pending'],
+        type: [],
+      };
+      const result = filterPipelineRuns(pipelineRuns, filters);
+      expect(result.map((plr) => plr.metadata.name).sort()).toStrictEqual(
+        ['basic-node-js-second', 'basic-node-js-third'].sort(),
       );
     });
 
@@ -193,7 +288,7 @@ describe('pipelineruns-filter-utils', () => {
         version: '',
       };
       const result = filterPipelineRuns(pipelineRuns, filters);
-      expect(result).toHaveLength(3);
+      expect(result).toHaveLength(5);
     });
 
     it('should return all pipeline runs when version is an empty string', () => {
@@ -204,7 +299,7 @@ describe('pipelineruns-filter-utils', () => {
         version: '',
       };
       const result = filterPipelineRuns(pipelineRuns, filters);
-      expect(result).toHaveLength(3);
+      expect(result).toHaveLength(5);
     });
 
     it('should return all pipeline runs when version is undefined (backward compat)', () => {
@@ -214,7 +309,7 @@ describe('pipelineruns-filter-utils', () => {
         type: [],
       };
       const result = filterPipelineRuns(pipelineRuns, filters);
-      expect(result).toHaveLength(3);
+      expect(result).toHaveLength(5);
     });
   });
 });

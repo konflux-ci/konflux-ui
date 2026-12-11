@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Skeleton, Tooltip } from '@patternfly/react-core';
 import { ClipboardCheckIcon } from '@patternfly/react-icons/dist/esm/icons/clipboard-check-icon';
 import { ExclamationTriangleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
-import { StatusIconWithText } from '~/components/StatusIcon/StatusIcon';
+import PipelineRunStatus from '~/components/PipelineRunsPage/PipelineRunStatus';
 import { TriggerColumnData } from '~/components/trigger-column-data/trigger-column-data';
 import { PipelineRunColumnKeys } from '~/consts/pipeline';
 import {
@@ -163,6 +163,8 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
     customData,
   );
 
+  // The status cell derives Queued from the registry. Queued is in UNFINISHED_PLR_STATUSES,
+  // so this check keeps queued runs unfinished: no attestation icon and a '-' duration.
   const status = pipelineRunStatus(obj);
   const isFinished = !UNFINISHED_PLR_STATUSES.includes(status);
   const [actions, onOpen] = usePipelinerunActionsLazy(obj);
@@ -232,7 +234,7 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
         )}
       </TableData>
       <TableData data-test="status" className={pipelineRunTableColumnClasses.status}>
-        <StatusIconWithText status={status} />
+        <PipelineRunStatus plr={obj} />
       </TableData>
       {showTestResult ? (
         <PipelineRunTestResultCell
@@ -350,6 +352,8 @@ const DynamicPipelineRunListRow: React.FC<
     customData,
   );
 
+  // The status cell derives Queued from the registry. Queued is in UNFINISHED_PLR_STATUSES,
+  // so this check keeps queued runs unfinished: no attestation icon and a '-' duration.
   const status = pipelineRunStatus(obj);
   const isFinished = !UNFINISHED_PLR_STATUSES.includes(status);
   const [actions, onOpen] = usePipelinerunActionsLazy(obj);
@@ -423,7 +427,7 @@ const DynamicPipelineRunListRow: React.FC<
       )}
       {visibleColumns.has('status') && (
         <TableData className={dynamicClasses.status}>
-          <StatusIconWithText status={status} />
+          <PipelineRunStatus plr={obj} />
         </TableData>
       )}
       {visibleColumns.has('testResult') && (
