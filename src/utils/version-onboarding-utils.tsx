@@ -14,6 +14,7 @@ import {
   ComponentVersionStatus,
 } from '~/types/component';
 import { PipelineRunKind } from '~/types/pipeline-run';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 
 // per-version onboarding / config-PR status, shown on the Components list,
 // a Component's Versions list, and a ComponentGroup's Components list.
@@ -221,12 +222,8 @@ export const getVersionOnboardingState = (
   return { state };
 };
 
-// component-v2's generated PipelineRuns carry the version under V2_COMPONENT_VERSION -- usually as
-// an annotation, sometimes also as a label
-// TODO: we might need to refactor this as part of the epic ticket: https://redhat.atlassian.net/browse/KFLUXUI-1935
 export const matchesVersion = (plr: PipelineRunKind, versionName: string): boolean =>
-  (plr.metadata?.labels?.[PipelineRunLabel.V2_COMPONENT_VERSION] ??
-    plr.metadata?.annotations?.[PipelineRunLabel.V2_COMPONENT_VERSION]) === versionName;
+  getPipelineRunMetadata(plr, 'componentVersion', 'konflux') === versionName;
 
 /**
  * Whether `pipelineRuns` (already fetched by the caller, scoped to one component's push-type

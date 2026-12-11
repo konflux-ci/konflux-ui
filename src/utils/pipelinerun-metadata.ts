@@ -71,19 +71,31 @@ export const getPipelineRunMetadata = (
 
 /**
  * Infers the metadata style of a run from its own bindings (ADR 0001 §7).
- *
  * A last resort for consumers with no route context (the shared details-page
- * actions, the PLR details page): a run carrying any konflux binding is a
- * new-model run — including dual-keyed runs, where the new labelling wins.
- * Runs with no metadata bindings default to `'legacy'`, preserving the
- * pre-schema behavior of run-type/component reads.
+ * actions, the PLR details page, namespace-scoped views).
+ *
+ * Without `field`: a run carrying any konflux binding is a new-model run —
+ * including dual-keyed runs, where the new labelling wins. Runs with no
+ * metadata bindings default to `'legacy'`, preserving the pre-schema
+ * behavior of run-type/component reads.
+ *
+ * With `field` **field-scoped**: a transition run can carry a new key for
+ * one field and a legacy key for another (ADR 0001 §5), so a selector built
+ * for one field must follow that field's bindings, or it would use a key
+ * the run doesn't carry.
  */
-export const inferPipelineRunMetadataStyle = (run: PipelineRunKind | undefined): MetadataStyle => {
-  const hasStyle = (style: MetadataStyle) =>
-    Object.values(pipelineRunMetadataSchema).some(
-      (bindings) => bindings[style] && readBinding(run, bindings[style]) !== undefined,
-    );
-  return hasStyle('konflux') ? 'konflux' : 'legacy';
+export const inferPipelineRunMetadataStyle = (
+  run: PipelineRunKind | undefined,
+  field?: PipelineRunMetadataField,
+): MetadataStyle => {
+  const fields = field
+    ? [field]
+    : (Object.keys(pipelineRunMetadataSchema) as PipelineRunMetadataField[]);
+  const isKonflux = fields.some((f) => {
+    const binding = pipelineRunMetadataSchema[f].konflux;
+    return !!binding && readBinding(run, binding) !== undefined;
+  });
+  return isKonflux ? 'konflux' : 'legacy';
 };
 
 /**
