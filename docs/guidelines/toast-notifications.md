@@ -83,20 +83,24 @@ Callers own execution, aggregation, and exactly-once terminal reporting. Continu
 
 For downloads, show persistent info while preparing logs, then a success toast after browser download handoff. “Log download started” is accurate; browser disk-save completion is not observable. Success may use the default 5 seconds or an explicit shorter timeout. Report incomplete content as an incomplete result rather than all-success.
 
-For a future **Download all task logs** integration, use this lifecycle: show a pending toast while collecting task logs, then report a short success after handing the file to the browser. If sections are unavailable because they are still waiting or time out, report the count in a persistent warning. Failed log requests should produce a persistent danger summary. Partial outcomes should state that the downloaded file may be incomplete. A preparation or handoff failure should also produce a danger toast. The single-task **Download** action remains toast-free.
+**Download all task logs** follows that lifecycle in `LogViewer.startDownloadAll`. `getDownloadAllLogsCallback` returns a `DownloadAllLogsResult` with failed step names, timeout count, and skipped waiting count after a best-effort `saveAs`. While preparation runs, the pending toast uses `percentage` updated as each pod/log API call settles. The viewer removes the pending toast and shows one terminal toast: success after a clean handoff, persistent warning when waiting or timed-out sections were unavailable, persistent danger when step fetches failed (with task/step details) or when preparation/handoff rejects. Partial outcomes state that the downloaded file may be incomplete. The single-task **Download** action remains toast-free.
 
-For an operation with no reliable total, omit `percentage` and keep the toast persistent while it runs. For example, show a spinner and explanatory text while preparing task logs, then replace the pending toast with a short success result after handing the download to the browser:
+For an operation with no reliable total, omit `percentage` and keep the toast persistent while it runs. Download-all has a known total (pod fetches plus step/log fetches), so the pending toast uses percentage:
 
 ```tsx
 const downloadId = addToast({
   title: 'Preparing task logs',
-  description: <><Spinner size="sm" /> Waiting for log content.</>,
+  description: 'Waiting for log content.',
+  percentage: 0,
   timeout: false,
 });
 
 try {
-  await prepareAndSaveLogs();
+  const result = await downloadAllLogs((percentage) => {
+    updateToast(downloadId, { percentage });
+  });
   removeToast(downloadId);
+  // Map result.failedSteps / timedOutCount / skippedWaitingCount to danger, warning, or success.
   addToast({
     title: 'Log download started',
     description: 'The browser has received the file download.',
@@ -152,14 +156,15 @@ Konflux intentionally chooses a 5-second default instead of PatternFly's recomme
 
 - `src/utils/task-store.ts` tracks task execution in memory. Toasts do not schedule work, subscribe to that store, or control its unload warning.
 - `enqueueLinkingTask` in `src/utils/create-utils.ts` resolves after enqueueing. Future secret integration must report completion from the queued callback or a true completion promise.
-- `getDownloadAllLogsCallback` in `src/shared/components/pipeline-run-logs/logs/logs-utils.ts` prepares task logs and calls `saveAs`. A future toast integration should distinguish incomplete sections and timeouts from failed requests before reporting success; browser save completion is not observable. The single-task **Download** action remains a direct browser download.
+- `getDownloadAllLogsCallback` in `src/shared/components/pipeline-run-logs/logs/logs-utils.ts` prepares task logs, calls `saveAs`, and returns outcome counts. `LogViewer` maps that result to toast feedback; browser save completion is not observable. The single-task **Download** action remains a direct browser download.
 - The system notification drawer reads ConfigMaps through `useSystemNotifications`. Operation feedback is not written into the drawer or persisted as history.
 
-This story supplies toast infrastructure. Secret link/unlink and **Download all task logs** workflow integrations remain separate consumer work.
+Toast infrastructure and **Download all task logs** feedback are implemented. Secret link/unlink remains separate consumer work.
 
 ## References
 
 - [KFLUXUI-1859](https://redhat.atlassian.net/browse/KFLUXUI-1859)
+- [KFLUXUI-1647](https://redhat.atlassian.net/browse/KFLUXUI-1647)
 - [PatternFly Progress](https://www.patternfly.org/components/progress/): value, range, measure placement, and accessible naming.
 - [PatternFly Alert](https://www.patternfly.org/components/alert/)
 - [PatternFly Alert accessibility](https://www.patternfly.org/components/alert/accessibility/)
