@@ -15,7 +15,6 @@ import { NAMESPACE_PIPELINE_RUN_DETAILS_PATH } from '@routes/paths';
 import CommitLabel from '~/components/Commits/commit-label/CommitLabel';
 import { DetailsSection } from '~/components/DetailsPage';
 import ScanDescriptionListGroup from '~/components/PipelineRun/PipelineRunDetailsView/tabs/ScanDescriptionListGroup';
-import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { useImageProxy } from '~/hooks/useImageProxy';
 import { useImageRepository } from '~/hooks/useImageRepository';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
@@ -26,6 +25,7 @@ import { ComponentKind, ImageRepositoryVisibility, PipelineRunKind } from '~/typ
 import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getImageUrlForVisibility } from '~/utils/component-utils';
 import { getPipelineRunStatusResults, SBOMResultKeys } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 
 const IMAGE_URL_RESULT = 'IMAGE_URL';
 
@@ -66,7 +66,7 @@ const SelectedBuild: React.FC<{ component: ComponentKind; pipelineRun: PipelineR
       (visibility === ImageRepositoryVisibility.private && !proxyLoaded && !proxyError));
   const commit = createCommitObjectFromPLR(pipelineRun);
   const routeParams = { workspaceName: namespace, pipelineRunName: pipelineRun.metadata.name };
-  const version = pipelineRun.metadata.labels?.[PipelineRunLabel.COMPONENT_VERSION];
+  const version = getPipelineRunMetadata(pipelineRun, 'componentVersion');
 
   return (
     <Grid hasGutter>
