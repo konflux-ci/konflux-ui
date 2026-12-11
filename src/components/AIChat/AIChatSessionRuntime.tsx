@@ -3,50 +3,34 @@ import {
   AIStateContext,
   AIStateProvider,
   useActiveConversation,
+  useIsInitializing,
 } from '@redhat-cloud-services/ai-react-state';
-import { AIChatRuntimeContext, type AIChatRuntime } from '~/components/AIChat/AIChatRuntimeContext';
 import type { AIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import { useAIChatInit } from '~/components/AIChat/hooks/useAIChatInit';
 import { useAIChatSend } from '~/components/AIChat/hooks/useAIChatSend';
+import { createKonfluxStateManager } from '~/components/AIChat/state-manager';
 import { getLightspeedClient } from '~/lightspeed/lightspeedClient';
 
-type RuntimeProps = { onSessionChange: (session: AIChatSession | null) => void };
+type SessionRuntimeProps = {
+  onSessionChange: (session: AIChatSession | null) => void;
+};
 
-const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
+const SessionOwner: React.FC<React.PropsWithChildren<SessionRuntimeProps>> = ({
   onSessionChange,
   children,
 }) => {
   const { isInitializing, initError, retryInit } = useAIChatInit();
   const { isInProgress, sendError, clearSendError, sendMessage } = useAIChatSend();
-  const activeConversation = useActiveConversation();
-  const [isNavigating, setIsNavigating] = React.useState(false);
   const { getState } = React.useContext(AIStateContext);
-  const navigationLockRef = React.useRef(false);
+  const activeConversation = useActiveConversation();
+  const isConversationInitializing = useIsInitializing();
 
-  const tryAcquireNavigation = React.useCallback(() => {
-    if (navigationLockRef.current || getState().getMessageInProgress()) {
-      return false;
-    }
-    navigationLockRef.current = true;
-    setIsNavigating(true);
-    return true;
-  }, [getState]);
-
-  const releaseNavigation = React.useCallback(() => {
-    navigationLockRef.current = false;
-    setIsNavigating(false);
-  }, []);
-
-  const runtime = React.useMemo<AIChatRuntime>(
-    () => ({ isNavigating, tryAcquireNavigation, releaseNavigation }),
-    [isNavigating, tryAcquireNavigation, releaseNavigation],
-  );
-
-  const isConversationLocked = Boolean(activeConversation?.locked);
   const isSendDisabled =
-    isInitializing || !!initError || isInProgress || isNavigating || isConversationLocked;
-  const isSendDisabledRef = React.useRef(isSendDisabled);
-  isSendDisabledRef.current = isSendDisabled;
+    isInitializing ||
+    isConversationInitializing ||
+    !!initError ||
+    isInProgress ||
+    Boolean(activeConversation?.locked);
 
   const session = React.useMemo<AIChatSession>(
     () => ({
@@ -57,12 +41,12 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
       clearSendError,
       isSendDisabled,
       sendMessage: async (message) => {
-        // Consult live state: a caller may hold a stale sendMessage reference.
-        const { activeConversationId, conversations } = getState().getState();
+        const state = getState().getState();
         if (
-          isSendDisabledRef.current ||
-          navigationLockRef.current ||
-          (activeConversationId && conversations[activeConversationId].locked)
+          isSendDisabled ||
+          state.isInitializing ||
+          state.messageInProgress ||
+          Boolean(activeConversation?.locked)
         ) {
           return;
         }
@@ -70,6 +54,7 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
       },
     }),
     [
+      activeConversation,
       clearSendError,
       getState,
       initError,
@@ -81,22 +66,25 @@ const SessionOwner: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
     ],
   );
 
-  // Publish commands and operation status across the lazy boundary, keeping routes mounted.
   React.useLayoutEffect(() => {
     onSessionChange(session);
     return () => onSessionChange(null);
   }, [onSessionChange, session]);
 
-  return <AIChatRuntimeContext.Provider value={runtime}>{children}</AIChatRuntimeContext.Provider>;
+  return <>{children}</>;
 };
 
-const AIChatSessionRuntime: React.FC<React.PropsWithChildren<RuntimeProps>> = ({
+const AIChatSessionRuntime: React.FC<React.PropsWithChildren<SessionRuntimeProps>> = ({
   onSessionChange,
   children,
-}) => (
-  <AIStateProvider client={getLightspeedClient()}>
-    <SessionOwner onSessionChange={onSessionChange}>{children}</SessionOwner>
-  </AIStateProvider>
-);
+}) => {
+  const stateManager = React.useMemo(() => createKonfluxStateManager(getLightspeedClient()), []);
+
+  return (
+    <AIStateProvider stateManager={stateManager}>
+      <SessionOwner onSessionChange={onSessionChange}>{children}</SessionOwner>
+    </AIStateProvider>
+  );
+};
 
 export default AIChatSessionRuntime;

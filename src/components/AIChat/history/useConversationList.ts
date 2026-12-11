@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useClient } from '@redhat-cloud-services/ai-react-state';
 import type { LightspeedClient } from '@redhat-cloud-services/lightspeed-client';
 import { getChatErrorMessage } from '~/components/AIChat/chat-errors';
@@ -8,6 +9,8 @@ import {
 } from '~/lightspeed/conversation-history';
 import { logger } from '~/monitoring/logger';
 
+export const CONVERSATION_HISTORY_QUERY_KEY = ['ai-chat-conversations'] as const;
+
 export type ConversationListResult = {
   records: ConversationRecord[];
   isLoading: boolean;
@@ -16,59 +19,46 @@ export type ConversationListResult = {
 };
 
 /**
- * Loads conversation history records for the mounted chat session.
+ * Loads and caches conversation history records in the mounted session.
  *
- * Starts with empty `records`, `isLoading: false`, and no `listError`.
- * `refresh()` sets loading, clears `listError`, and always resolves: failures
- * surface through `listError` while previous `records` are retained. Only the
- * latest refresh for the mounted session may publish results.
+ * The query is intentionally disabled until `refresh()` is called so the
+ * drawer can decide when to request fresh history.
  *
- * @returns Normalized records, pending/error state, and `refresh`.
+ * @returns Normalized records, fetch progress, user-facing error text, and
+ * `refresh`.
  */
 export const useConversationList = (): ConversationListResult => {
-  const [records, setRecords] = React.useState<ConversationRecord[]>([]);
-  const [listError, setListError] = React.useState<string>();
-  const [isLoading, setIsLoading] = React.useState(false);
-  const requestGenerationRef = React.useRef(0);
   const client = useClient<LightspeedClient>();
-
-  const refresh = React.useCallback(async () => {
-    const requestGeneration = requestGenerationRef.current + 1;
-    requestGenerationRef.current = requestGeneration;
-    setIsLoading(true);
-    setListError(undefined);
-
-    try {
-      const response = await client.getConversations();
-      if (requestGeneration !== requestGenerationRef.current) {
-        return;
+  const query = useQuery({
+    queryKey: CONVERSATION_HISTORY_QUERY_KEY,
+    queryFn: async () => {
+      try {
+        const response = await client.getConversations();
+        return normalizeConversationDetails(response.conversations);
+      } catch (error) {
+        logger.error(
+          'Failed to load Lightspeed conversations',
+          error instanceof Error ? error : new Error(String(error)),
+        );
+        throw error;
       }
-      setRecords(normalizeConversationDetails(response.conversations));
-    } catch (error) {
-      if (requestGeneration !== requestGenerationRef.current) {
-        return;
-      }
-      logger.error(
-        'Failed to load Lightspeed conversations',
-        error instanceof Error ? error : new Error(String(error)),
-      );
-      setListError(getChatErrorMessage(error));
-    } finally {
-      if (requestGeneration === requestGenerationRef.current) {
-        setIsLoading(false);
-      }
-    }
-  }, [client]);
-
-  React.useEffect(
-    () => () => {
-      requestGenerationRef.current += 1;
     },
-    [],
-  );
+    enabled: false,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const { refetch } = query;
+  const refresh = React.useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   return React.useMemo(
-    () => ({ records, isLoading, listError, refresh }),
-    [isLoading, listError, records, refresh],
+    () => ({
+      records: query.data ?? [],
+      isLoading: query.isFetching,
+      listError: query.error ? getChatErrorMessage(query.error) : undefined,
+      refresh,
+    }),
+    [query.data, query.isFetching, query.error, refresh],
   );
 };

@@ -30,5 +30,7 @@ export const KONFLUX_AI_HISTORY_EMPTY_BODY = 'Start a new chat to begin.';
 export const KONFLUX_AI_HISTORY_SELECT_RECOVERY =
   'Try refreshing the list, selecting another conversation, or starting a new chat.';
 
-export const KONFLUX_AI_HISTORY_BUSY =
-  'Another conversation change is already in progress.';
+export const KONFLUX_AI_HISTORY_BUSY = 'Another conversation change is already in progress.';
+
+export const KONFLUX_AI_DELETED_CHAT_RECOVERY =
+  'Conversation deleted. Start a new chat or select another conversation to continue.';
