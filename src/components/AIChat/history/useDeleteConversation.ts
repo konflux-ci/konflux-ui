@@ -57,7 +57,11 @@ export const useDeleteConversation = () => {
                 return records;
               }
 
-              const restored = (records ?? []).filter((record) => record.id !== id);
+              const restored = records ?? [];
+              if (restored.some((record) => record.id === id)) {
+                return restored;
+              }
+
               restored.splice(Math.min(rollbackIndex, restored.length), 0, rollbackRecord);
               return restored;
             },

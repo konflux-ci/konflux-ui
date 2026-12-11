@@ -8,10 +8,11 @@ import { createTestQueryClient } from '~/unit-test-utils';
 import { CONVERSATION_HISTORY_QUERY_KEY } from '../useConversationList';
 import { useDeleteConversation } from '../useDeleteConversation';
 
-const record = (id: string): ConversationRecord => ({
+const record = (id: string, topicSummary?: string): ConversationRecord => ({
   id,
   createdAt: '2026-01-01',
   lastMessageAt: '2026-01-01',
+  ...(topicSummary ? { topicSummary } : {}),
 });
 
 const renderDeleteConversation = () => {
@@ -32,21 +33,21 @@ const renderDeleteConversation = () => {
 
 it('removes the deleted record again after a stale refresh', async () => {
   const { result, manager, queryClient } = renderDeleteConversation();
-  jest.mocked(manager.deleteConversation).mockResolvedValue(undefined);
-  queryClient.setQueryData(CONVERSATION_HISTORY_QUERY_KEY, [record('a'), record('b')]);
-
   let respondDelete!: () => void;
-  jest.spyOn(queryClient, 'cancelQueries').mockImplementationOnce(
+  jest.mocked(manager.deleteConversation).mockImplementation(
     () =>
       new Promise<void>((resolve) => {
         respondDelete = resolve;
       }),
   );
+  queryClient.setQueryData(CONVERSATION_HISTORY_QUERY_KEY, [record('a'), record('b')]);
 
   let deletion!: Promise<void>;
   act(() => {
     deletion = result.current('a');
   });
+  await act(async () => {});
+  expect(queryClient.getQueryData(CONVERSATION_HISTORY_QUERY_KEY)).toEqual([record('b')]);
   queryClient.setQueryData(CONVERSATION_HISTORY_QUERY_KEY, [record('a'), record('c')]);
 
   await act(async () => {
@@ -75,14 +76,15 @@ it('restores only the failed record without losing newer history', async () => {
   });
   await act(async () => {});
   expect(queryClient.getQueryData(CONVERSATION_HISTORY_QUERY_KEY)).toEqual([record('kept')]);
-  queryClient.setQueryData(CONVERSATION_HISTORY_QUERY_KEY, [record('newer')]);
+  const newerRecord = record('failed', 'Newer title');
+  queryClient.setQueryData(CONVERSATION_HISTORY_QUERY_KEY, [newerRecord, record('newer')]);
 
   await act(async () => {
     rejectDelete(new Error('delete failed'));
     await expect(deletion).rejects.toThrow('delete failed');
   });
   expect(queryClient.getQueryData(CONVERSATION_HISTORY_QUERY_KEY)).toEqual([
-    record('failed'),
+    newerRecord,
     record('newer'),
   ]);
 });

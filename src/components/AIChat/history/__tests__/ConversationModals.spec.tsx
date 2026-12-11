@@ -115,6 +115,11 @@ it('keeps a pending rename open by disabling Cancel until the request settles', 
   const cancel = screen.getByRole('button', { name: 'Cancel' });
   await waitFor(() => expect(cancel).toBeDisabled());
   expect(screen.getByRole('dialog', { name: 'Rename conversation' })).toBeVisible();
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Rename conversation' })).toBeVisible();
+  const closeButtons = screen.getAllByRole('button', { name: 'Close' });
+  await user.click(closeButtons[closeButtons.length - 1]);
+  expect(screen.getByRole('dialog', { name: 'Rename conversation' })).toBeVisible();
 
   act(() => {
     resolveRename(new Response(null, { status: 200 }));
