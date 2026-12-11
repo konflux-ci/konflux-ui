@@ -33,7 +33,7 @@ jobs:
       - name: Setup ⚙️ Node.js 🔰
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: 'yarn'
 
       # e2e-tests install is needed because eslint resolves eslint-plugin-cypress from e2e-tests/.eslintrc.cjs
@@ -72,7 +72,7 @@ jobs:
       - name: Setup ⚙️ Node.js 🔰
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: 'yarn'
 
       - name: Install Dependencies 🥁
@@ -117,7 +117,7 @@ jobs:
       - name: Setup ⚙️ Node.js 🔰
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: 'yarn'
 
       - name: Install Dependencies 🥁
