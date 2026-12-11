@@ -16,8 +16,12 @@
     }
   }
 
-  .pf-chatbot {
+  .pf-chatbot--default,
+  .pf-chatbot--fullscreen {
     z-index: var(--pf-t--global--z-index--xl);
+  }
+
+  .pf-chatbot--default {
     // PF default is 30rem; widen the floating overlay panel
     width: 45rem;
 
@@ -27,6 +31,23 @@
     }
   }
 
+  .pf-chatbot--fullscreen {
+    // Wider than the 60rem column, with a margin so it does not run to the edges.
+    .pf-chatbot__messagebox,
+    .pf-chatbot__footer-container {
+      width: 85%;
+      max-width: 110rem;
+    }
+  }
+
+  .pf-chatbot__header .pf-chatbot__title {
+    overflow: visible;
+  }
+
+  .pf-chatbot__alert {
+    margin-inline: var(--pf-t--global--spacer--lg);
+  }
+
   // PF positions jump buttons at 75% with !important; matching !important is required here.
   .pf-chatbot .pf-chatbot__jump {
     inset-inline-start: 50% !important;
@@ -34,6 +55,17 @@
 
   // Wordmark uses currentColor
   .ai-chat__brand {
+    flex-shrink: 0;
     color: var(--pf-t--global--text--color--regular);
+  }
+
+  // Chatbot panel uses z-index xl; PF modal backdrop defaults to lg and modal box to xl.
+  // Raise both so rename/delete modals render above the open chat panel.
+  .pf-v6-c-backdrop {
+    --pf-v6-c-backdrop--ZIndex: var(--pf-t--global--z-index--2xl);
+  }
+
+  .pf-v6-c-modal-box {
+    --pf-v6-c-modal-box--ZIndex: var(--pf-t--global--z-index--2xl);
   }
 }
