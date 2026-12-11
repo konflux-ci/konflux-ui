@@ -13,7 +13,7 @@ import {
 import { GithubIcon } from '@patternfly/react-icons/dist/esm/icons/github-icon';
 import { ElementModel, GraphElement } from '@patternfly/react-topology';
 import { useNamespace } from '~/shared/providers/Namespace';
-import { COMPONENT_DETAILS_PATH } from '../../../../routes/paths';
+import { COMPONENT_DETAILS_PATH, COMPONENT_DETAILS_V2_PATH } from '../../../../routes/paths';
 import ExternalLink from '../../../../shared/components/links/ExternalLink';
 import { Timestamp } from '../../../../shared/components/timestamp/Timestamp';
 import { Commit } from '../../../../types';
@@ -103,11 +103,18 @@ const CommitSidePanel: React.FC<React.PropsWithChildren<CommitSidePanelBodyProps
                 return (
                   <React.Fragment key={component}>
                     <Link
-                      to={COMPONENT_DETAILS_PATH.createPath({
-                        workspaceName: namespace,
-                        applicationName: workflowData.application,
-                        componentName: component,
-                      })}
+                      to={
+                        workflowData?.componentName
+                          ? COMPONENT_DETAILS_V2_PATH.createPath({
+                              workspaceName: namespace,
+                              componentName: component,
+                            })
+                          : COMPONENT_DETAILS_PATH.createPath({
+                              workspaceName: namespace,
+                              applicationName: workflowData?.application,
+                              componentName: component,
+                            })
+                      }
                     >
                       {component}
                     </Link>

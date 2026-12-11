@@ -15,10 +15,12 @@ import { ElementModel, GraphElement } from '@patternfly/react-topology';
 import { FeatureFlagIndicator } from '~/feature-flags/FeatureFlagIndicator';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
 import { useNamespace } from '~/shared/providers/Namespace';
+import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import PipelineIcon from '../../../../assets/pipelineIcon.svg';
 import { PipelineRunLabel } from '../../../../consts/pipelinerun';
 import {
   PIPELINE_RUNS_DETAILS_PATH,
+  COMPONENT_DETAILS_V2_PATH,
   COMPONENT_DETAILS_PATH,
   PIPELINE_RUNS_LOG_PATH,
 } from '../../../../routes/paths';
@@ -76,13 +78,17 @@ const BuildSidePanel: React.FC<React.PropsWithChildren<PipelineSidePanelBodyProp
       <DrawerHead data-test="build-side-panel-head">
         <span className="commit-side-panel__head-title">
           <Link
-            to={PIPELINE_RUNS_DETAILS_PATH.createPath({
-              workspaceName: namespace,
-              applicationName: workflowData.application,
-              pipelineRunName: pipelineRun.metadata.name,
-            })}
+            to={
+              workflowData?.componentName
+                ? getPipelineRunDetailsPath(pipelineRun)
+                : PIPELINE_RUNS_DETAILS_PATH.createPath({
+                    workspaceName: namespace,
+                    applicationName: workflowData?.application,
+                    pipelineRunName: pipelineRun.metadata?.name,
+                  })
+            }
           >
-            {pipelineRun.metadata.name}
+            {pipelineRun.metadata?.name}
           </Link>
           <StatusIconWithTextLabel status={workflowNode.getData().status} />
         </span>
@@ -132,7 +138,16 @@ const BuildSidePanel: React.FC<React.PropsWithChildren<PipelineSidePanelBodyProp
           <DescriptionListGroup>
             <DescriptionListTerm>Component</DescriptionListTerm>
             <DescriptionListDescription>
-              {pipelineRun.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
+              {workflowData?.componentName ? (
+                <Link
+                  to={COMPONENT_DETAILS_V2_PATH.createPath({
+                    workspaceName: namespace,
+                    componentName: workflowData.componentName,
+                  })}
+                >
+                  {workflowData.componentName}
+                </Link>
+              ) : pipelineRun.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
                 pipelineRun.metadata?.labels?.[PipelineRunLabel.APPLICATION] ? (
                   <Link
                     to={COMPONENT_DETAILS_PATH.createPath({
@@ -157,11 +172,15 @@ const BuildSidePanel: React.FC<React.PropsWithChildren<PipelineSidePanelBodyProp
           <DescriptionListGroup>
             <DescriptionListDescription>
               <Link
-                to={PIPELINE_RUNS_LOG_PATH.createPath({
-                  workspaceName: namespace,
-                  applicationName: workflowData.application,
-                  pipelineRunName: pipelineRun.metadata.name,
-                })}
+                to={
+                  workflowData?.componentName
+                    ? `${getPipelineRunDetailsPath(pipelineRun)}/logs`
+                    : PIPELINE_RUNS_LOG_PATH.createPath({
+                        workspaceName: namespace,
+                        applicationName: workflowData?.application,
+                        pipelineRunName: pipelineRun.metadata?.name,
+                      })
+                }
               >
                 View logs
               </Link>

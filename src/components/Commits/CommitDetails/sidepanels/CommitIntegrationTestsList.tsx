@@ -1,27 +1,18 @@
 import * as React from 'react';
-import { Link, useParams } from 'react-router-dom';
-import {
-  DescriptionListDescription,
-  DescriptionListGroup,
-  DescriptionListTerm,
-  Flex,
-  FlexItem,
-  List,
-  ListItem,
-} from '@patternfly/react-core';
-import { StatusIconWithText } from '~/components/StatusIcon/StatusIcon';
+import { useParams } from 'react-router-dom';
 import { PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
 import { usePipelineRunsForCommitV2 } from '~/hooks/usePipelineRunsForCommitV2';
 import { PIPELINE_RUNS_DETAILS_PATH } from '~/routes/paths';
 import { RouterParams } from '~/routes/utils';
 import { useNamespace } from '~/shared/providers/Namespace';
-import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { IntegrationTestsRunList, IntegrationTestsRunListError } from './IntegrationTestsRunList';
 
 export interface CommitIntegrationTestsListProps {
   componentName?: string;
   integrationTestScenario: string;
 }
 
+/** Test-run history for an application-scoped commit details sidepanel. */
 export const CommitIntegrationTestsList: React.FC<CommitIntegrationTestsListProps> = ({
   componentName,
   integrationTestScenario,
@@ -53,53 +44,24 @@ export const CommitIntegrationTestsList: React.FC<CommitIntegrationTestsListProp
     });
   }, [pipelineRuns, componentName, integrationTestScenario]);
 
-  if (!integrationTestScenario || !loaded || error || !applicationName || !commitName) {
-    return null;
+  if (error) {
+    return <IntegrationTestsRunListError />;
   }
 
-  if (pipelineRunsToShow.length === 0) {
+  if (!integrationTestScenario || !loaded || !applicationName || !commitName) {
     return null;
   }
 
   return (
-    <DescriptionListGroup>
-      <DescriptionListTerm>Test pipeline runs</DescriptionListTerm>
-      <DescriptionListDescription>
-        <List isPlain>
-          {pipelineRunsToShow.map((plr) => {
-            const plrName = plr.metadata?.name ?? '';
-            const status = pipelineRunStatus(plr);
-            return (
-              <ListItem key={plrName} data-test={`pipeline-run-row-${plrName}`}>
-                <Flex
-                  alignItems={{ default: 'alignItemsCenter' }}
-                  gap={{ default: 'gapSm' }}
-                  flexWrap={{ default: 'wrap' }}
-                >
-                  <FlexItem>
-                    <StatusIconWithText
-                      status={status}
-                      dataTestAttribute={`pipeline-run-status-${plrName}`}
-                    />
-                  </FlexItem>
-                  <FlexItem>
-                    <Link
-                      to={PIPELINE_RUNS_DETAILS_PATH.createPath({
-                        workspaceName: namespace,
-                        applicationName,
-                        pipelineRunName: plrName,
-                      })}
-                      aria-label={`${plrName}, ${status}`}
-                    >
-                      {plrName}
-                    </Link>
-                  </FlexItem>
-                </Flex>
-              </ListItem>
-            );
-          })}
-        </List>
-      </DescriptionListDescription>
-    </DescriptionListGroup>
+    <IntegrationTestsRunList
+      pipelineRuns={pipelineRunsToShow}
+      getRunPath={(plr) =>
+        PIPELINE_RUNS_DETAILS_PATH.createPath({
+          workspaceName: namespace,
+          applicationName,
+          pipelineRunName: plr.metadata?.name ?? '',
+        })
+      }
+    />
   );
 };
