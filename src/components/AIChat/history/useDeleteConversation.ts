@@ -6,6 +6,8 @@ import type { KonfluxStateManager } from '~/components/AIChat/state-manager';
 import type { ConversationRecord } from '~/lightspeed/conversation-history';
 import { CONVERSATION_HISTORY_QUERY_KEY } from './useConversationList';
 
+const pendingDeletes = new Map<string, Promise<void>>();
+
 /**
  * Deletes a conversation and validates the active session before the request.
  *
@@ -18,23 +20,58 @@ export const useDeleteConversation = () => {
 
   return React.useCallback(
     async (id: string) => {
-      const state = stateManager.getState();
-      if (state.activeConversationId === id && state.messageInProgress) {
-        throw new Error(KONFLUX_AI_HISTORY_BUSY);
+      const pendingDelete = pendingDeletes.get(id);
+      if (pendingDelete) {
+        return pendingDelete;
       }
 
-      const previousRecords =
-        queryClient.getQueryData<ConversationRecord[]>(CONVERSATION_HISTORY_QUERY_KEY) ?? [];
-      queryClient.setQueryData<ConversationRecord[]>(CONVERSATION_HISTORY_QUERY_KEY, (records) =>
-        records?.filter((record) => record.id !== id),
-      );
+      const deleteRecord = (async () => {
+        const state = stateManager.getState();
+        if (state.activeConversationId === id && state.messageInProgress) {
+          throw new Error(KONFLUX_AI_HISTORY_BUSY);
+        }
 
-      try {
-        await stateManager.deleteConversation(id);
-      } catch (error) {
-        queryClient.setQueryData(CONVERSATION_HISTORY_QUERY_KEY, [...previousRecords]);
-        throw error;
-      }
+        await queryClient.cancelQueries({ queryKey: CONVERSATION_HISTORY_QUERY_KEY });
+
+        const currentRecords = queryClient.getQueryData<ConversationRecord[]>(
+          CONVERSATION_HISTORY_QUERY_KEY,
+        );
+        const rollbackIndex = currentRecords?.findIndex((record) => record.id === id) ?? -1;
+        const rollbackRecord = rollbackIndex >= 0 ? currentRecords?.[rollbackIndex] : undefined;
+
+        const removeDeletedRecord = () =>
+          queryClient.setQueryData<ConversationRecord[]>(
+            CONVERSATION_HISTORY_QUERY_KEY,
+            (records) => records?.filter((record) => record.id !== id),
+          );
+        removeDeletedRecord();
+
+        try {
+          await stateManager.deleteConversation(id);
+          removeDeletedRecord();
+        } catch (error) {
+          queryClient.setQueryData<ConversationRecord[]>(
+            CONVERSATION_HISTORY_QUERY_KEY,
+            (records) => {
+              if (!rollbackRecord) {
+                return records;
+              }
+
+              const restored = (records ?? []).filter((record) => record.id !== id);
+              restored.splice(Math.min(rollbackIndex, restored.length), 0, rollbackRecord);
+              return restored;
+            },
+          );
+          throw error;
+        }
+      })().finally(() => {
+        if (pendingDeletes.get(id) === deleteRecord) {
+          pendingDeletes.delete(id);
+        }
+      });
+
+      pendingDeletes.set(id, deleteRecord);
+      return deleteRecord;
     },
     [queryClient, stateManager],
   );

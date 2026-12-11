@@ -88,7 +88,7 @@ export const useConversationNavigation = (): ConversationNavigation => {
 
     try {
       const currentId = getState().getActiveConversationId();
-      await createNewConversation(currentId !== TEMP_CONVERSATION_ID);
+      await createNewConversation(currentId !== null && currentId !== TEMP_CONVERSATION_ID);
       return { ok: true };
     } catch (error) {
       logger.error('Failed to start new Lightspeed chat', toError(error, 'unknown create failure'));

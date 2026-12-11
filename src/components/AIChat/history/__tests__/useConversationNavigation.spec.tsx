@@ -10,6 +10,7 @@ import AIChatSessionRuntime from '~/components/AIChat/AIChatSessionRuntime';
 import { useDeleteConversationMutation } from '~/components/AIChat/history/useConversationActions';
 import { useConversationNavigation } from '~/components/AIChat/history/useConversationNavigation';
 import { useDeleteConversation } from '~/components/AIChat/history/useDeleteConversation';
+import { wireConversationDetails } from '~/lightspeed/__data__/mock-conversation-details';
 import { getLightspeedClient } from '~/lightspeed/lightspeedClient';
 import { createTestQueryClient } from '~/unit-test-utils';
 
@@ -31,10 +32,16 @@ const history = {
   ],
 };
 
-const setup = async () => {
+const setup = async (initialConversations: { id: string }[] = []) => {
   const fetchFunction = jest
     .fn<Promise<Response>, Parameters<typeof fetch>>()
-    .mockResolvedValueOnce(json(200, { conversations: [] }));
+    .mockResolvedValueOnce(
+      json(200, {
+        conversations: initialConversations.map(({ id }) =>
+          wireConversationDetails({ id, topicSummary: id }),
+        ),
+      }),
+    );
   const client = Object.assign(
     new LightspeedClient({ baseUrl: 'https://lightspeed.test', fetchFunction }),
     {
@@ -107,6 +114,20 @@ it('keeps the initial empty chat ready for its first send', async () => {
     expect((await result.current.navigation.startNewChat()).ok).toBe(true);
   });
   expect(fetchFunction).not.toHaveBeenCalled();
+  expect(getSession().isSendDisabled).toBe(false);
+});
+
+it('does not lock an initial conversation when starting from no active chat', async () => {
+  const { result, fetchFunction, getSession } = await setup([{ id: 'initial' }]);
+  fetchFunction.mockClear();
+  await act(async () => {
+    expect((await result.current.navigation.startNewChat()).ok).toBe(true);
+  });
+  fetchFunction.mockResolvedValueOnce(json(200, history));
+  await act(async () => {
+    expect((await result.current.navigation.selectConversation('initial')).ok).toBe(true);
+  });
+  expect(fetchFunction).toHaveBeenCalledTimes(1);
   expect(getSession().isSendDisabled).toBe(false);
 });
 

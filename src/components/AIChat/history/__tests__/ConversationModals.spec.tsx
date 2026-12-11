@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { KONFLUX_AI_ERROR_PERMISSION } from '~/components/AIChat/chat-errors';
 import { KONFLUX_AI_HISTORY_BUSY } from '~/components/AIChat/const';
@@ -94,6 +94,33 @@ it('validates the name, keeps a failed rename open, and refreshes once on succes
       method: 'PUT',
       body: JSON.stringify({ ['topic_summary']: 'Pipeline logs' }),
     }),
+  );
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a pending rename open by disabling Cancel until the request settles', async () => {
+  let resolveRename!: (response: Response) => void;
+  jest.spyOn(global, 'fetch').mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveRename = resolve;
+      }),
+  );
+  const { user, refresh } = await openRowMenu();
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }));
+  const input = screen.getByRole('textbox', { name: /name/i });
+  await user.clear(input);
+  await user.type(input, 'Pipeline logs');
+  await user.click(screen.getByRole('button', { name: 'Rename' }));
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  await waitFor(() => expect(cancel).toBeDisabled());
+  expect(screen.getByRole('dialog', { name: 'Rename conversation' })).toBeVisible();
+
+  act(() => {
+    resolveRename(new Response(null, { status: 200 }));
+  });
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Rename conversation' })).not.toBeInTheDocument(),
   );
   expect(refresh).toHaveBeenCalledTimes(1);
 });

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Events } from '@redhat-cloud-services/ai-client-state';
 import { LightspeedClient, TEMP_CONVERSATION_ID } from '@redhat-cloud-services/lightspeed-client';
+import { KONFLUX_AI_HISTORY_BUSY } from '~/components/AIChat/const';
 import { createKonfluxStateManager } from '~/components/AIChat/state-manager';
 import { wireConversationDetails } from '~/lightspeed/__data__/mock-conversation-details';
 
@@ -110,5 +111,33 @@ describe('Konflux AI state manager', () => {
     expect(manager.getActiveConversationId()).toBe('selected');
     expect(manager.isTemporaryConversation()).toBe(false);
     expect(manager.getState().conversations).toHaveProperty('selected');
+  });
+
+  it('blocks sends while the active conversation deletion is pending and releases on failure', async () => {
+    const { client, manager } = await setup();
+    let rejectDelete!: (reason: Error) => void;
+    jest.spyOn(client, 'deleteConversation').mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectDelete = reject;
+        }),
+    );
+
+    const deletion = manager.deleteConversation('selected');
+    await expect(manager.sendMessage('blocked')).rejects.toThrow(KONFLUX_AI_HISTORY_BUSY);
+    expect(
+      manager.getActiveConversationMessages().some((message) => message.answer === 'blocked'),
+    ).toBe(false);
+
+    rejectDelete(new Error('deleted'));
+    await expect(deletion).rejects.toThrow('deleted');
+
+    jest
+      .spyOn(client, 'sendMessage')
+      .mockImplementationOnce(() => Promise.reject(new Error('send allowed')));
+    await expect(manager.sendMessage('released')).rejects.toThrow('send allowed');
+    expect(
+      manager.getActiveConversationMessages().some((message) => message.answer === 'released'),
+    ).toBe(true);
   });
 });

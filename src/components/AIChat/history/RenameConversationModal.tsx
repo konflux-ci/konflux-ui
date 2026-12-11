@@ -67,7 +67,7 @@ const RenameConversation = ({ id, text, onClose }: RenameConversationModalProps)
         >
           Rename
         </Button>
-        <Button variant={ButtonVariant.link} onClick={onClose}>
+        <Button variant={ButtonVariant.link} isDisabled={rename.isPending} onClick={onClose}>
           Cancel
         </Button>
       </Flex>
