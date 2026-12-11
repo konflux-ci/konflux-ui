@@ -6,9 +6,12 @@ import { TrackEvents } from '~/analytics';
 import { downloadYaml } from '~/utils/common-utils';
 import { PipelineRunEventType, PipelineRunLabel, runStatus } from '../../../../consts/pipelinerun';
 import { useComponent } from '../../../../hooks/useComponents';
+import { useComponentV2 } from '../../../../hooks/useComponentsV2';
 import { useSnapshot } from '../../../../hooks/useSnapshots';
-import { k8sQueryGetResource } from '../../../../k8s';
+import { K8sQueryPatchResource, k8sQueryGetResource } from '../../../../k8s';
+import { ComponentModel, ComponentModelV2, SnapshotModel } from '../../../../models';
 import { PipelineRunKind } from '../../../../types';
+import { startNewBuild, startNewBuildV2 } from '../../../../utils/component-utils';
 import { useAccessReviewForModel } from '../../../../utils/rbac';
 import { createK8sWatchResourceMock } from '../../../../utils/test-utils';
 import { mockComponent } from '../../../Components/ComponentDetails/__data__/mockComponentDetails';
@@ -40,6 +43,7 @@ jest.mock('../../../../utils/component-utils', () => {
   return {
     isPACEnabled: () => true,
     startNewBuild: jest.fn(() => Promise.resolve()),
+    startNewBuildV2: jest.fn(() => Promise.resolve()),
   };
 });
 
@@ -49,6 +53,11 @@ jest.mock('../../../../hooks/useSnapshots', () => ({
 
 jest.mock('../../../../hooks/useComponents', () => ({
   useComponent: jest.fn(),
+}));
+
+jest.mock('../../../../hooks/useComponentsV2', () => ({
+  // no konflux component unless a test provides one
+  useComponentV2: jest.fn(() => [undefined, true, undefined]),
 }));
 
 jest.mock('~/analytics/hooks', () => ({
@@ -62,8 +71,28 @@ const useAccessReviewForModelMock = useAccessReviewForModel as jest.Mock;
 const useNavigateMock = useNavigate as jest.Mock;
 const mockUseSnapshots = useSnapshot as jest.Mock;
 const useComponentMock = useComponent as jest.Mock;
+const useComponentV2Mock = useComponentV2 as jest.Mock;
+
+// Routes patch-access checks per model. Non-patch verbs are denied so verb
+// drift in the hooks (e.g. checking 'get' instead of 'patch') fails these
+// tests loudly; other patch models (e.g. PipelineRunModel for Stop/Cancel)
+// stay permissive.
+const mockRerunPatchAccess = (access: {
+  legacyComponent: boolean;
+  konfluxComponent: boolean;
+  snapshot: boolean;
+}) => {
+  useAccessReviewForModelMock.mockImplementation((model: { kind?: string }, verb?: string) => {
+    if (verb !== 'patch') return [false, true];
+    if (model === ComponentModel) return [access.legacyComponent, true];
+    if (model === ComponentModelV2) return [access.konfluxComponent, true];
+    if (model === SnapshotModel) return [access.snapshot, true];
+    return [true, true];
+  });
+};
 const mockUseLocation = useLocation as jest.Mock;
 const k8sQueryGetResourceMock = k8sQueryGetResource as jest.Mock;
+const k8sQueryPatchResourceMock = K8sQueryPatchResource as jest.Mock;
 
 // helper function to create location object
 const createMockLocation = (pathname: string | undefined | null) => ({
@@ -879,6 +908,327 @@ describe('usePipelinererunAction', () => {
     );
   });
 
+  describe('model-aware rerun', () => {
+    const konfluxComponent = {
+      ...mockComponent,
+      apiVersion: 'konflux-ci.dev/v1alpha1',
+      spec: { ...mockComponent.spec, source: { versions: [{ name: 'main', revision: 'abc' }] } },
+    };
+    const konfluxBuildRun = {
+      metadata: {
+        name: 'konflux-build-1',
+        labels: {
+          'pipelines.konflux-ci.dev/type': 'build',
+          'build.konflux-ci.dev/component': 'my-component',
+          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+        },
+        annotations: { 'build.konflux-ci.dev/version': 'main' },
+      },
+    } as unknown as PipelineRunKind;
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      // re-establish defaults after the clear (implementations survive, but
+      // per-test overrides from earlier cases may linger via mockReturnValue)
+      useAccessReviewForModelMock.mockReturnValue([true, true]);
+      useComponentMock.mockReturnValue([undefined, true, undefined]);
+      useComponentV2Mock.mockReturnValue([undefined, true, undefined]);
+      mockUseSnapshots.mockReturnValue([
+        { metadata: { name: 'snp1', namespace: 'test-ns' } },
+        true,
+        null,
+      ]);
+      mockUseLocation.mockReturnValue(createMockLocation('/ns/test-ns'));
+      useNavigateMock.mockImplementation(() => navigateMock);
+    });
+
+    it('requests the version-specific trigger-push-build for a konflux build', async () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() => usePipelinererunAction(konfluxBuildRun));
+
+      expect(result.current.isDisabled).toBe(false);
+      await act(async () => result.current.cta());
+      expect(startNewBuildV2).toHaveBeenCalledWith(konfluxComponent, ['main']);
+      expect(startNewBuild).not.toHaveBeenCalled();
+    });
+
+    it('does not navigate after a konflux build rerun without a redirect path', async () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() => usePipelinererunAction(konfluxBuildRun));
+
+      await act(async () => result.current.cta());
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('navigates to the provided redirect path after a konflux build rerun', async () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction(konfluxBuildRun, '/ns/test-ns/components/my-component/activity'),
+      );
+
+      await act(async () => result.current.cta());
+      expect(navigateMock).toHaveBeenCalledWith('/ns/test-ns/components/my-component/activity');
+    });
+
+    it('disables the build rerun for a versionless konflux component', () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([
+        { ...konfluxComponent, spec: { ...konfluxComponent.spec, source: { versions: [] } } },
+        true,
+        undefined,
+      ]);
+      const { result } = renderHook(() => usePipelinererunAction(konfluxBuildRun));
+
+      expect(result.current).toEqual(
+        expect.objectContaining({
+          isDisabled: true,
+          disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+        }),
+      );
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('disables the build rerun when the run version no longer exists on the component', () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([
+        {
+          ...konfluxComponent,
+          spec: {
+            ...konfluxComponent.spec,
+            source: { versions: [{ name: 'release', revision: 'x' }] },
+          },
+        },
+        true,
+        undefined,
+      ]);
+      const { result } = renderHook(() => usePipelinererunAction(konfluxBuildRun));
+
+      expect(result.current).toEqual(
+        expect.objectContaining({
+          isDisabled: true,
+          disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+        }),
+      );
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('keeps pull request builds on /retest guidance', () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          ...konfluxBuildRun,
+          metadata: {
+            ...konfluxBuildRun.metadata,
+            labels: {
+              ...konfluxBuildRun.metadata?.labels,
+              [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PULL,
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current).toEqual(
+        expect.objectContaining({
+          isDisabled: true,
+          disabledTooltip:
+            'To rerun the build pipeline for the latest commit in this PR, comment `/retest` on the pull request',
+        }),
+      );
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('keeps GitLab merge request builds on /retest guidance', () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          ...konfluxBuildRun,
+          metadata: {
+            ...konfluxBuildRun.metadata,
+            labels: {
+              ...konfluxBuildRun.metadata?.labels,
+              [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.MERGE_REQUEST,
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current).toEqual(
+        expect.objectContaining({
+          isDisabled: true,
+          disabledTooltip:
+            'To rerun the build pipeline for the latest commit in this PR, comment `/retest` on the pull request',
+        }),
+      );
+    });
+
+    it('leaves unsupported konflux run types unavailable', () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          metadata: {
+            labels: {
+              'pipelines.konflux-ci.dev/type': 'release',
+              'build.konflux-ci.dev/component': 'my-component',
+              [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current).toEqual(
+        expect.objectContaining({
+          isDisabled: true,
+          disabledTooltip: 'Cannot re-run pipeline run for the type release',
+        }),
+      );
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('reruns a legacy build through the v1 component even when a same-named V2 exists', async () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentMock.mockReturnValue([mockComponent, true, undefined]);
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          metadata: {
+            name: 'legacy-build-1',
+            labels: {
+              [PipelineRunLabel.PIPELINE_TYPE]: 'build',
+              [PipelineRunLabel.COMPONENT]: 'my-component',
+              [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current.isDisabled).toBe(false);
+      await act(async () => result.current.cta());
+      expect(startNewBuild).toHaveBeenCalledWith(mockComponent);
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('enables the konflux build rerun with only component patch access', () => {
+      mockRerunPatchAccess({ legacyComponent: false, konfluxComponent: true, snapshot: false });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() => usePipelinererunAction(konfluxBuildRun));
+
+      expect(result.current).toEqual(
+        expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
+      );
+    });
+
+    it('enables the konflux test rerun with only snapshot patch access', () => {
+      mockRerunPatchAccess({ legacyComponent: false, konfluxComponent: false, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          metadata: {
+            name: 'konflux-test-1',
+            labels: {
+              'pipelines.konflux-ci.dev/type': 'test',
+              'build.konflux-ci.dev/component': 'my-component',
+              [PipelineRunLabel.SNAPSHOT]: 'snp1',
+              [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current).toEqual(
+        expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
+      );
+    });
+
+    it('reruns the konflux test scenario through its snapshot without navigating', async () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          metadata: {
+            name: 'konflux-test-1',
+            labels: {
+              'pipelines.konflux-ci.dev/type': 'test',
+              'build.konflux-ci.dev/component': 'my-component',
+              [PipelineRunLabel.SNAPSHOT]: 'snp1',
+              [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current.isDisabled).toBe(false);
+      await act(async () => result.current.cta());
+      expect(trackEventMock).toHaveBeenCalledWith(
+        TrackEvents.integration_test_rerun_triggered_event,
+        {},
+      );
+      // the scenario is requested again through the run's Snapshot
+      expect(k8sQueryPatchResourceMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: SnapshotModel,
+          queryOptions: { name: 'snp1', ns: 'test-ns' },
+          patches: [
+            {
+              op: 'add',
+              path: '/metadata/labels/test.appstudio.openshift.io~1run',
+              value: 'scn1',
+            },
+          ],
+        }),
+      );
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps the rerun for a partially-keyed run whose type is only in the legacy label', () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: true, snapshot: true });
+      useComponentV2Mock.mockReturnValue([konfluxComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          metadata: {
+            name: 'partial-keyed-test',
+            labels: {
+              // konflux component binding but the type only in the legacy label
+              'build.konflux-ci.dev/component': 'my-component',
+              [PipelineRunLabel.PIPELINE_TYPE]: 'test',
+              [PipelineRunLabel.SNAPSHOT]: 'snp1',
+              [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current).toEqual(
+        expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
+      );
+    });
+
+    it('enables the legacy build rerun with only v1 component patch access', () => {
+      mockRerunPatchAccess({ legacyComponent: true, konfluxComponent: false, snapshot: false });
+      useComponentMock.mockReturnValue([mockComponent, true, undefined]);
+      const { result } = renderHook(() =>
+        usePipelinererunAction({
+          metadata: {
+            name: 'legacy-build-1',
+            labels: {
+              [PipelineRunLabel.PIPELINE_TYPE]: 'build',
+              [PipelineRunLabel.COMPONENT]: 'my-component',
+              [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+            },
+          },
+        } as unknown as PipelineRunKind),
+      );
+
+      expect(result.current).toEqual(
+        expect.objectContaining({ isDisabled: false, disabledTooltip: null }),
+      );
+    });
+  });
+
   describe('Integration Tests Page Navigation', () => {
     beforeEach(() => {
       navigateMock = jest.fn();
@@ -1320,6 +1670,297 @@ describe('useRerunActionLazy', () => {
     );
     useAccessReviewForModelMock.mockReturnValue([true, true]);
     k8sQueryGetResourceMock.mockReset();
+  });
+
+  describe('model-aware rerun', () => {
+    const konfluxComponent = {
+      ...mockComponent,
+      apiVersion: 'konflux-ci.dev/v1alpha1',
+      spec: { ...mockComponent.spec, source: { versions: [{ name: 'main', revision: 'abc' }] } },
+    };
+    const konfluxBuildRun = {
+      metadata: {
+        name: 'konflux-build-1',
+        labels: {
+          'pipelines.konflux-ci.dev/type': 'build',
+          'build.konflux-ci.dev/component': 'my-component',
+          [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+        },
+        annotations: { 'build.konflux-ci.dev/version': 'main' },
+      },
+    } as unknown as PipelineRunKind;
+
+    const openMenuAndGetActions = async (
+      pipelineRun: PipelineRunKind,
+    ): Promise<{ rerun: Record<string, unknown>; actions: unknown[] }> => {
+      const result = renderHook(() => useRerunActionLazy(pipelineRun));
+      await act(async () => {
+        const [, onOpen] = result.result.current;
+        onOpen?.(true);
+        await Promise.resolve();
+      });
+      const [actions] = result.result.current;
+      return { rerun: actions[0] as Record<string, unknown>, actions };
+    };
+
+    it('fetches the component with the v2 model and triggers the version build', async () => {
+      k8sQueryGetResourceMock.mockResolvedValue(konfluxComponent);
+      const { rerun, actions } = await openMenuAndGetActions(konfluxBuildRun);
+
+      expect(k8sQueryGetResourceMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: expect.objectContaining({ apiGroup: 'konflux-ci.dev' }),
+          queryOptions: { ns: 'test-ns', name: 'my-component' },
+        }),
+      );
+      expect(rerun).toEqual(expect.objectContaining({ disabled: false, disabledTooltip: null }));
+      await act(async () => {
+        await (actions[0] as { cta: () => Promise<void> }).cta();
+      });
+      expect(startNewBuildV2).toHaveBeenCalledWith(konfluxComponent, ['main']);
+      expect(startNewBuild).not.toHaveBeenCalled();
+    });
+
+    it('disables the konflux build rerun for a versionless component', async () => {
+      k8sQueryGetResourceMock.mockResolvedValue({
+        ...konfluxComponent,
+        spec: { ...konfluxComponent.spec, source: { versions: [] } },
+      });
+      const { rerun } = await openMenuAndGetActions(konfluxBuildRun);
+
+      expect(rerun).toEqual(
+        expect.objectContaining({
+          disabled: true,
+          disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+        }),
+      );
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('disables the konflux build rerun when the run version is gone from the component', async () => {
+      k8sQueryGetResourceMock.mockResolvedValue({
+        ...konfluxComponent,
+        spec: {
+          ...konfluxComponent.spec,
+          source: { versions: [{ name: 'release', revision: 'x' }] },
+        },
+      });
+      const { rerun } = await openMenuAndGetActions(konfluxBuildRun);
+
+      expect(rerun).toEqual(
+        expect.objectContaining({
+          disabled: true,
+          disabledTooltip: 'Rerun of a specific build pipeline is not supported.',
+        }),
+      );
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('falls back to Component not available when the v2 fetch fails', async () => {
+      k8sQueryGetResourceMock.mockRejectedValue(new Error('not found'));
+      const { rerun } = await openMenuAndGetActions(konfluxBuildRun);
+
+      expect(rerun).toEqual(
+        expect.objectContaining({
+          disabled: true,
+          disabledTooltip: 'Component not available',
+        }),
+      );
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('keeps GitLab merge requests on /retest guidance', async () => {
+      k8sQueryGetResourceMock.mockResolvedValue(konfluxComponent);
+      const { rerun } = await openMenuAndGetActions({
+        ...konfluxBuildRun,
+        metadata: {
+          ...konfluxBuildRun.metadata,
+          labels: {
+            ...konfluxBuildRun.metadata?.labels,
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.MERGE_REQUEST,
+          },
+        },
+      } as unknown as PipelineRunKind);
+
+      expect(rerun).toEqual(
+        expect.objectContaining({
+          disabled: true,
+          disabledTooltip:
+            'To rerun the build pipeline for the latest commit in this PR, comment `/retest` on the pull request',
+        }),
+      );
+      expect(k8sQueryGetResourceMock).not.toHaveBeenCalled();
+    });
+
+    it('leaves unsupported konflux run types unavailable', async () => {
+      const { rerun } = await openMenuAndGetActions({
+        metadata: {
+          labels: {
+            'pipelines.konflux-ci.dev/type': 'release',
+            'build.konflux-ci.dev/component': 'my-component',
+          },
+        },
+      } as unknown as PipelineRunKind);
+
+      expect(rerun).toEqual(
+        expect.objectContaining({
+          disabled: true,
+          disabledTooltip: 'Cannot re-run pipeline run for the type release',
+        }),
+      );
+    });
+
+    it('fetches the component with the v1 model for legacy runs', async () => {
+      k8sQueryGetResourceMock.mockResolvedValue(mockComponent);
+      const { rerun, actions } = await openMenuAndGetActions({
+        metadata: {
+          labels: {
+            [PipelineRunLabel.PIPELINE_TYPE]: 'build',
+            [PipelineRunLabel.COMPONENT]: 'test-component',
+            [PipelineRunLabel.APPLICATION]: 'test-app',
+            [PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL]: PipelineRunEventType.PUSH,
+          },
+        },
+      } as unknown as PipelineRunKind);
+
+      expect(k8sQueryGetResourceMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: expect.not.objectContaining({ apiGroup: 'konflux-ci.dev' }),
+          queryOptions: { ns: 'test-ns', name: 'test-component' },
+        }),
+      );
+      expect(rerun).toEqual(expect.objectContaining({ disabled: false, disabledTooltip: null }));
+      await act(async () => {
+        await (actions[0] as { cta: () => Promise<void> }).cta();
+      });
+      expect(startNewBuild).toHaveBeenCalledWith(mockComponent);
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
+
+    it('enables the konflux test rerun through the shared snapshot path', async () => {
+      k8sQueryGetResourceMock.mockResolvedValue(mockSnapshot);
+      const { rerun, actions } = await openMenuAndGetActions({
+        metadata: {
+          labels: {
+            'pipelines.konflux-ci.dev/type': 'test',
+            'build.konflux-ci.dev/component': 'my-component',
+            [PipelineRunLabel.SNAPSHOT]: 'snp1',
+            [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+          },
+        },
+      } as unknown as PipelineRunKind);
+
+      expect(rerun).toEqual(expect.objectContaining({ disabled: false, disabledTooltip: null }));
+      await act(async () => {
+        await (actions[0] as { cta: () => Promise<void> }).cta();
+      });
+      expect(trackEventMock).toHaveBeenCalledWith(
+        TrackEvents.integration_test_rerun_triggered_event,
+        {},
+      );
+      // the scenario is requested again through the run's Snapshot
+      expect(k8sQueryPatchResourceMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: SnapshotModel,
+          queryOptions: { name: 'snp1', ns: 'test-ns' },
+          patches: [
+            {
+              op: 'add',
+              path: '/metadata/labels/test.appstudio.openshift.io~1run',
+              value: 'scn1',
+            },
+          ],
+        }),
+      );
+    });
+
+    it('enables the konflux build rerun with only v2 component patch access', async () => {
+      mockRerunPatchAccess({ legacyComponent: false, konfluxComponent: true, snapshot: false });
+      k8sQueryGetResourceMock.mockResolvedValue(konfluxComponent);
+      const { rerun } = await openMenuAndGetActions(konfluxBuildRun);
+
+      expect(rerun).toEqual(expect.objectContaining({ disabled: false, disabledTooltip: null }));
+    });
+
+    it('enables the konflux test rerun with only snapshot patch access', async () => {
+      mockRerunPatchAccess({ legacyComponent: false, konfluxComponent: false, snapshot: true });
+      k8sQueryGetResourceMock.mockResolvedValue(mockSnapshot);
+      const { rerun } = await openMenuAndGetActions({
+        metadata: {
+          labels: {
+            'pipelines.konflux-ci.dev/type': 'test',
+            'build.konflux-ci.dev/component': 'my-component',
+            [PipelineRunLabel.SNAPSHOT]: 'snp1',
+            [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+          },
+        },
+      } as unknown as PipelineRunKind);
+
+      expect(rerun).toEqual(expect.objectContaining({ disabled: false, disabledTooltip: null }));
+    });
+
+    it('keeps the rerun for a partially-keyed run whose type is only in the legacy label', async () => {
+      k8sQueryGetResourceMock.mockResolvedValue(mockSnapshot);
+      const { rerun } = await openMenuAndGetActions({
+        metadata: {
+          labels: {
+            'build.konflux-ci.dev/component': 'my-component',
+            [PipelineRunLabel.PIPELINE_TYPE]: 'test',
+            [PipelineRunLabel.SNAPSHOT]: 'snp1',
+            [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'scn1',
+          },
+        },
+      } as unknown as PipelineRunKind);
+
+      expect(rerun).toEqual(expect.objectContaining({ disabled: false, disabledTooltip: null }));
+    });
+
+    it('re-reads the component before patching and acts on the fresh object', async () => {
+      // useLazyActionMenu caches the first load for the row's lifetime; the
+      // patch must not clobber spec.actions from that stale copy. The fresh
+      // object carries an extra action entry so the assertion below fails
+      // if the cta ever patches the stale object.
+      const staleComponent = { ...konfluxComponent, metadata: { ...konfluxComponent.metadata } };
+      const freshComponent = {
+        ...konfluxComponent,
+        spec: {
+          ...konfluxComponent.spec,
+          actions: { 'create-pipeline-configuration-pr': 'pr-123' },
+        },
+      };
+      k8sQueryGetResourceMock
+        .mockResolvedValueOnce(staleComponent) // loadContext on menu open
+        .mockResolvedValueOnce(freshComponent); // cta re-read
+
+      const { actions } = await openMenuAndGetActions(konfluxBuildRun);
+      await act(async () => {
+        await (actions[0] as { cta: () => Promise<void> }).cta();
+      });
+
+      expect(k8sQueryGetResourceMock).toHaveBeenCalledTimes(2);
+      expect(startNewBuildV2).toHaveBeenCalledWith(freshComponent, ['main']);
+      expect(startNewBuildV2).not.toHaveBeenCalledWith(staleComponent, ['main']);
+    });
+
+    it('skips the rerun when the version was removed after the menu was opened', async () => {
+      const versionGoneComponent = {
+        ...konfluxComponent,
+        spec: {
+          ...konfluxComponent.spec,
+          source: { versions: [{ name: 'release', revision: 'x' }] },
+        },
+      };
+      k8sQueryGetResourceMock
+        .mockResolvedValueOnce(konfluxComponent) // loadContext: version still there
+        .mockResolvedValueOnce(versionGoneComponent); // cta re-read: version gone
+
+      const { actions } = await openMenuAndGetActions(konfluxBuildRun);
+      await act(async () => {
+        await (actions[0] as { cta: () => Promise<void> }).cta();
+      });
+
+      expect(startNewBuildV2).not.toHaveBeenCalled();
+    });
   });
 
   describe('snapshot fetch error handling', () => {

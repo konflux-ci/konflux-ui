@@ -47,8 +47,11 @@ const LOCATION_TO_METADATA_FIELD: Record<MetadataLocation, 'labels' | 'annotatio
   annotation: 'annotations',
 };
 
-const readBinding = (run: PipelineRunKind, binding: MetadataBinding): string | undefined =>
-  run.metadata?.[LOCATION_TO_METADATA_FIELD[binding.location]]?.[binding.key];
+const readBinding = (
+  run: PipelineRunKind | undefined,
+  binding: MetadataBinding,
+): string | undefined =>
+  run?.metadata?.[LOCATION_TO_METADATA_FIELD[binding.location]]?.[binding.key];
 
 /**
  * Read a semantic field from a PipelineRun.
@@ -62,7 +65,7 @@ const readBinding = (run: PipelineRunKind, binding: MetadataBinding): string | u
  * @returns the binding's value, or `undefined` when absent.
  */
 export const getPipelineRunMetadata = (
-  run: PipelineRunKind,
+  run: PipelineRunKind | undefined,
   field: PipelineRunMetadataField,
   style?: MetadataStyle,
 ): string | undefined => {
@@ -73,6 +76,23 @@ export const getPipelineRunMetadata = (
     if (value !== undefined) return value;
   }
   return undefined;
+};
+
+/**
+ * Infers the metadata style of a run from its own bindings (ADR 0001 §7).
+ *
+ * A last resort for consumers with no route context (the shared details-page
+ * actions, the PLR details page): a run carrying any konflux binding is a
+ * new-model run — including dual-keyed runs, where the new labelling wins.
+ * Runs with no metadata bindings default to `'legacy'`, preserving the
+ * pre-schema behavior of run-type/component reads.
+ */
+export const inferPipelineRunMetadataStyle = (run: PipelineRunKind | undefined): MetadataStyle => {
+  const hasStyle = (style: MetadataStyle) =>
+    Object.values(pipelineRunMetadataSchema).some(
+      (bindings) => bindings[style] && readBinding(run, bindings[style]) !== undefined,
+    );
+  return hasStyle('konflux') ? 'konflux' : 'legacy';
 };
 
 /**
