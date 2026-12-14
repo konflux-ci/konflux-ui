@@ -20,6 +20,27 @@ jest.mock('~/components/AIChat/chatMessagePlugins', () => ({
   useChatMessageRehypePlugins: () => mockUseChatMessageRehypePlugins(),
 }));
 
+jest.mock('~/components/AIChat/feedback/AnswerFeedbackPromptContext', () => ({
+  useAnswerFeedbackPromptContext: () => ({
+    messageId: null,
+    phase: 'idle',
+    pendingRating: null,
+    submitRating: jest.fn(),
+    onCloseForm: jest.fn(),
+  }),
+}));
+
+jest.mock('~/components/AIChat/feedback/useIsNearMessageBoxBottom', () => ({
+  useIsNearMessageBoxBottom: () => true,
+}));
+
+jest.mock('~/components/AIChat/feedback/feedback-activity', () => ({
+  useFeedbackActivity: () => ({
+    lastActivityAt: 0,
+    bumpActivity: jest.fn(),
+  }),
+}));
+
 jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotAlert', () => ({
   __esModule: true,
   default: ({ title, children }: { title: string; children: React.ReactNode }) => (
