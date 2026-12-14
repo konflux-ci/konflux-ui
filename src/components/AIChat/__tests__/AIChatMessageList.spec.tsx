@@ -20,6 +20,14 @@ jest.mock('~/components/AIChat/chatMessagePlugins', () => ({
   useChatMessageRehypePlugins: () => mockUseChatMessageRehypePlugins(),
 }));
 
+jest.mock('~/components/AIChat/feedback/useMessageFeedback', () => ({
+  useMessageFeedback: () => ({
+    ratings: {},
+    setMessageRating: jest.fn(),
+    toggleMessageRating: jest.fn(),
+  }),
+}));
+
 jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotAlert', () => ({
   __esModule: true,
   default: ({ title, children }: { title: string; children: React.ReactNode }) => (

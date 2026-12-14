@@ -11,6 +11,9 @@ import {
   KONFLUX_AI_WELCOME_DESCRIPTION,
   KONFLUX_AI_WELCOME_TITLE,
 } from '~/components/AIChat/const';
+import { canShowMessageFeedback } from '~/components/AIChat/feedback/message-feedback';
+import { buildThumbsMessageActions } from '~/components/AIChat/feedback/thumbs-actions';
+import { useMessageFeedback } from '~/components/AIChat/feedback/useMessageFeedback';
 import { stateMessagesToMessageProps } from '~/components/AIChat/message-utils';
 import { useScrollToBottom } from '~/shared/hooks/useScrollToBottom';
 
@@ -29,6 +32,7 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
 }) => {
   const stateMessages = useMessages();
   const isInProgress = useInProgress();
+  const { ratings, setMessageRating } = useMessageFeedback('thumbs');
 
   const messages = React.useMemo(
     () => stateMessagesToMessageProps(stateMessages, isInProgress),
@@ -64,12 +68,29 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
           />
         ) : null}
         {rehypePlugins
-          ? messages.map((message, index) => (
-              <React.Fragment key={`${message.role}-${message.id}`}>
-                <Message {...message} additionalRehypePlugins={rehypePlugins} />
-                {index === messages.length - 1 ? <div ref={scrollToBottomRef} /> : null}
-              </React.Fragment>
-            ))
+          ? messages.map((message, index) => {
+              const messageId = message.id;
+              const showFeedback = Boolean(messageId) && canShowMessageFeedback(message);
+              const actions =
+                showFeedback && messageId
+                  ? buildThumbsMessageActions(ratings[messageId] ?? null, (rating) =>
+                      setMessageRating(messageId, rating),
+                    )
+                  : undefined;
+
+              return (
+                <React.Fragment key={`${message.role}-${messageId}`}>
+                  <Message
+                    {...message}
+                    actions={actions}
+                    persistActionSelection
+                    useFilledIconsOnClick
+                    additionalRehypePlugins={rehypePlugins}
+                  />
+                  {index === messages.length - 1 ? <div ref={scrollToBottomRef} /> : null}
+                </React.Fragment>
+              );
+            })
           : null}
       </MessageBox>
     </ChatbotContent>
