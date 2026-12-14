@@ -1,5 +1,7 @@
 name: 'Periodic job: Cleanup GH repos, Quay repos, and bots'
 
+# Also merges konflux-ci/testrepo into hac-test/testrepo (E2E template fork).
+#
 # Can be triggered manually with a specific branch.
 #
 # Konflux staging Application cleanup was moved out of this workflow into an
@@ -39,6 +41,12 @@ jobs:
         # Checkout specific branch
         with:
           ref: ${{ github.event.inputs.ref }}
+
+      - name: Sync hac-test/testrepo with konflux-ci/testrepo
+        id: testrepo-sync
+        run: |
+          chmod +x ./scripts/sync_testrepo_fork.sh
+          ./scripts/sync_testrepo_fork.sh
 
       - name: Cleanup GitHub repos
         id: github
