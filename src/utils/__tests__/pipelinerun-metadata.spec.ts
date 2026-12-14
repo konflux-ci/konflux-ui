@@ -52,6 +52,14 @@ describe('pipelinerun-metadata', () => {
       expect(getPipelineRunMetadata(run, 'componentVersion', 'konflux')).toBe('v2');
     });
 
+    it('should read the scenario label in both styles', () => {
+      // shared-domain label: one key serves both models
+      const run = createRun({ labels: { [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1' } });
+      expect(getPipelineRunMetadata(run, 'scenario')).toBe('s1');
+      expect(getPipelineRunMetadata(run, 'scenario', 'legacy')).toBe('s1');
+      expect(getPipelineRunMetadata(run, 'scenario', 'konflux')).toBe('s1');
+    });
+
     it('should return undefined when neither binding exists', () => {
       const run = createRun({});
       (['component', 'pipelineType', 'componentVersion'] as const).forEach((field) => {
@@ -91,6 +99,16 @@ describe('pipelinerun-metadata', () => {
         createRun({ labels: { [PipelineRunLabel.COMPONENT_VERSION]: 'v1' } }),
       ];
       runs.forEach((run) => expect(inferPipelineRunMetadataStyle(run)).toBe('legacy'));
+    });
+
+    it('should not infer konflux from shared-key fields like the scenario label', () => {
+      // both models stamp the same scenario label; it cannot discriminate
+      // style — a legacy test run carrying only it must stay legacy
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ labels: { [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1' } }),
+        ),
+      ).toBe('legacy');
     });
 
     it('should infer konflux when both styles are keyed', () => {

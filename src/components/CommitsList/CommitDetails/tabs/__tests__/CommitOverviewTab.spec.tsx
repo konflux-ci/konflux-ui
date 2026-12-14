@@ -5,8 +5,12 @@ import {
   renderWithQueryClientAndRouter,
 } from '~/unit-test-utils';
 import { usePipelineRunsForComponentCommit } from '../../usePipelineRunsForComponentCommit';
+import { useComponentCommitWorkflowData } from '../../visualization/useComponentCommitWorkflowData';
 import CommitOverviewTab from '../CommitOverviewTab';
 
+jest.mock('../../visualization/useComponentCommitWorkflowData', () => ({
+  useComponentCommitWorkflowData: jest.fn(),
+}));
 jest.mock('../../usePipelineRunsForComponentCommit', () => ({
   usePipelineRunsForComponentCommit: jest.fn(),
 }));
@@ -43,7 +47,21 @@ const buildRun = {
   },
 };
 
+const useWorkflowDataMock = useComponentCommitWorkflowData as jest.Mock;
+
 describe('CommitOverviewTab', () => {
+  beforeEach(() => {
+    (window.SVGElement as { prototype: { getBBox?: unknown } }).prototype.getBBox = () => ({
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+    });
+    (HTMLCanvasElement as { prototype: { getContext?: unknown } }).prototype.getContext = () =>
+      null;
+    useWorkflowDataMock.mockReturnValue([[], false, []]);
+  });
+
   beforeEach(() => {
     useParamsMock.mockReturnValue({ componentName: 'my-component', commitName: 'abc123' });
     usePipelineRunsForComponentCommitMock.mockReturnValue([[buildRun], true, undefined]);
@@ -59,6 +77,43 @@ describe('CommitOverviewTab', () => {
     expect(screen.getAllByTestId('commit-details')).toHaveLength(2);
     expect(screen.getByText('dev')).toBeInTheDocument();
     expect(screen.getByText('my-component')).toBeInTheDocument();
+  });
+
+  it('renders the commit visualization with nodes', () => {
+    useWorkflowDataMock.mockReturnValue([
+      [
+        {
+          id: 'commit',
+          label: 'commit',
+          type: 'workflow-node',
+          width: 100,
+          height: 40,
+          runAfterTasks: [],
+          data: { workflowType: 0, componentName: 'my-component' },
+        },
+      ] as never[],
+      true,
+      [],
+    ]);
+    renderWithQueryClientAndRouter(<CommitOverviewTab />);
+    expect(useWorkflowDataMock).toHaveBeenCalledWith(
+      'my-component',
+      expect.objectContaining({ sha: 'abc123' }),
+    );
+    expect(screen.getByTestId('commit-graph')).toBeInTheDocument();
+  });
+
+  it('shows the visualization loading state', () => {
+    useWorkflowDataMock.mockReturnValue([[], false, []]);
+    renderWithQueryClientAndRouter(<CommitOverviewTab />);
+    expect(screen.queryByTestId('commit-graph')).not.toBeInTheDocument();
+  });
+
+  it('shows the visualization error state', () => {
+    useWorkflowDataMock.mockReturnValue([[], true, [new Error('boom')]]);
+    renderWithQueryClientAndRouter(<CommitOverviewTab />);
+    expect(screen.queryByTestId('commit-graph')).not.toBeInTheDocument();
+    expect(screen.getByText('boom')).toBeInTheDocument();
   });
 
   it('shows a not-found empty state when no BUILD run exists for the commit', () => {
