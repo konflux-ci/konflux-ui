@@ -10,6 +10,7 @@ import {
   hasOpenModalDialog,
   isUnhandledEscapeKey,
 } from '~/components/AIChat/escape-key';
+import { FeedbackActivityProvider } from '~/components/AIChat/feedback/feedback-activity';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
 import { useAIChatDisplayMode } from '~/components/AIChat/hooks/useAIChatDisplayMode';
@@ -85,27 +86,30 @@ const AIChatDock: React.FC = () => {
           {announcement}
         </div>
         <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
-          <AIChatHistoryDrawer
-            isHistoryEnabled={isHistoryEnabled}
-            isDrawerOpen={isDrawerOpen}
-            setIsDrawerOpen={setIsDrawerOpen}
-            historyToggleRef={toggleRef}
-            closeOnSuccess={closeOnSuccess}
-            displayMode={displayMode}
-            onToggleDisplayMode={toggleDisplayMode}
-            onCloseChat={hideChat}
-          >
-            <AIChatMessageList
-              isInitializing={session.isInitializing}
-              chatError={session.sendError ?? session.initError}
-            />
-            <AIChatFooter
-              isSendDisabled={session.isSendDisabled}
-              onSend={(message) => {
-                void session.sendMessage(message);
-              }}
-            />
-          </AIChatHistoryDrawer>
+          <FeedbackActivityProvider>
+            <AIChatHistoryDrawer
+              isHistoryEnabled={isHistoryEnabled}
+              isDrawerOpen={isDrawerOpen}
+              setIsDrawerOpen={setIsDrawerOpen}
+              historyToggleRef={toggleRef}
+              closeOnSuccess={closeOnSuccess}
+              displayMode={displayMode}
+              onToggleDisplayMode={toggleDisplayMode}
+              onCloseChat={hideChat}
+            >
+              <AIChatMessageList
+                isInitializing={session.isInitializing}
+                isChatVisible={isVisible}
+                chatError={session.sendError ?? session.initError}
+              />
+              <AIChatFooter
+                isSendDisabled={session.isSendDisabled}
+                onSend={(message) => {
+                  void session.sendMessage(message);
+                }}
+              />
+            </AIChatHistoryDrawer>
+          </FeedbackActivityProvider>
         </AIChatPanel>
       </aside>
     </Portal>

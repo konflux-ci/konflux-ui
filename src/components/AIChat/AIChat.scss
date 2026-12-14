@@ -64,4 +64,89 @@
     flex-shrink: 0;
     color: var(--pf-t--global--text--color--regular);
   }
+
+  .ai-chat__answer-feedback {
+    .pf-chatbot__message-response {
+      font-size: var(--pf-t--global--font--size--lg);
+      font-weight: var(--pf-t--global--font--weight--heading--bold);
+    }
+  }
+
+  .ai-chat__answer-feedback-controls {
+    margin-block-start: var(--pf-t--global--spacer--md);
+
+    [data-test='ai-chat-answer-feedback-dismiss'] {
+      color: var(--pf-t--global--icon--color--subtle);
+    }
+  }
+
+  .ai-chat__thumb-group {
+    line-height: 1;
+  }
+
+  .ai-chat__thumb-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pf-t--global--spacer--xs);
+    position: relative;
+  }
+
+  .ai-chat__thumb-label {
+    position: absolute;
+    inset-block-start: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 7rem;
+    font-size: var(--pf-t--global--font--size--xs);
+    line-height: var(--pf-t--global--font--line-height--sm);
+    text-align: center;
+    color: var(--pf-t--global--text--color--subtle);
+    pointer-events: none;
+  }
+
+  .ai-chat__thumb-label--hidden {
+    visibility: hidden;
+  }
+
+  .ai-chat__thumb-option--filled .ai-chat__thumb-label:not(.ai-chat__thumb-label--hidden) {
+    color: var(--pf-t--global--text--color--regular);
+  }
+
+  .ai-chat__thumb-button.pf-v6-c-button {
+    line-height: 1;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-block: var(--pf-t--global--spacer--sm);
+    padding-inline: var(--pf-t--global--spacer--sm);
+    border-radius: var(--pf-t--global--border--radius--pill);
+    color: var(--pf-t--global--icon--color--subtle);
+    transition: background-color 120ms ease, color 120ms ease;
+
+    &:hover,
+    &:focus {
+      background-color: color-mix(in srgb, var(--konflux-brand-primary) 14%, transparent);
+      color: var(--konflux-brand-primary);
+    }
+
+    &:focus-visible {
+      outline-offset: var(--pf-t--global--spacer--xs);
+    }
+
+    &.ai-chat__thumb-button--filled {
+      color: var(--konflux-brand-primary);
+    }
+  }
+
+  .ai-chat__thumb-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+    transition: transform 120ms ease;
+  }
+
+  .ai-chat__thumb-button:hover .ai-chat__thumb-icon,
+  .ai-chat__thumb-button:focus .ai-chat__thumb-icon {
+    transform: scale(1.12);
+  }
 }
