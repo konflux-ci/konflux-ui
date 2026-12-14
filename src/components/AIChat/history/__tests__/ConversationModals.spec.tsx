@@ -1,3 +1,5 @@
+import * as React from 'react';
+import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { KONFLUX_AI_ERROR_PERMISSION } from '~/components/AIChat/chat-errors';
@@ -5,6 +7,7 @@ import { KONFLUX_AI_HISTORY_BUSY } from '~/components/AIChat/const';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useConversationList } from '~/components/AIChat/history/useConversationList';
 import { useConversationNavigation } from '~/components/AIChat/history/useConversationNavigation';
+import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
 import { ModalProvider } from '~/components/modal/ModalProvider';
 import { renderWithQueryClient } from '~/unit-test-utils';
 
@@ -21,6 +24,26 @@ beforeEach(() => {
 
 jest.mock('~/components/AIChat/history/useConversationList');
 jest.mock('~/components/AIChat/history/useConversationNavigation');
+
+const HistoryDrawerHarness: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(true);
+
+  return (
+    <AIChatHistoryDrawer
+      isHistoryEnabled
+      isDrawerOpen={isDrawerOpen}
+      setIsDrawerOpen={setIsDrawerOpen}
+      historyToggleRef={toggleRef}
+      closeOnSuccess={closeOnSuccess}
+      displayMode={ChatbotDisplayMode.default}
+      onToggleDisplayMode={jest.fn()}
+      onCloseChat={jest.fn()}
+    >
+      {children}
+    </AIChatHistoryDrawer>
+  );
+};
+
 const openRowMenu = async () => {
   const user = userEvent.setup();
   const selectConversation = jest.fn();
@@ -46,9 +69,7 @@ const openRowMenu = async () => {
   });
   renderWithQueryClient(
     <ModalProvider>
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        Transcript
-      </AIChatHistoryDrawer>
+      <HistoryDrawerHarness>Transcript</HistoryDrawerHarness>
     </ModalProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Chat history drawer' }));
@@ -157,6 +178,7 @@ it('opens a row action without selecting that conversation and preserves search 
   await user.click(screen.getByRole('textbox', { name: /name/i }));
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog', { name: 'Rename conversation' })).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Search conversations' })).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Search conversations' })).toHaveValue('Build');
   expect(selectConversation).not.toHaveBeenCalled();
 });
