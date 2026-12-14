@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 
@@ -201,6 +201,33 @@ describe('AIChatHistoryDrawer', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('history-panel')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps a reopened drawer open when an earlier selection completes', async () => {
+    const user = userEvent.setup();
+    let finish: (result: { ok: boolean }) => void;
+    const selection = new Promise<{ ok: boolean }>((resolve) => {
+      finish = resolve;
+    });
+    mockSelectConversation.mockReturnValue(selection);
+    render(
+      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
+        Chat
+      </AIChatHistoryDrawer>,
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Chat history menu' });
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Pipeline failure' }));
+    await user.click(toggle);
+    await user.click(toggle);
+    await act(async () => {
+      finish({ ok: true });
+      await selection;
+    });
+
+    expect(screen.getByTestId('history-panel')).toBeVisible();
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
   });
 
   it('shows selection recovery feedback without replacing the conversation list', async () => {

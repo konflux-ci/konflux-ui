@@ -1,8 +1,14 @@
 import type { Conversation } from '@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav';
 import { orderBy } from 'lodash-es';
+import {
+  KONFLUX_AI_HISTORY_EMPTY_TITLE,
+  KONFLUX_AI_HISTORY_EMPTY_BODY,
+  KONFLUX_AI_HISTORY_NO_RESULTS_TITLE,
+  KONFLUX_AI_HISTORY_NO_RESULTS_BODY,
+} from '~/components/AIChat/const';
 import type { ConversationRecord } from '~/lightspeed/conversation-history';
 import { utcDateTimeFormatter } from '~/shared/components/timestamp/datetime';
-import { filterByText } from '~/utils/text-filter-utils';
+import { textMatch } from '~/utils/text-filter-utils';
 
 const UNTITLED_CONVERSATION = 'Untitled conversation';
 
@@ -28,4 +34,18 @@ export const toHistoryConversationItems = (records: ConversationRecord[]): Conve
 export const filterHistoryConversationItems = (
   items: Conversation[],
   searchValue: string,
-): Conversation[] => filterByText(items, searchValue, (item) => item.text);
+): Conversation[] => {
+  const term = searchValue.trim();
+  if (!term) return items;
+  return items.filter((item) => textMatch(item.text, term));
+};
+
+export const getHistoryEmptyState = (search: string, matches: number, hasFeedback: boolean) => {
+  if (matches || hasFeedback) return undefined;
+  return search.trim()
+    ? {
+        titleText: KONFLUX_AI_HISTORY_NO_RESULTS_TITLE,
+        bodyText: KONFLUX_AI_HISTORY_NO_RESULTS_BODY,
+      }
+    : { titleText: KONFLUX_AI_HISTORY_EMPTY_TITLE, bodyText: KONFLUX_AI_HISTORY_EMPTY_BODY };
+};
