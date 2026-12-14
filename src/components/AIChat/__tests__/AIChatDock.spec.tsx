@@ -81,6 +81,14 @@ jest.mock('~/components/AIChat/components/AIChatFooter', () => ({
   },
 }));
 
+jest.mock('~/components/AIChat/feedback/feedback-activity', () => ({
+  FeedbackActivityProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+jest.mock('~/components/AIChat/feedback/AnswerFeedbackPromptContext', () => ({
+  AnswerFeedbackPromptProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 const getChatbot = () => document.querySelector('.pf-chatbot');
 
 describe('AIChatDock', () => {

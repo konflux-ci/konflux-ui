@@ -1,46 +1,96 @@
 import * as React from 'react';
-import { Button } from '@patternfly/react-core';
+import { Button, Flex, FlexItem } from '@patternfly/react-core';
 import { OutlinedStarIcon } from '@patternfly/react-icons/dist/esm/icons/outlined-star-icon';
 import { StarIcon } from '@patternfly/react-icons/dist/esm/icons/star-icon';
 
 const STAR_COUNT = 5;
 
+const STAR_HINTS = [
+  'Very dissatisfied',
+  'Dissatisfied',
+  'Neutral',
+  'Satisfied',
+  'Very satisfied',
+] as const;
+
 type AIChatMessageStarRatingProps = {
-  messageId: string;
   value: number | null;
-  onChange: (rating: number | null) => void;
+  onChange: (rating: number) => void;
 };
 
 /**
- * 1–5 star rating for a completed assistant answer. Clicking the current rating clears it.
+ * Star rating for answer feedback. Hover previews fill through the pointed star
+ * and shows that star's label only.
  */
 export const AIChatMessageStarRating: React.FC<AIChatMessageStarRatingProps> = ({
-  messageId,
   value,
   onChange,
-}) => (
-  <div
-    className="pf-v6-u-mt-sm"
-    role="group"
-    aria-label="Rate this answer"
-    data-test={`ai-chat-star-rating-${messageId}`}
-  >
-    {Array.from({ length: STAR_COUNT }, (_, index) => {
-      const star = index + 1;
-      const selected = value !== null && star <= value;
+}) => {
+  const [hoveredStar, setHoveredStar] = React.useState<number | null>(null);
+  const preview = hoveredStar ?? value;
 
-      return (
-        <Button
-          key={star}
-          variant="plain"
-          className="pf-v6-u-p-xs"
-          aria-label={`${star} star${star === 1 ? '' : 's'}`}
-          aria-pressed={value === star}
-          data-test={`ai-chat-star-${star}`}
-          onClick={() => onChange(value === star ? null : star)}
-          icon={selected ? <StarIcon /> : <OutlinedStarIcon />}
-        />
-      );
-    })}
-  </div>
-);
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Answer rating"
+      className="ai-chat__star-group"
+      data-test="ai-chat-star-rating"
+      onMouseLeave={() => setHoveredStar(null)}
+    >
+      <Flex spaceItems={{ default: 'spaceItemsNone' }}>
+        {Array.from({ length: STAR_COUNT }, (_, index) => {
+          const star = index + 1;
+          const filled = preview !== null && star <= preview;
+          const hint = STAR_HINTS[index];
+          const showLabel = hoveredStar === star;
+
+          return (
+            <FlexItem key={star}>
+              <div
+                className={
+                  filled
+                    ? 'ai-chat__star-option ai-chat__star-option--filled'
+                    : 'ai-chat__star-option'
+                }
+              >
+                <Button
+                  variant="plain"
+                  className={
+                    filled
+                      ? 'ai-chat__star-button ai-chat__star-button--filled'
+                      : 'ai-chat__star-button'
+                  }
+                  aria-label={`${star} star${star === 1 ? '' : 's'}: ${hint}`}
+                  aria-checked={value === star}
+                  role="radio"
+                  data-test={`ai-chat-star-${star}`}
+                  onMouseEnter={() => setHoveredStar(star)}
+                  onFocus={() => setHoveredStar(star)}
+                  onBlur={() => setHoveredStar(null)}
+                  onClick={() => onChange(star)}
+                  icon={
+                    filled ? (
+                      <StarIcon className="ai-chat__star-icon" />
+                    ) : (
+                      <OutlinedStarIcon className="ai-chat__star-icon" />
+                    )
+                  }
+                />
+                <span
+                  className={
+                    showLabel
+                      ? 'ai-chat__star-label'
+                      : 'ai-chat__star-label ai-chat__star-label--hidden'
+                  }
+                  aria-hidden="true"
+                >
+                  {hint}
+                </span>
+              </div>
+            </FlexItem>
+          );
+        })}
+      </Flex>
+    </div>
+  );
+};

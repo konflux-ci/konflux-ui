@@ -10,6 +10,8 @@ import {
   hasOpenModalDialog,
   isUnhandledEscapeKey,
 } from '~/components/AIChat/escape-key';
+import { AnswerFeedbackPromptProvider } from '~/components/AIChat/feedback/AnswerFeedbackPromptContext';
+import { FeedbackActivityProvider } from '~/components/AIChat/feedback/feedback-activity';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
 import { useAIChatDisplayMode } from '~/components/AIChat/hooks/useAIChatDisplayMode';
@@ -22,6 +24,7 @@ import './AIChat.scss';
 
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
+  const [isNearBottom, setIsNearBottom] = React.useState(true);
   const { displayMode, announcement, resetDisplayMode, toggleDisplayMode } = useAIChatDisplayMode();
   const session = useAIChatSession();
   const isHistoryEnabled = Boolean(session && !session.isInitializing && !session.initError);
@@ -35,6 +38,13 @@ const AIChatDock: React.FC = () => {
       toggle();
     }
   }, [isVisible, resetDisplayMode, toggle]);
+
+  const openChat = React.useCallback(() => {
+    if (!isVisible) {
+      session?.clearSendError();
+      toggle();
+    }
+  }, [isVisible, session, toggle]);
 
   useEventListener(
     'keydown',
@@ -84,29 +94,40 @@ const AIChatDock: React.FC = () => {
         <div className="pf-v6-u-screen-reader" role="status">
           {announcement}
         </div>
-        <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
-          <AIChatHistoryDrawer
-            isHistoryEnabled={isHistoryEnabled}
-            isDrawerOpen={isDrawerOpen}
-            setIsDrawerOpen={setIsDrawerOpen}
-            historyToggleRef={toggleRef}
-            closeOnSuccess={closeOnSuccess}
-            displayMode={displayMode}
-            onToggleDisplayMode={toggleDisplayMode}
-            onCloseChat={hideChat}
+        {/* Providers stay mounted while Chatbot unmounts children when hidden. */}
+        <FeedbackActivityProvider>
+          <AnswerFeedbackPromptProvider
+            isChatVisible={isVisible}
+            isNearBottom={isNearBottom}
+            onRequestOpenChat={openChat}
           >
-            <AIChatMessageList
-              isInitializing={session.isInitializing}
-              chatError={session.sendError ?? session.initError}
-            />
-            <AIChatFooter
-              isSendDisabled={session.isSendDisabled}
-              onSend={(message) => {
-                void session.sendMessage(message);
-              }}
-            />
-          </AIChatHistoryDrawer>
-        </AIChatPanel>
+            <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
+              <AIChatHistoryDrawer
+                isHistoryEnabled={isHistoryEnabled}
+                isDrawerOpen={isDrawerOpen}
+                setIsDrawerOpen={setIsDrawerOpen}
+                historyToggleRef={toggleRef}
+                closeOnSuccess={closeOnSuccess}
+                displayMode={displayMode}
+                onToggleDisplayMode={toggleDisplayMode}
+                onCloseChat={hideChat}
+              >
+                <AIChatMessageList
+                  isInitializing={session.isInitializing}
+                  isChatVisible={isVisible}
+                  onNearBottomChange={setIsNearBottom}
+                  chatError={session.sendError ?? session.initError}
+                />
+                <AIChatFooter
+                  isSendDisabled={session.isSendDisabled}
+                  onSend={(message) => {
+                    void session.sendMessage(message);
+                  }}
+                />
+              </AIChatHistoryDrawer>
+            </AIChatPanel>
+          </AnswerFeedbackPromptProvider>
+        </FeedbackActivityProvider>
       </aside>
     </Portal>
   );
