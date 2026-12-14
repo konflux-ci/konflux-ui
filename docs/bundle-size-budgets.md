@@ -2,6 +2,8 @@
 
 Production bundle sizes are enforced in CI via [size-limit](https://github.com/ai/size-limit). PRs that exceed a budget fail the `size-limit` check in the **UI Lint, Unit Tests & Bundle Size** workflow.
 
+For the architectural rationale, see [ADR 0002 — Bundle-size enforcement policy](./adr/0002-bundle-size-enforcement.md).
+
 ## How it works
 
 1. CI runs `yarn build` to produce the production webpack output in `dist/`.
