@@ -44,6 +44,12 @@
     overflow: visible;
   }
 
+  // Keep history-open clicks on the dimmed chat from reaching Close / other controls.
+  .pf-chatbot__history .pf-chatbot__drawer-backdrop {
+    inset: 0;
+    pointer-events: auto;
+  }
+
   .pf-chatbot__alert {
     margin-inline: var(--pf-t--global--spacer--lg);
   }

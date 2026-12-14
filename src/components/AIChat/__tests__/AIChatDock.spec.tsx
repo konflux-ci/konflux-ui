@@ -43,14 +43,22 @@ jest.mock('~/components/AIChat/components/AIChatPanel', () => ({
 jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
   AIChatHistoryDrawer: ({
     children,
+    isDrawerOpen,
+    setIsDrawerOpen,
     onToggleDisplayMode,
     onCloseChat,
   }: {
     children: React.ReactNode;
+    isDrawerOpen: boolean;
+    setIsDrawerOpen: (isOpen: boolean) => void;
     onToggleDisplayMode: () => void;
     onCloseChat: () => void;
   }) => (
     <>
+      <button type="button" onClick={() => setIsDrawerOpen(true)}>
+        Open history
+      </button>
+      {isDrawerOpen ? <div data-test="history-panel">History</div> : null}
       <button type="button" onClick={onToggleDisplayMode}>
         Maximize
       </button>
@@ -191,5 +199,88 @@ describe('AIChatDock', () => {
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
     expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+  });
+
+  it('leaves fullscreen on Escape while keeping the floating chat open', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+
+    await user.keyboard('{Escape}');
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+  });
+
+  it('closes only the history drawer on Escape while the chat stays open', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Open history' }));
+
+    expect(screen.getByTestId('history-panel')).toBeInTheDocument();
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByTestId('history-panel')).not.toBeInTheDocument();
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+  });
+
+  it('leaves history open on Escape while a rename/delete modal is present', async () => {
+    const user = userEvent.setup();
+    const portal = document.createElement('div');
+    portal.id = 'hacDev-modal-container';
+    const modal = document.createElement('div');
+    modal.className = 'pf-v6-c-modal-box';
+    portal.appendChild(modal);
+    document.body.appendChild(portal);
+
+    try {
+      render(<AIChatDock />);
+
+      await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+      await user.click(screen.getByRole('button', { name: 'Open history' }));
+
+      expect(screen.getByTestId('history-panel')).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByTestId('history-panel')).toBeInTheDocument();
+      expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+    } finally {
+      portal.remove();
+    }
+  });
+
+  it('hides the floating chat on Escape', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+
+    await user.keyboard('{Escape}');
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
+  });
+
+  it('ignores Escape when the chat is already hidden', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
+
+    await user.keyboard('{Escape}');
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 });
