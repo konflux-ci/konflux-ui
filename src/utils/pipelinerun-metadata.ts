@@ -14,6 +14,13 @@ export type { MetadataBinding, MetadataLocation, MetadataStyle };
 
 export type PipelineRunMetadataField = keyof typeof pipelineRunMetadataSchema;
 export type PipelineRunMetadataOperator = 'in' | 'contains';
+
+/**
+ * A single metadata condition. `field` is constrained to the schema's keys
+ * by TypeScript, so every consumer — query builders, filter configs, the
+ * client-filter applier — can only reference fields the schema knows;
+ * extending {@link pipelineRunMetadataSchema} extends the valid fields.
+ */
 export type PipelineRunMetadataFilter = {
   field: PipelineRunMetadataField;
   operator: PipelineRunMetadataOperator;
@@ -253,6 +260,10 @@ export const toPipelineRunTektonResultsFilter = (
 
 /**
  * Apply a query plan's client-side filters to fetched runs.
+ *
+ * Every `filter.field` is a schema key by construction — the
+ * {@link PipelineRunMetadataFilter} type constrains it — so the reads below
+ * always resolve to a binding the schema knows.
  *
  * @param runs - the merged data from usePipelineRunsV2.
  * @param clientFilters - the `clientFilters` from a query plan; the caller

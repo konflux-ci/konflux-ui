@@ -13,7 +13,7 @@ import {
   plrVulnerabilitiesColumn,
   plrDurationColumn,
   plrStatusColumn,
-  plrTypeColumn,
+  konfluxPlrTypeColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 } from '~/components/PipelineRunsPage/PipelineRunsColumns';
@@ -45,7 +45,7 @@ const columns: ColumnDefinition<PipelineRunKind>[] = [
   plrVulnerabilitiesColumn,
   plrDurationColumn,
   plrStatusColumn,
-  plrTypeColumn,
+  konfluxPlrTypeColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 ];

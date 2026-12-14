@@ -17,7 +17,7 @@ import {
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { usePipelineRunTestOutputResult } from '~/hooks/usePipelineRunTestOutputResult';
 import { useKarchScanResults, useScanResults } from '~/hooks/useScanResults';
-import { COMPONENT_DETAILS_PATH } from '~/routes/paths';
+import { COMPONENT_DETAILS_PATH, COMPONENT_DETAILS_V2_PATH } from '~/routes/paths';
 import ActionMenu from '~/shared/components/action-menu/ActionMenu';
 import { Duration } from '~/shared/components/duration';
 import { ColumnDefinition } from '~/shared/components/TableV2';
@@ -214,37 +214,37 @@ export const plrTestOutputColumn: ColumnDefinition<PipelineRunKind> = {
   },
 };
 
+/**
+ * Legacy-scoped: reads the legacy bindings, matching the legacy views'
+ * display default. Sorting and display share this accessorFn via getValue().
+ */
 export const plrTypeColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'type',
   header: 'Type',
-  accessorFn: (row) => getPipelineRunMetadata(row, 'pipelineType') ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'pipelineType', 'legacy') ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => {
-    const style = info.table.options.meta?.pipelineRunMetadataStyle;
-    const runType = getPipelineRunMetadata(
-      info.row.original,
-      'pipelineType',
-      style === 'konflux' ? 'konflux' : 'legacy',
-    );
+    const runType = info.getValue() as string;
     return <>{capitalize(runType) || '-'}</>;
   },
+};
+
+/** Konflux-scoped twin of {@link plrTypeColumn} — same column, konflux reads. */
+export const konfluxPlrTypeColumn: ColumnDefinition<PipelineRunKind> = {
+  ...plrTypeColumn,
+  accessorFn: (row) => getPipelineRunMetadata(row, 'pipelineType', 'konflux') ?? '',
 };
 
 export const plrComponentColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'component',
   header: 'Component',
-  accessorFn: (row) => getPipelineRunMetadata(row, 'component') ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'component', 'legacy') ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => {
     const plr = info.row.original;
-    const style = info.table.options.meta?.pipelineRunMetadataStyle;
-    const componentName = getPipelineRunMetadata(
-      plr,
-      'component',
-      style === 'konflux' ? 'konflux' : 'legacy',
-    );
+    const componentName = info.getValue() as string;
     const applicationName = plr.metadata?.labels?.[PipelineRunLabel.APPLICATION];
     const namespace = plr.metadata?.namespace ?? '';
     if (!componentName) {
@@ -258,6 +258,30 @@ export const plrComponentColumn: ColumnDefinition<PipelineRunKind> = {
         to={COMPONENT_DETAILS_PATH.createPath({
           workspaceName: namespace,
           applicationName,
+          componentName,
+        })}
+      >
+        {componentName}
+      </Link>
+    );
+  },
+};
+
+/** Konflux-scoped twin of {@link plrComponentColumn} — same column, konflux reads. */
+export const konfluxPlrComponentColumn: ColumnDefinition<PipelineRunKind> = {
+  ...plrComponentColumn,
+  accessorFn: (row) => getPipelineRunMetadata(row, 'component', 'konflux') ?? '',
+  cell: (info) => {
+    const plr = info.row.original;
+    const componentName = info.getValue() as string;
+    const namespace = plr.metadata?.namespace ?? '';
+    if (!componentName) {
+      return <>-</>;
+    }
+    return (
+      <Link
+        to={COMPONENT_DETAILS_V2_PATH.createPath({
+          workspaceName: namespace,
           componentName,
         })}
       >
@@ -313,6 +337,20 @@ export const pipelineRunsColumns: ColumnDefinition<PipelineRunKind>[] = [
   plrTestOutputColumn,
   plrTypeColumn,
   plrComponentColumn,
+  plrTriggerReferenceColumn,
+  plrActionsColumn,
+];
+
+/** Same set, konflux-scoped: for tabs whose queries select konflux bindings. */
+export const konfluxPipelineRunsColumns: ColumnDefinition<PipelineRunKind>[] = [
+  plrNameColumn,
+  plrStartedColumn,
+  plrVulnerabilitiesColumn,
+  plrDurationColumn,
+  plrStatusColumn,
+  plrTestOutputColumn,
+  konfluxPlrTypeColumn,
+  konfluxPlrComponentColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 ];
