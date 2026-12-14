@@ -624,7 +624,7 @@ describe('Pipeline run List', () => {
     expect(screen.getByLabelText('Loading more pipeline runs')).toBeInTheDocument();
   });
 
-  it('should open and close column management modal', () => {
+  it('should open and close column management modal', async () => {
     renderWithQueryClient(<TestedComponent name={appName} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Manage columns' }));
@@ -632,9 +632,11 @@ describe('Pipeline run List', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
-    expect(
-      screen.queryByRole('dialog', { name: /Manage pipeline run columns/ }),
-    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /Manage pipeline run columns/ }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('should apply customFilter when provided', () => {
