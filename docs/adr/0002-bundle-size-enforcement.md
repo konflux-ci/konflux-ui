@@ -8,18 +8,20 @@ Accepted
 
 ## Context
 
-Konflux UI is a production React SPA whose bundle size affects first load, route load, and review quality. CI already measures configured chunks with `size-limit`, but its ceiling-only policy has two problems:
+Konflux UI is a production React SPA. Bundle size is a proxy for browser work: bytes transferred, decompressed, parsed, and executed. This policy protects user-visible load time; it does not try to minimize PR size. A PR's aggregate growth is only a proxy for cumulative payload drift across chunks.
+
+CI already measures configured chunks with `size-limit`, but its ceiling-only policy has two problems:
 
 - Small, routine changes can repeatedly push a chunk toward its ceiling without forcing a decision about cumulative growth.
 - A large change can hide its real cost behind an arbitrary ceiling bump.
 
-Per-chunk ceilings remain useful because they bound each individually loaded asset. They do not, however, make the total cost of a PR visible or prevent gradual drift across multiple chunks.
+Per-chunk ceilings are the primary UX guard because each configured chunk is an asset the browser loads. They do not, however, make the total cost of a PR visible or prevent gradual drift across multiple chunks.
 
 ## Decision
 
 Adopt a hybrid bundle-size policy with two independently enforced gates.
 
-1. **Keep per-chunk absolute ceilings.** `.size-limit.json` remains the source of truth for the current chunk budgets and the individual hard limits that prevent a chunk from growing without a visible, justified change.
+1. **Keep per-chunk absolute ceilings as the primary UX guard.** `.size-limit.json` remains the source of truth for the current chunk budgets and the individual hard limits that prevent a chunk from growing without a visible, justified change.
 2. **Enforce a relative growth gate.** A PR may not increase the total gzip size of all measured chunks by more than **2048 bytes** versus its merge base. A reduction in one chunk can offset growth in another within this budget, but every chunk must still remain below its own ceiling.
 3. **Use one trusted comparison config.** Base and PR measurements must use a merged config derived from both versions of `.size-limit.json`:
    - Include every check from either side and preserve a stable check identity, so deleting or renaming a check cannot hide a chunk.
@@ -29,7 +31,7 @@ Adopt a hybrid bundle-size policy with two independently enforced gates.
 4. **Require an explicit exception.** Intentional growth beyond either gate needs a maintainer-approved change to the relevant budget or growth-gate constant in the same PR. The PR must explain the user-visible reason for the growth and why the accepted alternative is not viable. Splitting a PR is not an exception mechanism.
 5. **Keep policy and values separate.** This ADR records the durable policy. `.size-limit.json` records current chunk ceilings, and the future growth-gate configuration records the current total-growth limit; either can be adjusted through the explicit exception process without rewriting the policy.
 
-The two gates intentionally overlap. This preserves local limits while making the total payload cost of every PR visible and bounded.
+The two gates intentionally overlap. This preserves local load-time budgets while bounding cumulative payload drift.
 
 ## Follow-up phases
 
@@ -45,6 +47,7 @@ The two gates intentionally overlap. This preserves local limits while making th
 - **Relative-only enforcement** — catches per-PR growth, but it can miss a chunk that crosses a critical ceiling while another chunk shrinks.
 - **No bundle-size gate** — fastest to merge, but it gives up review safety and lets long-term payload cost grow unnoticed.
 - **Splitting PRs as the exception path** — moves the burden onto review mechanics and can hide a legitimate size decision instead of making it explicit.
+- **Optimizing for PR review convenience rather than user load time** — reduces review friction, but it optimizes a proxy rather than the user-visible outcome and allows payload growth to reach users.
 
 ## Consequences
 
