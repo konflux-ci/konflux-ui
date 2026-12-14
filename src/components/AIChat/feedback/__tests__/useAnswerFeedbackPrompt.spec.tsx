@@ -88,35 +88,30 @@ describe('useAnswerFeedbackPrompt', () => {
     expect(result.current.phase).toBe('form');
   });
 
-  it('hides while the chat is closed and reminds again after reopen idle', () => {
+  it('reopens the chat and shows feedback after idle while closed', () => {
+    const onRequestOpenChat = jest.fn();
     const { result, rerender } = renderHook(
       ({ isChatVisible }) =>
-        useAnswerFeedbackPrompt([botMessage('b1')], false, true, isChatVisible),
+        useAnswerFeedbackPrompt([botMessage('b1')], false, true, {
+          isChatVisible,
+          onRequestOpenChat,
+        }),
       { wrapper, initialProps: { isChatVisible: true } },
     );
-
-    act(() => {
-      jest.advanceTimersByTime(ANSWER_FEEDBACK_IDLE_MS);
-    });
-    expect(result.current.phase).toBe('form');
 
     rerender({ isChatVisible: false });
     expect(result.current.phase).toBe('idle');
 
     act(() => {
-      jest.advanceTimersByTime(ANSWER_FEEDBACK_IDLE_MS);
-    });
-    expect(result.current.phase).toBe('idle');
-
-    rerender({ isChatVisible: true });
-    act(() => {
       jest.advanceTimersByTime(ANSWER_FEEDBACK_IDLE_MS - 1);
     });
     expect(result.current.phase).toBe('idle');
+    expect(onRequestOpenChat).not.toHaveBeenCalled();
 
     act(() => {
       jest.advanceTimersByTime(1);
     });
     expect(result.current.phase).toBe('form');
+    expect(onRequestOpenChat).toHaveBeenCalledTimes(1);
   });
 });

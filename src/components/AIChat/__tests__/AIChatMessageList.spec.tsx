@@ -20,8 +20,8 @@ jest.mock('~/components/AIChat/chatMessagePlugins', () => ({
   useChatMessageRehypePlugins: () => mockUseChatMessageRehypePlugins(),
 }));
 
-jest.mock('~/components/AIChat/feedback/useAnswerFeedbackPrompt', () => ({
-  useAnswerFeedbackPrompt: () => ({
+jest.mock('~/components/AIChat/feedback/AnswerFeedbackPromptContext', () => ({
+  useAnswerFeedbackPromptContext: () => ({
     messageId: null,
     phase: 'idle',
     pendingRating: null,

@@ -12,8 +12,8 @@ import {
   KONFLUX_AI_WELCOME_TITLE,
 } from '~/components/AIChat/const';
 import { AIChatAnswerFeedback } from '~/components/AIChat/feedback/AIChatAnswerFeedback';
+import { useAnswerFeedbackPromptContext } from '~/components/AIChat/feedback/AnswerFeedbackPromptContext';
 import { useFeedbackActivity } from '~/components/AIChat/feedback/feedback-activity';
-import { useAnswerFeedbackPrompt } from '~/components/AIChat/feedback/useAnswerFeedbackPrompt';
 import { useIsNearMessageBoxBottom } from '~/components/AIChat/feedback/useIsNearMessageBoxBottom';
 import { stateMessagesToMessageProps } from '~/components/AIChat/message-utils';
 import { useScrollToBottom } from '~/shared/hooks/useScrollToBottom';
@@ -21,6 +21,7 @@ import { useScrollToBottom } from '~/shared/hooks/useScrollToBottom';
 type AIChatMessageListProps = {
   isInitializing: boolean;
   isChatVisible?: boolean;
+  onNearBottomChange?: (isNearBottom: boolean) => void;
   chatError?: string;
 };
 
@@ -31,10 +32,12 @@ type AIChatMessageListProps = {
 export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
   isInitializing,
   isChatVisible = true,
+  onNearBottomChange,
   chatError,
 }) => {
   const stateMessages = useMessages();
   const isInProgress = useInProgress();
+  const feedback = useAnswerFeedbackPromptContext();
 
   const messages = React.useMemo(
     () => stateMessagesToMessageProps(stateMessages, isInProgress),
@@ -70,12 +73,10 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
     bumpActivity,
   );
   isNearBottomRef.current = isNearBottom;
-  const feedback = useAnswerFeedbackPrompt(
-    messages,
-    isInProgress,
-    isNearBottom,
-    isChatVisible,
-  );
+
+  React.useEffect(() => {
+    onNearBottomChange?.(isNearBottom);
+  }, [isNearBottom, onNearBottomChange]);
 
   React.useEffect(() => {
     if (

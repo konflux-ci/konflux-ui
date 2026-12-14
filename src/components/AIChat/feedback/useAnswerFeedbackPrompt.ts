@@ -17,24 +17,31 @@ type AnswerFeedbackPrompt = {
   onCloseForm: () => void;
 };
 
+type UseAnswerFeedbackPromptOptions = {
+  /** When false, the idle timer still runs and can reopen the chat to ask for feedback. */
+  isChatVisible?: boolean;
+  /** Opens the chat panel when feedback is ready while the panel is closed. */
+  onRequestOpenChat?: () => void;
+};
+
 /**
  * Shows inline answer feedback after the user stops interacting for a while.
- * Typing, sending, or scrolling resets the idle timer; scrolled-up or closed chat
- * pauses and hides the prompt without dismissing it; dismissed or rated messages
- * are not re-prompted.
+ * Typing, sending, or scrolling resets the idle timer; scrolled-up views pause it.
+ * Closing the chat restarts the idle wait and reopens the panel when it is time to ask.
  *
  * @param messages - Rendered chat messages.
  * @param isInProgress - When true, keeps the prompt hidden while the assistant streams.
  * @param isNearBottom - When false, pauses the idle timer until the latest messages are visible again.
- * @param isChatVisible - When false, hides the prompt and pauses; becoming true restarts idle.
+ * @param options - Chat visibility and reopen callback.
  * @returns Prompt target message, phase, and rate/dismiss handlers.
  */
 export const useAnswerFeedbackPrompt = (
   messages: MessageProps[],
   isInProgress: boolean,
   isNearBottom = true,
-  isChatVisible = true,
+  options: UseAnswerFeedbackPromptOptions = {},
 ): AnswerFeedbackPrompt => {
+  const { isChatVisible = true, onRequestOpenChat } = options;
   const { lastActivityAt, bumpActivity } = useFeedbackActivity();
   const { ratings, setMessageRating } = useMessageFeedback('thumbs');
   const [phase, setPhase] = React.useState<AnswerFeedbackPhase>('idle');
@@ -45,6 +52,10 @@ export const useAnswerFeedbackPrompt = (
   const previousCandidateRef = React.useRef<string | null>(null);
   const wasChatVisibleRef = React.useRef(isChatVisible);
   const wasNearBottomRef = React.useRef(isNearBottom);
+  const isChatVisibleRef = React.useRef(isChatVisible);
+  const onRequestOpenChatRef = React.useRef(onRequestOpenChat);
+  isChatVisibleRef.current = isChatVisible;
+  onRequestOpenChatRef.current = onRequestOpenChat;
 
   const clearPrompt = React.useCallback(() => {
     setPhase('idle');
@@ -61,15 +72,12 @@ export const useAnswerFeedbackPrompt = (
   }, [bumpActivity, candidateId, clearPrompt]);
 
   React.useEffect(() => {
-    const becameVisible = isChatVisible && !wasChatVisibleRef.current;
+    const becameHidden = !isChatVisible && wasChatVisibleRef.current;
     wasChatVisibleRef.current = isChatVisible;
 
-    if (!isChatVisible) {
+    if (becameHidden) {
+      // Closing starts a fresh idle wait; the panel reopens when feedback is due.
       clearPrompt();
-      return;
-    }
-
-    if (becameVisible) {
       bumpActivity();
     }
   }, [bumpActivity, clearPrompt, isChatVisible]);
@@ -84,10 +92,10 @@ export const useAnswerFeedbackPrompt = (
   }, [bumpActivity, isChatVisible, isNearBottom]);
 
   React.useEffect(() => {
+    // Closed chat ignores scroll position; open chat pauses while scrolled up.
     if (
-      !isChatVisible ||
       isInProgress ||
-      !isNearBottom ||
+      (isChatVisible && !isNearBottom) ||
       !candidateId ||
       ratings[candidateId] !== undefined ||
       dismissedIds.has(candidateId)
@@ -101,6 +109,9 @@ export const useAnswerFeedbackPrompt = (
       setPromptMessageId(candidateId);
       setPendingRating(null);
       setPhase('form');
+      if (!isChatVisibleRef.current) {
+        onRequestOpenChatRef.current?.();
+      }
     }, delay);
 
     return () => window.clearTimeout(timer);
