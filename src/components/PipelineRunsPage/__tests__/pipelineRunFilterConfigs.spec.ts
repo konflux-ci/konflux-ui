@@ -34,6 +34,30 @@ describe('pipeline run filter configurations', () => {
     expect(field.filterFn(run, '12')).toBe(false);
   });
 
+  it('falls back to the integration test PR label and prefers the PaC label', () => {
+    const field = plrNameSearchConfig.fields.find(({ value }) => value === 'prNumber');
+    const testRun: PipelineRunKind = {
+      ...run,
+      metadata: {
+        ...run.metadata,
+        labels: { [PipelineRunLabel.TEST_PULL_REQUEST_NUMBER_LABEL]: '42' },
+      },
+    };
+    const bothLabelsRun: PipelineRunKind = {
+      ...run,
+      metadata: {
+        ...run.metadata,
+        labels: {
+          [PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL]: '123',
+          [PipelineRunLabel.TEST_PULL_REQUEST_NUMBER_LABEL]: '42',
+        },
+      },
+    };
+    expect(field.filterFn(testRun, '42')).toBe(true);
+    expect(field.filterFn(bothLabelsRun, '123')).toBe(true);
+    expect(field.filterFn(bothLabelsRun, '42')).toBe(false);
+  });
+
   it('uses the shared status registry for client-side filtering', () => {
     expect(plrStatusFilterConfig.filterFn).toBe(PLRStatus.statusFilterFn);
     expect(plrStatusFilterConfig.mode).not.toBe('api');

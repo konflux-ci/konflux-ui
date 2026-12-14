@@ -1,7 +1,15 @@
+import type { CellContext } from '@tanstack/react-table';
+import { screen } from '@testing-library/react';
 import { ReleaseKind } from '~/types';
+import { createUseParamsMock, renderWithQueryClientAndRouter } from '~/unit-test-utils';
 import { RELEASES_LIST_COLUMNS, RELEASES_LIST_COLUMN_STATE_KEY } from '../releases-table-config';
 
 const getColumn = (id: string) => RELEASES_LIST_COLUMNS.find((c) => c.id === id);
+
+const renderCell = (id: string, release: ReleaseKind) => {
+  const info = { row: { original: release } } as CellContext<ReleaseKind, unknown>;
+  renderWithQueryClientAndRouter(<>{getColumn(id)?.cell?.(info)}</>);
+};
 
 const baseRelease = {
   apiVersion: 'appstudio.redhat.com/v1alpha1',
@@ -85,14 +93,58 @@ describe('releases-table-config', () => {
     expect(getColumn('finalPipelineRun')?.accessorFn?.(baseRelease)).toBe('final-pr');
   });
 
-  it("should return '-' for missing pipeline runs", () => {
+  it('should return undefined for missing pipeline runs', () => {
     const releaseWithoutRuns = {
       ...baseRelease,
       status: { startTime: '2024-01-01T00:00:00Z' },
     } as unknown as ReleaseKind;
-    expect(getColumn('tenantCollectorPipelineRun')?.accessorFn?.(releaseWithoutRuns)).toBe('-');
-    expect(getColumn('tenantPipelineRun')?.accessorFn?.(releaseWithoutRuns)).toBe('-');
-    expect(getColumn('managedPipelineRun')?.accessorFn?.(releaseWithoutRuns)).toBe('-');
-    expect(getColumn('finalPipelineRun')?.accessorFn?.(releaseWithoutRuns)).toBe('-');
+    expect(
+      getColumn('tenantCollectorPipelineRun')?.accessorFn?.(releaseWithoutRuns),
+    ).toBeUndefined();
+    expect(getColumn('tenantPipelineRun')?.accessorFn?.(releaseWithoutRuns)).toBeUndefined();
+    expect(getColumn('managedPipelineRun')?.accessorFn?.(releaseWithoutRuns)).toBeUndefined();
+    expect(getColumn('finalPipelineRun')?.accessorFn?.(releaseWithoutRuns)).toBeUndefined();
+  });
+
+  it('should link the release snapshot to the group snapshot details page', () => {
+    createUseParamsMock({ groupName: 'test-group' });
+    renderCell('releaseSnapshot', baseRelease);
+    expect(screen.getByRole('link', { name: 'snapshot-a' })).toHaveAttribute(
+      'href',
+      '/ns/test-ns/groups/test-group/snapshots/snapshot-a',
+    );
+  });
+
+  it('should return "-" if no release snapshot is available', () => {
+    createUseParamsMock({ groupName: 'test-group' });
+    renderCell('releaseSnapshot', {
+      ...baseRelease,
+      spec: { ...baseRelease.spec, snapshot: undefined },
+    });
+    expect(screen.getByText('-')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['tenantCollectorPipelineRun', 'collector-pr', '/ns/tenant-ns/pipelineruns/collector-pr'],
+    ['tenantPipelineRun', 'tenant-pr', '/ns/tenant-ns/pipelineruns/tenant-pr'],
+    ['managedPipelineRun', 'managed-pr', '/ns/managed-ns/pipelineruns/managed-pr'],
+    ['finalPipelineRun', 'final-pr', '/ns/final-ns/pipelineruns/final-pr'],
+  ])('should link %s to the pipeline run details page', (columnId, prName, expectedHref) => {
+    renderCell(columnId, baseRelease);
+    expect(screen.getByRole('link', { name: prName })).toHaveAttribute('href', expectedHref);
+  });
+
+  it.each([
+    'tenantCollectorPipelineRun',
+    'tenantPipelineRun',
+    'managedPipelineRun',
+    'finalPipelineRun',
+  ])('should render - in %s cell for missing pipeline runs', (columnId) => {
+    const releaseWithoutRuns = {
+      ...baseRelease,
+      status: { startTime: '2024-01-01T00:00:00Z' },
+    } as unknown as ReleaseKind;
+    renderCell(columnId, releaseWithoutRuns);
+    expect(screen.getByText('-')).toBeInTheDocument();
   });
 });

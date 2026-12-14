@@ -3,9 +3,9 @@ import { createContext, useContext } from 'react';
 export type AIChatSession = {
   isInitializing: boolean;
   initError?: string;
-  sendError?: string;
-  isSendDisabled: boolean;
   retryInit: () => void;
+  isSendDisabled: boolean;
+  sendError?: string;
   clearSendError: () => void;
   sendMessage: (message: string) => Promise<void>;
 };

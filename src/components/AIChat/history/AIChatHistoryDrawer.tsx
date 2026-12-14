@@ -8,7 +8,12 @@ import {
   KONFLUX_AI_ERROR_TITLE,
   KONFLUX_AI_HISTORY_SEARCH_PLACEHOLDER,
 } from '~/components/AIChat/const';
-import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
+import { ConversationMenu } from './ConversationMenu';
+import { getHistoryEmptyState } from './history-items';
+import { useConversationList } from './useConversationList';
+import { useConversationNavigation } from './useConversationNavigation';
+import { useHistoryDrawer } from './useHistoryDrawer';
+import { useHistorySearch } from './useHistorySearch';
 
 type AIChatHistoryDrawerProps = {
   isHistoryEnabled: boolean;
@@ -23,56 +28,98 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   onCloseChat,
   children,
 }) => {
-  const drawer = useHistoryDrawer({ isHistoryEnabled, isChatVisible });
+  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
+    isHistoryEnabled && isChatVisible,
+  );
+  const { records, isLoading, listError, refresh } = useConversationList();
+  const navigation = useConversationNavigation();
+  const search = useHistorySearch(records);
+  const searchRef = React.useRef<HTMLInputElement>(null);
 
+  React.useEffect(() => {
+    if (isDrawerOpen) void refresh();
+  }, [isDrawerOpen, refresh]);
+
+  const toggleDrawer = () => setIsDrawerOpen(!isDrawerOpen);
+  const handleSaved = React.useCallback(async () => {
+    await refresh();
+    window.requestAnimationFrame(() => searchRef.current?.focus());
+  }, [refresh]);
+
+  const rows = React.useMemo(
+    () =>
+      search.matches.map(({ id, text }) => ({
+        id,
+        text,
+        label: `${text} options`,
+        menuItems: <ConversationMenu id={id} text={text} onSaved={() => void handleSaved()} />,
+      })),
+    [search.matches, handleSaved],
+  );
   return (
     <ChatbotConversationHistoryNav
       displayMode={KONFLUX_AI_DISPLAY_MODE}
-      onDrawerToggle={drawer.handleToggleDrawer}
-      isDrawerOpen={drawer.isDrawerOpen}
-      setIsDrawerOpen={drawer.setIsDrawerOpen}
-      activeItemId={drawer.activeConversationId ?? undefined}
-      onSelectActiveItem={(event, itemId) => {
-        void drawer.handleSelectConversation(event, itemId);
+      onDrawerToggle={toggleDrawer}
+      isDrawerOpen={isDrawerOpen}
+      setIsDrawerOpen={setIsDrawerOpen}
+      activeItemId={navigation.activeConversationId ?? undefined}
+      onSelectActiveItem={(_event, itemId) => {
+        if (itemId !== undefined && !navigation.isCommandDisabled)
+          void closeOnSuccess(navigation.selectConversation(String(itemId)));
       }}
-      conversations={drawer.visibleItems}
-      isLoading={drawer.isLoading}
-      errorState={drawer.listErrorState}
+      conversations={rows}
+      isLoading={isLoading}
+      errorState={
+        listError
+          ? {
+              titleText: KONFLUX_AI_ERROR_TITLE,
+              bodyText: listError,
+              hasButton: true,
+              buttonText: 'Retry loading conversations',
+              onClick: refresh,
+            }
+          : undefined
+      }
       onNewChat={
-        drawer.isCommandDisabled
+        navigation.isCommandDisabled
           ? undefined
           : () => {
-              void drawer.handleNewChat();
+              void closeOnSuccess(navigation.startNewChat());
             }
       }
       searchToolbar={
         <>
-          {drawer.commandError ? (
+          {navigation.commandError ? (
             <ChatbotAlert
               variant="danger"
               title={KONFLUX_AI_ERROR_TITLE}
-              onClose={drawer.clearCommandError}
+              onClose={navigation.clearCommandError}
               isInline
             >
-              {drawer.commandError}
+              {navigation.commandError}
             </ChatbotAlert>
           ) : null}
           <SearchInput
-            value={drawer.searchValue}
-            onChange={(_event, value) => drawer.setSearchValue(value)}
+            ref={searchRef}
+            value={search.value}
+            onChange={(_event, value) => search.setValue(value)}
             placeholder={KONFLUX_AI_HISTORY_SEARCH_PLACEHOLDER}
             aria-label={KONFLUX_AI_HISTORY_SEARCH_PLACEHOLDER}
           />
         </>
       }
-      noResultsState={drawer.noResultsState}
+      noResultsState={getHistoryEmptyState(
+        search.value,
+        rows.length,
+        Boolean(isLoading || listError || navigation.commandError),
+      )}
       drawerContent={
         <>
           <AIChatHeader
-            historyToggleRef={drawer.historyToggleRef}
-            isDrawerOpen={drawer.isDrawerOpen}
+            historyToggleRef={toggleRef}
+            isDrawerOpen={isDrawerOpen}
             isHistoryEnabled={isHistoryEnabled}
-            onToggleDrawer={drawer.handleToggleDrawer}
+            onToggleDrawer={toggleDrawer}
             onClose={onCloseChat}
           />
           {children}

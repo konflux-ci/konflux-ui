@@ -35,7 +35,13 @@ export class Applications {
   }
 
   static filterApplication(applicationName: string) {
+    cy.get(applicationsPagePO.filterInput).should('be.visible');
     cy.get(applicationsPagePO.filterInput).clear().type(applicationName);
+    cy.get(applicationsPagePO.filterInput).should('have.value', applicationName);
+    // BaseTextFilterToolbar debounces filter updates (600ms) into the URL.
+    // Wait for that to settle before interacting with rows — otherwise the
+    // table remounts mid-kebab/delete and the action can be abandoned.
+    cy.url().should('include', `name=${applicationName}`);
     UIhelper.getTableRow('Application List', applicationName).should('be.visible');
   }
 

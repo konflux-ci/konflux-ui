@@ -39,7 +39,7 @@ export default defineConfig({
       process.env.GH_COMMENTBODY?.toLowerCase() === '[test]'
         ? 'tests/*-private-git-*' // TODO: remove once https://issues.redhat.com/browse/RHTAPBUGS-111 is resolved
         : 'tests/{advanced-happy-path*,private-basic*,*-private-git-*}',
-    setupNodeEvents(on, config) {
+    async setupNodeEvents(on, config) {
       const isStudioMode = Boolean(config.env.STUDIO_MODE);
 
       // Code coverage plugin - must be registered first (breaks Cypress Studio recording)
@@ -129,7 +129,6 @@ export default defineConfig({
         KONFLUX_BASE_URL: 'https://localhost:8080',
         USERNAME: 'user2@konflux.dev',
         PASSWORD: 'password',
-        GH_USERNAME: 'hac-test',
         GH_REPO_OWNER: 'redhat-hac-qe',
         GH_PASSWORD: '',
         GH_TOKEN: '',
@@ -158,6 +157,28 @@ export default defineConfig({
       // We need a GH_TOKEN even for Studio mode to create a testing repository.
       if (config.env.GH_TOKEN == '') {
         throw new Error('GH_TOKEN variable needs to be set to run a test.');
+      }
+
+      // Prefer an explicitly configured GH_USERNAME; otherwise derive it from GH_TOKEN.
+      if (!config.env.GH_USERNAME) {
+        const githubUserResponse = await fetch('https://api.github.com/user', {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${config.env.GH_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+        });
+        if (!githubUserResponse.ok) {
+          throw new Error(
+            `Failed to resolve GH_USERNAME from GH_TOKEN (HTTP ${githubUserResponse.status}). ` +
+              'Ensure the token is valid and can call GET /user, or set GH_USERNAME explicitly.',
+          );
+        }
+        const githubUser = (await githubUserResponse.json()) as { login?: string };
+        if (!githubUser.login) {
+          throw new Error('GitHub /user response did not include a login field.');
+        }
+        config.env.GH_USERNAME = githubUser.login;
       }
 
       config.env.HAC_WORKSPACE = config.env.USERNAME.toLowerCase();

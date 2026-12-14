@@ -50,6 +50,10 @@ export const COMPONENT_VERSION_DETAILS_PATH = COMPONENT_VERSIONS_PATH.extend(
 
 export const COMPONENT_VERSION_ACTIVITY_PATH = COMPONENT_VERSION_DETAILS_PATH.extend('activity');
 
+export const COMPONENT_COMMIT_DETAILS_PATH = COMPONENT_DETAILS_V2_PATH.extend(
+  `commits/:${RouterParams.commitName}`,
+);
+
 /**
  * @deprecated Use COMPONENTS_PATH instead
  */

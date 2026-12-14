@@ -123,7 +123,12 @@ export const commitSearchFilter = (searchTerm: string): string => {
     CONTAINS(`data.metadata.labels["${PipelineRunLabel.TEST_SERVICE_COMMIT}"]`, term),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`, term),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_SHA_TITLE_ANNOTATION}"]`, term),
-    CONTAINS(`data.metadata.labels["${PipelineRunLabel.COMPONENT}"]`, term),
+    CONTAINS(`data.metadata.labels["${PipelineRunLabel.V2_COMPONENT}"]`, term),
+    // The konflux component label takes precedence; match the legacy label only without it.
+    `(!("${PipelineRunLabel.V2_COMPONENT}" in data.metadata.labels) && ${CONTAINS(
+      `data.metadata.labels["${PipelineRunLabel.COMPONENT}"]`,
+      term,
+    )})`,
     CONTAINS(
       `data.metadata.labels["${PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL}"]`,
       term.replace('#', ''),

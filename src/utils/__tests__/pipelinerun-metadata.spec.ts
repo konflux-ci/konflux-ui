@@ -2,6 +2,7 @@ import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { PipelineRunKind } from '~/types';
 import {
   getPipelineRunMetadata,
+  inferPipelineRunMetadataStyle,
   PipelineRunMetadataFilter,
   toPipelineRunK8sQueryPlan,
   toPipelineRunTektonResultsFilter,
@@ -65,6 +66,45 @@ describe('pipelinerun-metadata', () => {
         labels: { 'build.konflux-ci.dev/component': 'api' },
       });
       expect(getPipelineRunMetadata(run, 'component', 'legacy')).toBeUndefined();
+    });
+  });
+
+  describe('inferPipelineRunMetadataStyle', () => {
+    it('should infer konflux from any konflux binding', () => {
+      const runs = [
+        createRun({ labels: { 'build.konflux-ci.dev/component': 'api' } }),
+        createRun({ labels: { 'pipelines.konflux-ci.dev/type': 'build' } }),
+        createRun({ annotations: { 'build.konflux-ci.dev/version': 'v1' } }),
+      ];
+      runs.forEach((run) => expect(inferPipelineRunMetadataStyle(run)).toBe('konflux'));
+    });
+
+    it('should infer legacy when only legacy bindings exist', () => {
+      const runs = [
+        createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'api' } }),
+        createRun({
+          labels: {
+            [PipelineRunLabel.COMPONENT]: 'api',
+            [PipelineRunLabel.PIPELINE_TYPE]: 'build',
+          },
+        }),
+        createRun({ labels: { [PipelineRunLabel.COMPONENT_VERSION]: 'v1' } }),
+      ];
+      runs.forEach((run) => expect(inferPipelineRunMetadataStyle(run)).toBe('legacy'));
+    });
+
+    it('should infer konflux when both styles are keyed', () => {
+      const run = createRun({
+        labels: {
+          [PipelineRunLabel.COMPONENT]: 'old',
+          'build.konflux-ci.dev/component': 'new',
+        },
+      });
+      expect(inferPipelineRunMetadataStyle(run)).toBe('konflux');
+    });
+
+    it('should default to legacy for a run without metadata bindings', () => {
+      expect(inferPipelineRunMetadataStyle(createRun({}))).toBe('legacy');
     });
   });
 
