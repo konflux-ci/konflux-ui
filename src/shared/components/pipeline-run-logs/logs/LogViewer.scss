@@ -69,6 +69,11 @@
     padding: var(--pf-t--global--spacer--sm);
   }
 
+  &__container > .pf-v6-c-banner {
+    overflow: hidden;
+    word-break: break-word;
+  }
+
   &__content {
     min-height: 0;
     flex: 1;
