@@ -12,12 +12,17 @@ import { ConversationMenu } from './ConversationMenu';
 import { getHistoryEmptyState } from './history-items';
 import { useConversationList } from './useConversationList';
 import { useConversationNavigation } from './useConversationNavigation';
-import { useHistoryDrawer } from './useHistoryDrawer';
 import { useHistorySearch } from './useHistorySearch';
+
+/** PF panel focus-trap clickOutsideDeactivates can deliver clicks to the chat Close control. */
+const HISTORY_PANEL_CONTENT_PROPS = { focusTrap: { enabled: false } };
 
 type AIChatHistoryDrawerProps = {
   isHistoryEnabled: boolean;
-  isChatVisible: boolean;
+  isDrawerOpen: boolean;
+  setIsDrawerOpen: (isOpen: boolean) => void;
+  historyToggleRef: React.Ref<HTMLButtonElement>;
+  closeOnSuccess: (command: Promise<{ ok: boolean }>) => Promise<void>;
   displayMode: ChatbotDisplayMode;
   onToggleDisplayMode: () => void;
   onCloseChat: () => void;
@@ -26,15 +31,15 @@ type AIChatHistoryDrawerProps = {
 
 export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   isHistoryEnabled,
-  isChatVisible,
+  isDrawerOpen,
+  setIsDrawerOpen,
+  historyToggleRef,
+  closeOnSuccess,
   displayMode,
   onToggleDisplayMode,
   onCloseChat,
   children,
 }) => {
-  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
-    isHistoryEnabled && isChatVisible,
-  );
   const { records, isLoading, listError, refresh } = useConversationList();
   const navigation = useConversationNavigation();
   const search = useHistorySearch(records);
@@ -45,6 +50,13 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   }, [isDrawerOpen, refresh]);
 
   const toggleDrawer = () => setIsDrawerOpen(!isDrawerOpen);
+  const handleClose = () => {
+    if (isDrawerOpen) {
+      setIsDrawerOpen(false);
+      return;
+    }
+    onCloseChat();
+  };
   const handleSaved = React.useCallback(async () => {
     await refresh();
     window.requestAnimationFrame(() => searchRef.current?.focus());
@@ -66,6 +78,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       onDrawerToggle={toggleDrawer}
       isDrawerOpen={isDrawerOpen}
       setIsDrawerOpen={setIsDrawerOpen}
+      drawerPanelContentProps={HISTORY_PANEL_CONTENT_PROPS}
       activeItemId={navigation.activeConversationId ?? undefined}
       onSelectActiveItem={(_event, itemId) => {
         if (itemId !== undefined && !navigation.isCommandDisabled)
@@ -120,13 +133,13 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       drawerContent={
         <>
           <AIChatHeader
-            historyToggleRef={toggleRef}
+            historyToggleRef={historyToggleRef}
             isDrawerOpen={isDrawerOpen}
             isHistoryEnabled={isHistoryEnabled}
             displayMode={displayMode}
             onToggleDrawer={toggleDrawer}
             onToggleDisplayMode={onToggleDisplayMode}
-            onClose={onCloseChat}
+            onClose={handleClose}
           />
           {children}
         </>
