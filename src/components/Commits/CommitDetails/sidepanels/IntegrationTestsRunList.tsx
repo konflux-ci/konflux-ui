@@ -11,7 +11,7 @@ import {
 } from '@patternfly/react-core';
 import { StatusIconWithText } from '~/components/StatusIcon/StatusIcon';
 import { PipelineRunKind } from '~/types';
-import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { PLRStatus } from '~/utils/plr-status-config';
 
 export interface IntegrationTestsRunListProps {
   /** Test pipeline runs of one integration test scenario, already filtered. */
@@ -40,7 +40,7 @@ export const IntegrationTestsRunList: React.FC<IntegrationTestsRunListProps> = (
         <List isPlain>
           {pipelineRuns.map((plr) => {
             const plrName = plr.metadata?.name ?? '';
-            const status = pipelineRunStatus(plr);
+            const status = PLRStatus.registry.deriveStatus(plr);
             return (
               <ListItem key={plrName} data-test={`pipeline-run-row-${plrName}`}>
                 <Flex

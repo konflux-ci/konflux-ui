@@ -8,7 +8,7 @@ import { addPrefixToResourceName } from '~/components/Commits/CommitDetails/visu
 import { getLatestResource } from '~/components/Commits/CommitDetails/visualization/useCommitWorkflowData';
 import { DEFAULT_NODE_HEIGHT } from '~/components/topology/const';
 import { getLabelWidth } from '~/components/topology/utils';
-import { PipelineRunLabel, PipelineRunType, runStatus } from '~/consts/pipelinerun';
+import { PipelineRunType, runStatus } from '~/consts/pipelinerun';
 import { useComponentGroups } from '~/hooks/useComponentGroups';
 import { useIntegrationTestScenariosByComponentGroups } from '~/hooks/useIntegrationTestScenariosByComponentGroups';
 import { useNamespace } from '~/shared/providers/Namespace';
@@ -122,9 +122,7 @@ export const useComponentCommitWorkflowData = (
       ? scenarios.map((test) => {
           const testName = test.metadata?.name;
           const matchedTest = getLatestResource(
-            testPipelines.filter(
-              (tp) => tp.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO] === testName,
-            ),
+            testPipelines.filter((tp) => getPipelineRunMetadata(tp, 'scenario') === testName),
           );
 
           return {

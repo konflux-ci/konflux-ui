@@ -5,6 +5,7 @@ import { usePipelineRunsForCommitV2 } from '~/hooks/usePipelineRunsForCommitV2';
 import { PIPELINE_RUNS_DETAILS_PATH } from '~/routes/paths';
 import { RouterParams } from '~/routes/utils';
 import { useNamespace } from '~/shared/providers/Namespace';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { IntegrationTestsRunList, IntegrationTestsRunListError } from './IntegrationTestsRunList';
 
 export interface CommitIntegrationTestsListProps {
@@ -35,7 +36,7 @@ export const CommitIntegrationTestsList: React.FC<CommitIntegrationTestsListProp
       return [];
     }
     return runs.filter((plr) => {
-      const scenario = plr.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
+      const scenario = getPipelineRunMetadata(plr, 'scenario');
       const matchesScenario = scenario === integrationTestScenario;
       const matchesComponent = componentName
         ? plr.metadata?.labels?.[PipelineRunLabel.COMPONENT] === componentName

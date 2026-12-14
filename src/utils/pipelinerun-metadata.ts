@@ -21,6 +21,10 @@ export const pipelineRunMetadataSchema = {
     legacy: { key: PipelineRunLabel.COMPONENT_VERSION, location: 'label' },
     konflux: { key: 'build.konflux-ci.dev/version', location: 'annotation' },
   },
+  scenario: {
+    legacy: { key: PipelineRunLabel.TEST_SERVICE_SCENARIO, location: 'label' },
+    konflux: { key: PipelineRunLabel.TEST_SERVICE_SCENARIO, location: 'label' },
+  },
 } as const satisfies Record<string, Partial<Record<MetadataStyle, MetadataBinding>>>;
 
 export type PipelineRunMetadataField = keyof typeof pipelineRunMetadataSchema;
@@ -89,9 +93,14 @@ export const getPipelineRunMetadata = (
  */
 export const inferPipelineRunMetadataStyle = (run: PipelineRunKind | undefined): MetadataStyle => {
   const hasStyle = (style: MetadataStyle) =>
-    Object.values(pipelineRunMetadataSchema).some(
-      (bindings) => bindings[style] && readBinding(run, bindings[style]) !== undefined,
-    );
+    Object.values(pipelineRunMetadataSchema).some((bindings) => {
+      // shared-domain fields (identical keys in both styles, e.g. the
+      // scenario label) cannot discriminate style — skip them
+      if (bindings.legacy && bindings.konflux && bindings.legacy.key === bindings.konflux.key) {
+        return false;
+      }
+      return !!bindings[style] && readBinding(run, bindings[style]) !== undefined;
+    });
   return hasStyle('konflux') ? 'konflux' : 'legacy';
 };
 

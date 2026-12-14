@@ -17,6 +17,7 @@ import { ElementModel, GraphElement } from '@patternfly/react-topology';
 import { FeatureFlagIndicator } from '~/feature-flags/FeatureFlagIndicator';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import PipelineIcon from '../../../../assets/pipelineIcon.svg';
 import { PipelineRunLabel } from '../../../../consts/pipelinerun';
 import {
@@ -50,8 +51,7 @@ const IntegrationTestSidePanel: React.FC<
   const workflowData = workflowNode.getData();
   const integrationTestPipeline = workflowData.resource as PipelineRunKind;
   const integrationTestScenario =
-    integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO] ??
-    workflowNode.getLabel();
+    getPipelineRunMetadata(integrationTestPipeline, 'scenario') ?? workflowNode.getLabel();
   const [taskRuns, taskRunsLoaded, taskRunsError] = useTaskRunsForPipelineRuns(
     namespace,
     integrationTestPipeline?.metadata.name,

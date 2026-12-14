@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
 import { usePipelineRunsForComponentCommit } from '~/components/CommitsList/CommitDetails/usePipelineRunsForComponentCommit';
-import { PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
+import { PipelineRunType } from '~/consts/pipelinerun';
 import { RouterParams } from '~/routes/utils';
 import { useNamespace } from '~/shared/providers/Namespace';
 import { PipelineRunKind } from '~/types';
@@ -44,7 +44,7 @@ export const ComponentCommitIntegrationTestsList: React.FC<
     }
     return runs.filter((plr: PipelineRunKind) => {
       const runType = getPipelineRunMetadata(plr, 'pipelineType', 'konflux');
-      const scenario = plr.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
+      const scenario = getPipelineRunMetadata(plr, 'scenario');
       const matchesComponent =
         getPipelineRunMetadata(plr, 'component', 'konflux') === componentName;
       return (
