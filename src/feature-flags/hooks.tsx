@@ -39,20 +39,8 @@ export const createConditionsHook = (
   keys: ConditionKey[],
 ): (() => Record<(typeof keys)[number], boolean>) => {
   return () => {
-    // Stay false until the live check finishes so a stale persisted `true`
-    // cannot enable optional-backend fetches while that backend is hung.
-    const [ready, setReady] = React.useState(false);
-
     React.useEffect(() => {
-      let cancelled = false;
-      void FeatureFlagsStore.ensureConditions(keys).finally(() => {
-        if (!cancelled) {
-          setReady(true);
-        }
-      });
-      return () => {
-        cancelled = true;
-      };
+      void FeatureFlagsStore.ensureConditions(keys);
     }, []);
 
     const conditions = React.useSyncExternalStore(
@@ -62,7 +50,7 @@ export const createConditionsHook = (
 
     return keys.reduce(
       (acc, key) => {
-        acc[key] = ready && (conditions[key] ?? false);
+        acc[key] = conditions[key] ?? false;
         return acc;
       },
       {} as Record<(typeof keys)[number], boolean>,

@@ -11,7 +11,6 @@ export const createGetIssueQueryOptions = (
     queryKey: [PLUGIN_KITE, issueQuery],
     queryFn: () => fetchIssues(issueQuery),
     staleTime: STALE_TIME,
-    retry: false,
     ...options,
   };
 };
@@ -46,7 +45,6 @@ export const createInfiniteIssueQueryOptions = (
       return (lastPage.offset || 0) + lastPage.data.length;
     },
     staleTime: STALE_TIME,
-    retry: false,
     ...options,
   };
 };

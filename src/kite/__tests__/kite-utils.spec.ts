@@ -120,7 +120,6 @@ describe('kite-utils', () => {
         queryKey: [PLUGIN_KITE, mockIssueQuery],
         queryFn: expect.any(Function),
         staleTime: STALE_TIME,
-        retry: false,
       });
     });
 
@@ -158,7 +157,6 @@ describe('kite-utils', () => {
         initialPageParam: undefined,
         getNextPageParam: expect.any(Function),
         staleTime: STALE_TIME,
-        retry: false,
       });
     });
 

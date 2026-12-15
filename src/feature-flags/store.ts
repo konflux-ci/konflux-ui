@@ -12,26 +12,7 @@ const FLAGS_LOCAL_STORAGE_KEY = '__ff_overrides__';
 const CONDITIONS_LOCAL_STORAGE_KEY = '__ff_conditions__';
 
 const flagsLocalStorage = createKeyedJSONStorage(FLAGS_LOCAL_STORAGE_KEY, 'localStorage');
-const conditionsLocalStorage = createKeyedJSONStorage<ConditionState>(
-  CONDITIONS_LOCAL_STORAGE_KEY,
-  'localStorage',
-);
-
-/**
- * Optional backends whose health must not be trusted from persistence.
- * A stale `true` would enable fetches before the live check finishes; if that
- * backend is hung, those requests can exhaust the shared UI proxy (502).
- */
-const EPHEMERAL_SERVICE_CONDITIONS: readonly ConditionKey[] = ['isKiteServiceEnabled'];
-
-const loadConditions = (): ConditionState => {
-  const stored: ConditionState = conditionsLocalStorage.get({}) ?? {};
-  const next: ConditionState = { ...stored };
-  for (const key of EPHEMERAL_SERVICE_CONDITIONS) {
-    next[key] = false;
-  }
-  return next;
-};
+const conditionsLocalStorage = createKeyedJSONStorage(CONDITIONS_LOCAL_STORAGE_KEY, 'localStorage');
 
 /**
  * Parse URL search params to extract feature flags.
@@ -148,7 +129,7 @@ const applyGuards = (
  * The flags are stored in localStorage in the format:
  * - __ff_overrides__ = {"flag1": true, "flag2": false}
  */
-const _conditions: ConditionState = loadConditions();
+const _conditions: ConditionState = conditionsLocalStorage.get({});
 let _state: FlagState = applyGuards(compose(location.search), _conditions);
 const subs = new Set<() => void>();
 
