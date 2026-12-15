@@ -31,12 +31,22 @@ describe('escape-key helpers', () => {
     expect(hasOpenModalDialog()).toBe(false);
   });
 
-  it('detects an open conversation options menu by role', () => {
+  it('ignores the history list Menu when looking for a row options menu', () => {
+    const historyList = document.createElement('div');
+    historyList.className = 'pf-chatbot__history-menu';
+    historyList.setAttribute('role', 'menu');
+    document.body.appendChild(historyList);
+
+    expect(hasOpenMenu()).toBe(false);
+  });
+
+  it('detects an expanded conversation options toggle', () => {
     expect(hasOpenMenu()).toBe(false);
 
-    const menu = document.createElement('div');
-    menu.setAttribute('role', 'menu');
-    document.body.appendChild(menu);
+    const toggle = document.createElement('button');
+    toggle.className = 'pf-chatbot__history-actions';
+    toggle.setAttribute('aria-expanded', 'true');
+    document.body.appendChild(toggle);
 
     expect(hasOpenMenu()).toBe(true);
   });

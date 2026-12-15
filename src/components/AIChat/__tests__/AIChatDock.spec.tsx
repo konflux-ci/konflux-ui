@@ -52,13 +52,13 @@ jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
   }) => {
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);
 
-    // Mimic PatternFly Dropdown: close the open menu on bubble-phase Escape.
+    // Mimic PatternFly Dropdown: close on bubble Escape unless a modal owns it.
     React.useEffect(() => {
       if (!isMenuOpen) {
         return undefined;
       }
       const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !document.querySelector('.pf-v6-c-modal-box')) {
           setIsMenuOpen(false);
         }
       };
@@ -74,12 +74,18 @@ jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
         {isDrawerOpen ? (
           <div data-test="history-panel">
             History
+            <div className="pf-chatbot__history-menu" role="menu" />
             <input aria-label="Search history" />
-            <button type="button" onClick={() => setIsMenuOpen(true)}>
+            <button
+              type="button"
+              className="pf-chatbot__history-actions"
+              aria-expanded={isMenuOpen}
+              onClick={() => setIsMenuOpen(true)}
+            >
               Open row menu
             </button>
             {isMenuOpen ? (
-              <div role="menu">
+              <div className="pf-chatbot__selections" role="menu">
                 <button type="button" role="menuitem" onClick={() => setIsMenuOpen(false)}>
                   Rename
                 </button>
@@ -286,17 +292,25 @@ describe('AIChatDock', () => {
     await user.click(screen.getByRole('button', { name: 'Open history' }));
     await user.click(screen.getByRole('button', { name: 'Open row menu' }));
 
-    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(document.querySelector('.pf-chatbot__selections')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open row menu' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(screen.getByTestId('history-panel')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
 
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(document.querySelector('.pf-chatbot__selections')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open row menu' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     expect(screen.getByTestId('history-panel')).toBeInTheDocument();
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
   });
 
-  it('leaves history open on Escape while a rename/delete modal is present', async () => {
+  it('leaves history and the row menu open on Escape while a rename/delete modal is present', async () => {
     const user = userEvent.setup();
     const portal = document.createElement('div');
     portal.id = 'hacDev-modal-container';
@@ -310,11 +324,15 @@ describe('AIChatDock', () => {
 
       await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
       await user.click(screen.getByRole('button', { name: 'Open history' }));
+      await user.click(screen.getByRole('button', { name: 'Open row menu' }));
 
+      expect(document.querySelector('.pf-chatbot__selections')).toBeInTheDocument();
       expect(screen.getByTestId('history-panel')).toBeInTheDocument();
 
       await user.keyboard('{Escape}');
 
+      // Modal owns Escape; drawer and row menu stay for PatternFly's modal handler.
+      expect(document.querySelector('.pf-chatbot__selections')).toBeInTheDocument();
       expect(screen.getByTestId('history-panel')).toBeInTheDocument();
       expect(getChatbot()).toHaveClass('pf-chatbot--visible');
     } finally {

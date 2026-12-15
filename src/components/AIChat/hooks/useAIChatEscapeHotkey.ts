@@ -17,8 +17,8 @@ type UseAIChatEscapeHotkeyArgs = {
 };
 
 /**
- * Escape closes nested UI first: history drawer, then fullscreen, then the chat.
- * Leaves Escape for PatternFly modals and open conversation menus (bubble phase).
+ * Escape priority: rename/delete modal → row options menu → history drawer →
+ * fullscreen → hide chat. Modal and options menu are left for PatternFly (bubble).
  *
  * @param args.isVisible - When false, the hotkey is disabled.
  * @param args.isDrawerOpen - Closes the history drawer and restores focus to the toggle.
