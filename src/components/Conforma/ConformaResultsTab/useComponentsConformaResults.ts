@@ -8,16 +8,18 @@ import type { TaskRunKind } from '~/types';
 import type { ComponentKind } from '~/types/component';
 import type { ComponentConformaResult, ConformaRefreshState } from '~/types/conforma';
 import { TektonResourceLabel } from '~/types/coreTekton';
+import { getPipelineRunFromTaskRunOwnerRef } from '~/utils/common-utils';
 import {
   fetchLatestSecurityTaskRunForComponent,
   filterInvalidImageConformaRows,
   resolveConformaResultFromTaskRun,
 } from './conforma-fetchers';
+import { queueConformaRequest } from './conforma-request-queue';
 import { buildConformaSecurityTaskRunWatchOptions } from './conforma-taskrun-query';
 
 /** Multiplier for per-component TaskRun headroom in the bounded batch (arch variants, retries). */
 const BATCH_LIMIT_PER_COMPONENT = 3;
-/** Minimum batch size so the first fetch stays bounded before components finish loading. */
+/** Minimum batch size for small applications. */
 const BATCH_LIMIT_FLOOR = 10;
 
 export const NO_OP_REFRESH: ConformaRefreshState = {
@@ -65,7 +67,8 @@ export const pickNewest = (
  * useWorkspaceConformaViolations (workspace-wide card) delegate to this hook.
  * Cache keys are stable across both consumers, so navigating from the Issues
  * Dashboard into an application's Conforma Results tab reuses cached log data
- * instead of re-fetching.
+ * instead of re-fetching. Lookups and logs share separate concurrency limits across consumers,
+ * and unused queries cancel queued and active HTTP work.
  *
  * @param namespace  Kubernetes namespace
  * @param components List of ComponentKind resources to query. Pass an empty
@@ -96,9 +99,9 @@ export const useComponentsConformaResults = (
   );
 
   const [securityTaskRuns, taskRunsLoaded, taskRunsError, , , taskRunWatchMeta] = useTaskRunsV2(
-    namespace,
+    components.length > 0 ? namespace : null,
     watchOptions ? { selector: watchOptions.selector, limit: batchLimit } : undefined,
-    { staleTime: Infinity },
+    { staleTime: Infinity, retry: false },
   );
 
   const queryClient = useQueryClient();
@@ -119,14 +122,15 @@ export const useComponentsConformaResults = (
 
   const latestPerComponent = React.useMemo((): Map<string, TaskRunKind> => {
     const newestByComp = new Map<string, TaskRunKind>();
+    const componentNames = new Set(components.map((component) => component.metadata?.name));
     for (const tr of securityTaskRuns ?? []) {
       const comp = tr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
       const trName = tr.metadata?.name;
-      if (!comp || !trName) continue;
+      if (!comp || !trName || !componentNames.has(comp)) continue;
       newestByComp.set(comp, pickNewest(newestByComp.get(comp), tr));
     }
     return newestByComp;
-  }, [securityTaskRuns]);
+  }, [securityTaskRuns, components]);
 
   // Fill-in: fetch latest TaskRun for components missing from the batch.
   // Each component uses its own spec.application so the cache key
@@ -166,14 +170,17 @@ export const useComponentsConformaResults = (
           isKubearchiveTaskRunsEnabled,
         ] as const,
         queryFn: ({ signal }) =>
-          fetchLatestSecurityTaskRunForComponent(
-            namespace,
-            appName,
-            componentName,
-            isKubearchiveTaskRunsEnabled,
-            signal,
+          queueConformaRequest('lookup', signal, (requestSignal) =>
+            fetchLatestSecurityTaskRunForComponent(
+              namespace,
+              appName,
+              componentName,
+              isKubearchiveTaskRunsEnabled,
+              requestSignal,
+            ),
           ),
         staleTime: Infinity,
+        retry: false,
         enabled: !!namespace && missingComponents.length > 0,
       };
     }),
@@ -213,14 +220,34 @@ export const useComponentsConformaResults = (
     [mergedLatestPerComponent],
   );
 
-  const { logData, allSettled: logsSettled, aggregatedLogError } = useQueries({
-    queries: latestTaskRuns.map((tr) => ({
-      queryKey: ['conforma-log', namespace, tr.metadata?.uid, isKubearchiveLogsEnabled] as const,
-      queryFn: ({ signal }) =>
-        resolveConformaResultFromTaskRun(namespace, tr, isKubearchiveLogsEnabled, signal),
-      staleTime: Infinity,
-      enabled: !!namespace && !!tr.metadata?.uid,
-    })),
+  const {
+    logData,
+    allSettled: logsSettled,
+    aggregatedLogError,
+  } = useQueries({
+    queries: latestTaskRuns.map((tr) => {
+      const key = ['conforma-log', namespace, tr.metadata?.uid, isKubearchiveLogsEnabled] as const;
+      return {
+        queryKey: key,
+        queryFn: ({ signal }) =>
+          queueConformaRequest('log', signal, (requestSignal) =>
+            resolveConformaResultFromTaskRun(
+              namespace,
+              tr,
+              isKubearchiveLogsEnabled,
+              requestSignal,
+            ),
+          ),
+        staleTime: Infinity,
+        retry: false,
+        enabled:
+          !!namespace &&
+          !!tr.metadata?.uid &&
+          (isKubearchiveLogsEnabled
+            ? !!tr.status?.podName
+            : !!tr.metadata?.namespace && !!getPipelineRunFromTaskRunOwnerRef(tr)?.uid),
+      };
+    }),
     combine: (results) => ({
       logData: results.map((q) => q.data),
       allSettled: results.every((q) => !q.isLoading),
