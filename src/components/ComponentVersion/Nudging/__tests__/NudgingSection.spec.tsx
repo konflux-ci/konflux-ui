@@ -1,22 +1,45 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useAllComponentsV2 } from '~/hooks/useComponentsV2';
 import { useNudgeConfig } from '~/hooks/useNudgeConfig';
-import { ComponentKind } from '~/types';
+import { ComponentKind, NudgeConfigKind } from '~/types';
 import { renderWithQueryClientAndRouter, mockUseNamespaceHook } from '~/unit-test-utils';
 import { setupVirtualizerMock } from '~/unit-test-utils/mock-virtualizer';
 import { mockNudgeConfig } from '../__data__/mock-nudge-config';
 import NudgingSection from '../NudgingSection';
 
 jest.mock('~/hooks/useNudgeConfig');
+jest.mock('~/hooks/useComponentsV2', () => ({
+  useAllComponentsV2: jest.fn(),
+}));
 jest.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: jest.fn(),
 }));
 
 const useNudgeConfigMock = useNudgeConfig as jest.Mock;
+const useAllComponentsV2Mock = useAllComponentsV2 as jest.Mock;
 
 const component = {
   metadata: { name: 'app1', namespace: 'test-ns' },
 } as ComponentKind;
+
+const componentsNamed = (names: string[]): ComponentKind[] =>
+  names.map((name) => ({ metadata: { name, namespace: 'test-ns' } }) as ComponentKind);
+
+const nudgeConfigWithStaleStatus = (): NudgeConfigKind => ({
+  ...mockNudgeConfig,
+  status: {
+    conditions: [
+      {
+        type: 'StaleReferences',
+        status: 'True',
+        reason: 'StaleReferences',
+        message:
+          'NudgeConfig references non-existent Component(s) in namespace "test-ns"; missing \'to\' component(s): app2',
+      },
+    ],
+  },
+});
 
 mockUseNamespaceHook('test-ns');
 setupVirtualizerMock();
@@ -24,6 +47,11 @@ setupVirtualizerMock();
 describe('NudgingSection (outgoing)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    useAllComponentsV2Mock.mockReturnValue([
+      componentsNamed(['app1', 'app2', 'app3', 'app4']),
+      true,
+      undefined,
+    ]);
   });
 
   it('renders a row per outgoing nudge, defaulting an omitted mode to immediate', () => {
@@ -127,11 +155,56 @@ describe('NudgingSection (outgoing)', () => {
     expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
   });
+
+  it('shows Active when both ends exist in the loaded component list', () => {
+    useNudgeConfigMock.mockReturnValue([mockNudgeConfig, true, undefined]);
+    renderWithQueryClientAndRouter(<NudgingSection component={component} direction="outgoing" />);
+
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.getByTestId('nudging-status-check-icon')).toBeInTheDocument();
+    expect(screen.queryByTestId('nudging-status-warning-icon')).not.toBeInTheDocument();
+  });
+
+  it('shows Stale with a tooltip on the warning icon when the target is missing from the list', () => {
+    useNudgeConfigMock.mockReturnValue([mockNudgeConfig, true, undefined]);
+    useAllComponentsV2Mock.mockReturnValue([componentsNamed(['app1']), true, undefined]);
+    renderWithQueryClientAndRouter(<NudgingSection component={component} direction="outgoing" />);
+
+    expect(screen.getByText('Stale')).toBeInTheDocument();
+    expect(screen.getByTestId('nudging-status-warning-icon')).toBeInTheDocument();
+    expect(screen.getByLabelText('app2 is a stale reference')).toBeInTheDocument();
+  });
+
+  it('shows Active from the loaded list even when the status message lists the target as missing', () => {
+    useNudgeConfigMock.mockReturnValue([nudgeConfigWithStaleStatus(), true, undefined]);
+    useAllComponentsV2Mock.mockReturnValue([
+      componentsNamed(['app1', 'app2', 'app3', 'app4']),
+      true,
+      undefined,
+    ]);
+    renderWithQueryClientAndRouter(<NudgingSection component={component} direction="outgoing" />);
+
+    expect(screen.getByText('Active')).toBeInTheDocument();
+  });
+
+  it('shows Stale from the status message when the component list has not loaded', () => {
+    useNudgeConfigMock.mockReturnValue([nudgeConfigWithStaleStatus(), true, undefined]);
+    useAllComponentsV2Mock.mockReturnValue([[], false, undefined]);
+    renderWithQueryClientAndRouter(<NudgingSection component={component} direction="outgoing" />);
+
+    expect(screen.getByText('Stale')).toBeInTheDocument();
+    expect(screen.getByLabelText('app2 is a stale reference')).toBeInTheDocument();
+  });
 });
 
 describe('NudgingSection (incoming)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    useAllComponentsV2Mock.mockReturnValue([
+      componentsNamed(['app1', 'app2', 'app3', 'app4']),
+      true,
+      undefined,
+    ]);
   });
 
   it('renders a row per incoming nudge', () => {
