@@ -6,12 +6,13 @@ import { taskRunStatus } from '~/utils/pipeline-utils';
 import { useTRTaskRunLog } from '../../../../hooks/useTektonResults';
 import { HttpError } from '../../../../k8s/error';
 import { TaskRunKind } from '../../../../types';
+import type { DownloadAllLogsCallback } from './logs-utils';
 import LogViewer from './LogViewer';
 
 type TektonTaskRunLogProps = {
   taskRun: TaskRunKind | null;
   downloadAllLabel?: string;
-  onDownloadAll?: () => Promise<Error>;
+  onDownloadAll?: DownloadAllLogsCallback;
 };
 
 export const TektonTaskRunLog: React.FC<React.PropsWithChildren<TektonTaskRunLogProps>> = ({
