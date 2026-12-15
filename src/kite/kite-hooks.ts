@@ -9,6 +9,7 @@ import {
   IssueState,
   IssueType,
 } from '~/kite/issue-type';
+import { useIsKiteServiceEnabled } from './conditional-checks';
 import { createGetIssueQueryOptions, createInfiniteIssueQueryOptions } from './kite-query';
 
 export type IssuesBySeverity = {
@@ -29,11 +30,22 @@ export const useIssues = (
   issueQuery: IssueQuery,
   options?: Partial<Omit<UseQueryOptions<IssueResponse>, 'queryKey' | 'queryFn'>>,
 ) => {
-  return useQuery(createGetIssueQueryOptions(issueQuery, options));
+  const { isKiteServiceEnabled } = useIsKiteServiceEnabled();
+  return useQuery(
+    createGetIssueQueryOptions(issueQuery, {
+      ...options,
+      enabled: isKiteServiceEnabled && (options?.enabled ?? true),
+    }),
+  );
 };
 
 export const useInfiniteIssues = (issueQuery: IssueQuery) => {
-  return useInfiniteQuery(createInfiniteIssueQueryOptions(issueQuery));
+  const { isKiteServiceEnabled } = useIsKiteServiceEnabled();
+  return useInfiniteQuery(
+    createInfiniteIssueQueryOptions(issueQuery, {
+      enabled: isKiteServiceEnabled,
+    }),
+  );
 };
 
 export const useIssueCountsBySeverity = (namespace: string): IssueCounts => {

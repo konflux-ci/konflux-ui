@@ -1,5 +1,16 @@
+import { evaluateConditions } from '../conditions';
 import { FlagKey } from '../flags';
 import { parseUrlForFeatureFlags, FeatureFlagsStore } from '../store';
+
+jest.mock('../conditions', () => {
+  const actual = jest.requireActual('../conditions');
+  return {
+    ...actual,
+    evaluateConditions: jest.fn(),
+  };
+});
+
+const mockEvaluateConditions = evaluateConditions as jest.MockedFunction<typeof evaluateConditions>;
 
 describe('parseUrl()', () => {
   it('returns an empty object when no feature-flag params are present', () => {
@@ -46,6 +57,7 @@ describe('FeatureFlagsStore', () => {
     localStorage.clear();
     history.replaceState(null, '', '/');
     FeatureFlagsStore.refresh();
+    mockEvaluateConditions.mockReset();
   });
 
   it('should initialize state with default values from FLAGS', () => {
@@ -116,6 +128,20 @@ describe('FeatureFlagsStore', () => {
 
     FeatureFlagsStore.set('featureA' as FlagKey, false);
     expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('should notify subscribers when only conditions change', async () => {
+    mockEvaluateConditions.mockResolvedValue({
+      isKiteServiceEnabled: true,
+    });
+
+    const callback = jest.fn();
+    FeatureFlagsStore.subscribe(callback);
+
+    await FeatureFlagsStore.ensureConditions(['isKiteServiceEnabled']);
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(FeatureFlagsStore.conditions.isKiteServiceEnabled).toBe(true);
   });
 
   it('should handle invalid localStorage data gracefully', () => {

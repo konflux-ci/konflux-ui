@@ -39,7 +39,6 @@ export const createConditionsHook = (
   keys: ConditionKey[],
 ): (() => Record<(typeof keys)[number], boolean>) => {
   return () => {
-
     React.useEffect(() => {
       void FeatureFlagsStore.ensureConditions(keys);
     }, []);
