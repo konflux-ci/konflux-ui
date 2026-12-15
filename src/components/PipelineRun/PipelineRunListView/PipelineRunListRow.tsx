@@ -6,12 +6,7 @@ import { ExclamationTriangleIcon } from '@patternfly/react-icons/dist/esm/icons/
 import PipelineRunStatus from '~/components/PipelineRunsPage/PipelineRunStatus';
 import { TriggerColumnData } from '~/components/trigger-column-data/trigger-column-data';
 import { PipelineRunColumnKeys } from '~/consts/pipeline';
-import {
-  PipelineRunLabel,
-  PipelineRunType,
-  runStatus,
-  UNFINISHED_PLR_STATUSES,
-} from '~/consts/pipelinerun';
+import { PipelineRunLabel, PipelineRunType, UNFINISHED_PLR_STATUSES } from '~/consts/pipelinerun';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useKarchScanResults } from '~/hooks/useScanResults';
 import {
@@ -30,6 +25,7 @@ import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
 import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
+import { isPreStartPipelineRunStatus } from '~/utils/plr-status-config';
 import { ScanResults } from '~/utils/scan/scan-utils';
 import { usePipelinerunActionsLazy } from './pipelinerun-actions';
 import { pipelineRunTableColumnClasses, getDynamicColumnClasses } from './PipelineRunListHeader';
@@ -165,8 +161,6 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
     customData,
   );
 
-  // The status cell derives Queued from the registry. Queued is in UNFINISHED_PLR_STATUSES,
-  // so this check keeps queued runs unfinished: no attestation icon and a '-' duration.
   const status = pipelineRunStatus(obj);
   const isFinished = !UNFINISHED_PLR_STATUSES.includes(status);
   const [actions, onOpen] = usePipelinerunActionsLazy(obj);
@@ -220,7 +214,9 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
         </TableData>
       ) : null}
       <TableData className={pipelineRunTableColumnClasses.duration}>
-        {status !== runStatus.Pending ? (
+        {isPreStartPipelineRunStatus(status) ? (
+          '-'
+        ) : (
           <Duration
             startTime={
               typeof obj.status?.startTime === 'string' ? obj.status?.startTime : undefined
@@ -231,8 +227,6 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
                 : undefined
             }
           />
-        ) : (
-          '-'
         )}
       </TableData>
       <TableData data-test="status" className={pipelineRunTableColumnClasses.status}>
@@ -355,8 +349,6 @@ const DynamicPipelineRunListRow: React.FC<
     customData,
   );
 
-  // The status cell derives Queued from the registry. Queued is in UNFINISHED_PLR_STATUSES,
-  // so this check keeps queued runs unfinished: no attestation icon and a '-' duration.
   const status = pipelineRunStatus(obj);
   const isFinished = !UNFINISHED_PLR_STATUSES.includes(status);
   const [actions, onOpen] = usePipelinerunActionsLazy(obj);
@@ -412,7 +404,9 @@ const DynamicPipelineRunListRow: React.FC<
       )}
       {visibleColumns.has('duration') && (
         <TableData className={dynamicClasses.duration}>
-          {status !== runStatus.Pending ? (
+          {isPreStartPipelineRunStatus(status) ? (
+            '-'
+          ) : (
             <Duration
               startTime={
                 typeof obj.status?.startTime === 'string' ? obj.status?.startTime : undefined
@@ -423,8 +417,6 @@ const DynamicPipelineRunListRow: React.FC<
                   : undefined
               }
             />
-          ) : (
-            '-'
           )}
         </TableData>
       )}

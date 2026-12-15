@@ -349,6 +349,7 @@ describe('Pipeline run Row', () => {
     });
 
     it('shows - for the duration of a queued run', () => {
+      mockUseCurrentTime.mockClear();
       const row = renderWithQueryClient(
         <PipelineRunListRowWithColumns
           obj={queuedPlr}
@@ -358,6 +359,7 @@ describe('Pipeline run Row', () => {
       );
 
       expect(row.getByText('-')).toBeInTheDocument();
+      expect(mockUseCurrentTime).not.toHaveBeenCalled();
     });
   });
 });

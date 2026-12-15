@@ -1,6 +1,6 @@
 import { PipelineRunKind } from '~/types';
-import { PLRStatus } from '~/utils/plr-status-config';
 import { getPipelineRunMetadata, type MetadataStyle } from '~/utils/pipelinerun-metadata';
+import { PLRStatus } from '~/utils/plr-status-config';
 import { textMatch } from '~/utils/text-filter-utils';
 
 export type PipelineRunsFilterState = {
