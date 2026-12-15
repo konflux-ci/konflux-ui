@@ -6,14 +6,16 @@ type ComponentActionsCellProps = {
   component?: ComponentKind;
   version?: string;
   label?: string;
+  showRequestConfigPrAction?: boolean;
 };
 
 const ComponentActionsCell: React.FC<ComponentActionsCellProps> = ({
   component,
   version,
   label,
+  showRequestConfigPrAction,
 }) => {
-  const actions = useComponentV2Actions(component, version);
+  const actions = useComponentV2Actions(component, version, showRequestConfigPrAction);
   return (
     <ActionMenu
       actions={actions}

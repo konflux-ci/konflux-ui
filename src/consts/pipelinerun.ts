@@ -49,6 +49,13 @@ export enum PipelineRunLabel {
   MINTMAKER_COMPONENT_LABEL = 'mintmaker.appstudio.redhat.com/component',
   MINTMAKER_NAMESPACE_LABEL = 'mintmaker.appstudio.redhat.com/namespace',
   MINTMAKER_APPLICATION_LABEL = 'mintmaker.appstudio.redhat.com/application',
+
+  // TODO: this will likely be removed in the future as part of the migration to the new labels,
+  // which will be done as part of this epic ticket: https://redhat.atlassian.net/browse/KFLUXUI-1935
+  //
+  V2_COMPONENT = 'build.konflux-ci.dev/component',
+  V2_COMPONENT_VERSION = 'build.konflux-ci.dev/version',
+  V2_PIPELINE_TYPE = 'pipelines.konflux-ci.dev/type',
 }
 
 export enum PipelineRunType {

@@ -427,10 +427,24 @@ spec:
           exit 0
         fi
 
+        # Coverport rejects Istanbul's empty if-without-else branch locations
+        # ({"start": {}, "end": {}} → line 0). Write a sanitized copy to /tmp —
+        # /artifacts/.nyc_output is often not writable by this step's user.
+        COVERPORT_COVERAGE_DIR="${COVERAGE_DIR}"
+        COVERAGE_FILE="${COVERAGE_DIR}/out.json"
+        if grep -q '"start": {}' "${COVERAGE_FILE}"; then
+          COVERPORT_COVERAGE_DIR="$(mktemp -d /tmp/nyc-sanitized.XXXXXX)"
+          echo "Normalizing empty Istanbul branch locations into ${COVERPORT_COVERAGE_DIR}/out.json"
+          sed \
+            -e 's/"start": {}/"start": {"line": 1, "column": 0}/g' \
+            -e 's/"end": {}/"end": {"line": 1, "column": 0}/g' \
+            "${COVERAGE_FILE}" > "${COVERPORT_COVERAGE_DIR}/out.json"
+        fi
+
         mkdir -p /artifacts/coverport-output
         set +e
         "${COVERPORT_BIN}" process \
-          --coverage-dir="${COVERAGE_DIR}" \
+          --coverage-dir="${COVERPORT_COVERAGE_DIR}" \
           --format=nyc \
           --repo-url="${REPO_URL}" \
           --commit-sha="${COMMIT_SHA}" \

@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { Flex } from '@patternfly/react-core';
 import { COMPONENT_DETAILS_V2_PATH, COMPONENT_VERSIONS_PATH } from '@routes/paths';
 import ComponentActionsCell from '~/components/Components/ComponentActionsCell';
+import VersionOnboardingStatusLegend from '~/components/Components/VersionOnboarding/VersionOnboardingStatusLegend';
+import VersionsOnboardingSummaryCell from '~/components/Components/VersionOnboarding/VersionsOnboardingSummaryCell';
 import GitRepoLink from '~/components/GitLink/GitRepoLink';
 import LatestPushBuildSection from '~/components/LatestBuild/LatestPushBuildSection';
 import { defineFilters } from '~/shared/components/Filter';
@@ -74,10 +76,21 @@ export const componentsTableColumns: ColumnDefinition<ComponentKind>[] = [
     },
   },
   {
+    id: 'version-onboarding',
+    header: (
+      <>
+        Version onboarding <VersionOnboardingStatusLegend />
+      </>
+    ),
+    sortable: false,
+    size: 4,
+    cell: (info) => <VersionsOnboardingSummaryCell component={info.row.original} />,
+  },
+  {
     id: 'latest-build',
     header: 'Latest build',
     sortable: false,
-    size: 4,
+    size: 3,
     cell: (info) => <LatestPushBuildSection componentName={info.row.original.metadata.name} />,
   },
   // TODO: add build logs modal

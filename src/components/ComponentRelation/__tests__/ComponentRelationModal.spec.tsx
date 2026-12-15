@@ -4,10 +4,7 @@ import {
   componentCRMocks,
   sortedGroupedComponentsMocks,
 } from '../../Components/__data__/mock-data';
-import {
-  ComponentRelationModal,
-  createComponentRelationModal,
-} from '../ComponentRelationModal';
+import { ComponentRelationModal, createComponentRelationModal } from '../ComponentRelationModal';
 import { ComponentRelationNudgeType, ComponentRelationValue } from '../type';
 import { useNudgeData } from '../useNudgeData';
 import { updateNudgeDependencies } from '../utils';
@@ -119,7 +116,7 @@ describe('ComponentRelationModal', () => {
     expect(screen.queryByText('a')).not.toBeInTheDocument();
   });
 
-  it('should show cancelation modal when clicked on cancel', () => {
+  it('should show cancelation modal when clicked on cancel', async () => {
     let isOpen = true;
     const onClose = () => {
       isOpen = false;
@@ -136,7 +133,9 @@ describe('ComponentRelationModal', () => {
     expect(screen.queryByText('Your changes will be lost!')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Close anyway'));
     rerender(<ComponentRelationModal modalProps={{ isOpen, onClose }} application="apps" />);
-    expect(screen.queryByText('Your changes will be lost!')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('Your changes will be lost!')).not.toBeInTheDocument(),
+    );
   });
 
   it('should render new relationship on clicking `add another component relationship`', () => {

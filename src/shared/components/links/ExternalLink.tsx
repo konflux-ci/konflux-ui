@@ -9,6 +9,7 @@ import './ExternalLink.scss';
 type ExternalLinkProps = {
   href: string;
   text?: React.ReactNode;
+  ariaLabel?: string;
   additionalClassName?: string;
   dataTestID?: string;
   stopPropagation?: boolean;
@@ -26,6 +27,7 @@ const ExternalLink: React.FC<React.PropsWithChildren<ExternalLinkProps>> = ({
   children,
   href,
   text,
+  ariaLabel,
   additionalClassName = '',
   dataTestID,
   stopPropagation,
@@ -44,6 +46,7 @@ const ExternalLink: React.FC<React.PropsWithChildren<ExternalLinkProps>> = ({
     href={href}
     target="_blank"
     rel="noopener noreferrer"
+    aria-label={ariaLabel}
     data-test={dataTestID}
     isInline={isInline}
     variant={variant}

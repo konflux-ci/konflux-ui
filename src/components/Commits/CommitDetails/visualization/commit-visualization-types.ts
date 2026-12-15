@@ -20,7 +20,12 @@ export enum CommitWorkflowNodeType {
 export type CommitWorkflowNodeModelData = {
   workflowType: CommitWorkflowNodeType;
   status?: runStatus;
-  application: string;
+  /** legacy application context — populated by useCommitWorkflowData */
+  application?: string;
+  /** new component model context — populated by useComponentCommitWorkflowData */
+  componentName?: string;
+  /** the scenario's own component group — for group-scoped links */
+  groupName?: string;
   resource?: K8sResourceCommon | Commit;
 };
 

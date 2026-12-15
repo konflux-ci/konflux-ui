@@ -1,0 +1,44 @@
+name: 'Periodic job: Update external assets'
+
+# Scheduled maintenance that refreshes forks, templates, and similar CI dependencies.
+# Add new update steps to the periodic-update job below.
+#
+# Can be triggered manually with a specific branch.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref
+        required: true
+        default: main
+
+  # Every Sunday at 1:00 AM UTC (same window as periodic-cleanup)
+  schedule:
+    - cron: '0 1 * * 0'
+
+jobs:
+  periodic-update:
+    runs-on: ubuntu-latest
+    env:
+      JOB_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PERIODIC_JOBS_SLACK_WEBHOOK_URL: ${{ secrets.PERIODIC_JOBS_SLACK_WEBHOOK_URL }}
+      GH_TOKEN: ${{ secrets.HAC_TEST_GH_TOKEN }}
+      JOB_TYPE: 'periodic-update'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.ref }}
+
+      - name: Sync hac-test/testrepo with konflux-ci/testrepo
+        id: testrepo-sync
+        run: bash ./scripts/sync_testrepo_fork.sh
+
+      - name: Report job result to Slack
+        if: ${{ always() }}
+        run: |
+          if [[ "${{ steps.testrepo-sync.outcome }}" == 'success' ]]; then
+            ./pr_check.sh send-report success
+          else
+            ./pr_check.sh send-report failure
+          fi

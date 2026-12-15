@@ -295,6 +295,11 @@ export const taskRunStatus = (taskRun: TaskRunKind): runStatus => {
   return status === runStatus.Succeeded ? taskResultsStatus(results) : status;
 };
 
+/**
+ * @deprecated use `PLRStatus.registry.deriveStatus` from `~/utils/plr-status-config`
+ * instead — the registry replicates this evaluation order and adds the
+ * queued/skipped/stopping statuses.
+ */
 export const pipelineRunStatus = (pipelineRun: PipelineRunKind): runStatus =>
   conditionsRunStatus(pipelineRun?.status?.conditions, pipelineRun?.spec?.status);
 

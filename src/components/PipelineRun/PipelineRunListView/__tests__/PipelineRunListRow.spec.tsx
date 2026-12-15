@@ -137,6 +137,38 @@ describe('Pipeline run Row', () => {
     });
   });
 
+  it('should render the legacy component name and link for a dual-keyed run', () => {
+    const succeededPlr = testPipelineRuns[DataState.SUCCEEDED];
+    const dualKeyedPlr = {
+      ...succeededPlr,
+      metadata: {
+        ...succeededPlr?.metadata,
+        labels: {
+          ...succeededPlr?.metadata?.labels,
+          'build.konflux-ci.dev/component': 'konflux-component',
+        },
+      },
+    };
+    const plrName = succeededPlr?.metadata?.name;
+
+    const row = renderWithQueryClient(
+      <PipelineRunListRowWithColumns
+        obj={dualKeyedPlr}
+        customData={{
+          fetchedPipelineRuns: [plrName],
+          vulnerabilities: [{ [plrName]: {} }] as any,
+        }}
+        columns={['component']}
+        visibleColumns={new Set<PipelineRunColumnKeys>(['component'])}
+      />,
+    );
+
+    const componentLink = row.getByText('devfile-sample-node');
+    expect(componentLink).toBeDefined();
+    expect(row.queryByText('konflux-component')).toBeNull();
+    expect(componentLink.closest('a')?.getAttribute('href')).toContain('devfile-sample-node');
+  });
+
   it('should show no attestation when pipeline run is running', () => {
     const runningPlr = testPipelineRuns[DataState.RUNNING];
     const plrName = runningPlr.metadata.name;

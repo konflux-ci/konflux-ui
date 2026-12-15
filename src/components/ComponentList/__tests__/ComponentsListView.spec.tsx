@@ -25,6 +25,10 @@ jest.mock('~/hooks/useComponentsV2', () => ({
   useAllComponentsV2: jest.fn(),
 }));
 
+jest.mock('~/shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: jest.fn() }),
+}));
+
 jest.mock('~/components/GitLink/GitRepoLink', () => ({
   __esModule: true,
   default: ({ url, revision }: { url: string; revision?: string }) => (
@@ -133,6 +137,10 @@ describe('ComponentsListView', () => {
     expect(versionLinks[0]).toHaveTextContent('1');
     expect(versionLinks[0]).toHaveAttribute('href', '/ns/test-ns/components/frontend/versions');
     expect(versionLinks[1]).toHaveTextContent('2');
+
+    const onboardingLinks = screen.getAllByTestId('version-onboarding-summary');
+    expect(onboardingLinks[0]).toHaveTextContent('0/1 onboarded');
+    expect(onboardingLinks[1]).toHaveTextContent('0/2 onboarded');
 
     const repositoryLinks = screen.getAllByTestId('git-repo-link');
     expect(repositoryLinks[0]).toHaveTextContent('https://github.com/example/frontend (main)');

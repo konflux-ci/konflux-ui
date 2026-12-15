@@ -14,6 +14,16 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotHeader', () => ({
       Close
     </button>
   ),
+  ChatbotHeaderMenu: React.forwardRef<
+    HTMLButtonElement,
+    { onMenuToggle: () => void; 'aria-expanded'?: boolean }
+  >(function MockChatbotHeaderMenu({ onMenuToggle, 'aria-expanded': ariaExpanded }, ref) {
+    return (
+      <button type="button" ref={ref} aria-expanded={ariaExpanded} onClick={onMenuToggle}>
+        History
+      </button>
+    );
+  }),
 }));
 
 jest.mock('~/assets/konflux-logo.svg', () => ({
@@ -24,14 +34,40 @@ jest.mock('~/assets/konflux-logo.svg', () => ({
 }));
 
 describe('AIChatHeader', () => {
-  it('renders Konflux branding and closes on request', async () => {
+  it('renders branding, history toggle, and closes on request', async () => {
     const user = userEvent.setup();
     const onClose = jest.fn();
+    const onToggleDrawer = jest.fn();
 
-    render(<AIChatHeader onClose={onClose} />);
+    render(
+      <AIChatHeader
+        isDrawerOpen
+        isHistoryEnabled
+        onClose={onClose}
+        onToggleDrawer={onToggleDrawer}
+      />,
+    );
 
     expect(screen.getByLabelText('Konflux')).toBeInTheDocument();
+    const historyButton = screen.getByRole('button', { name: 'History' });
+    expect(historyButton).toHaveAttribute('aria-expanded', 'true');
+    await user.click(historyButton);
+    expect(onToggleDrawer).toHaveBeenCalledTimes(1);
+
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the history toggle until initialization succeeds', () => {
+    render(
+      <AIChatHeader
+        isDrawerOpen={false}
+        isHistoryEnabled={false}
+        onClose={jest.fn()}
+        onToggleDrawer={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
   });
 });

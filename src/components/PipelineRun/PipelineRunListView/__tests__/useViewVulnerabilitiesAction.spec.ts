@@ -60,6 +60,53 @@ describe('useViewVulnerabilitiesAction', () => {
     ]);
   });
 
+  it('returns the action for a completed konflux build', () => {
+    // the run carries only konflux keys — the type gate must infer the style
+    const pipelineRun = createPipelineRun({
+      metadata: {
+        name: 'pipeline-run-1',
+        namespace: 'test-ns',
+        labels: {
+          'pipelines.konflux-ci.dev/type': PipelineRunType.BUILD,
+          'build.konflux-ci.dev/component': 'my-component',
+          [PipelineRunLabel.COMPONENT_GROUP]: 'test-group',
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useViewVulnerabilitiesAction(pipelineRun));
+
+    expect(result.current).toEqual([
+      expect.objectContaining({
+        id: 'view-vulnerabilities',
+        label: 'View vulnerabilities',
+      }),
+    ]);
+  });
+
+  it('returns the action for a partially-keyed run whose type is only in the legacy label', () => {
+    const pipelineRun = createPipelineRun({
+      metadata: {
+        name: 'pipeline-run-1',
+        namespace: 'test-ns',
+        labels: {
+          'build.konflux-ci.dev/component': 'my-component',
+          [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD,
+          [PipelineRunLabel.COMPONENT_GROUP]: 'test-group',
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useViewVulnerabilitiesAction(pipelineRun));
+
+    expect(result.current).toEqual([
+      expect.objectContaining({
+        id: 'view-vulnerabilities',
+        label: 'View vulnerabilities',
+      }),
+    ]);
+  });
+
   it('does not return the action for an in-progress build', () => {
     const pipelineRun = createPipelineRun({
       status: {

@@ -17,13 +17,17 @@ jest.mock('~/hooks/useComponentsV2', () => ({
   useComponentV2: jest.fn(),
 }));
 
+jest.mock('~/shared/components/toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: jest.fn() }),
+}));
+
 jest.mock('../../../../feature-flags/hooks', () => {
   const useIsOnFeatureFlagMock = jest.fn();
   const useFeatureFlagsMock = jest.fn();
   return {
     useIsOnFeatureFlag: useIsOnFeatureFlagMock,
     useFeatureFlags: useFeatureFlagsMock,
-    createConditionsHook: jest.fn(() => jest.fn()),
+    createConditionsHook: jest.fn(() => jest.fn(() => ({}))),
     IfFeature: ({
       flag,
       children,

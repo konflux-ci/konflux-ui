@@ -38,7 +38,8 @@ Find the supported variables in the table below:
 | `LOCAL_CLUSTER`      | Use the local backend's namespace defaults; selects Dex form login unless LOGIN_PROVIDER is set  | No                                | false                                                                                      |
 | `LOGIN_PROVIDER`     | Use `openshift` for a deployed OpenShift login form                                              | No                                | ''                                                                                         |
 | `REMOVE_APP_ON_FAIL` | Clean up applications from the cluster even if tests fail                                        | No                                | false                                                                                      |
-| `GH_TOKEN`           | GitHub token for network requests                                                                | Yes                               | ''                                                                                         |
+| `GH_TOKEN`           | GitHub token for network requests; also used to resolve the commit author username when unset    | Yes                               | ''                                                                                         |
+| `GH_USERNAME`        | Commit author username shown in the UI; if unset, resolved from `GH_TOKEN` via GitHub `/user`    | No                                | derived from `GH_TOKEN`                                                                    |
 | `GH_REPO_OWNER`      | GitHub username where testing repo will be pushed. GH_TOKEN must have rights there.              | Yes                               | `redhat-hac-qe`                                                                            |
 
 Set `HAC_NAMESPACE` to a real namespace the signed-in account can access. The namespace fallback appends `-tenant` to the lowercased username; an email identity such as `user@example.com` would produce an invalid Kubernetes namespace. With `LOCAL_CLUSTER=true` and no `HAC_NAMESPACE` override, the default remains `default-tenant`.
@@ -212,7 +213,7 @@ Periodics run on a schedule (`workflow_dispatch` is also supported) and report r
 | [`periodic-job-stage.yaml`](../.github/workflows/periodic-job-stage.yaml)                   | Daily `0 0 * * *` | Hits staging UI (`JOB_TYPE=periodic-stage`, no Kind deploy), runs the default suite, posts Slack                       |
 | [`periodic-job-stage-features.yaml`](../.github/workflows/periodic-job-stage-features.yaml) | Manual only       | Staging feature-flag suite (`SUITE=features`)                                                                          |
 
-Related maintenance workflows (not the Cypress suite itself): [`periodic-cleanup.yaml`](../.github/workflows/periodic-cleanup.yaml) (weekly GH/Quay cleanup) and [`periodic-watch-changes.yaml`](../.github/workflows/periodic-watch-changes.yaml) (daily Slack alert when Kind-deploy related files change on `main`).
+Related maintenance workflows (not the Cypress suite itself): [`periodic-cleanup.yaml`](../.github/workflows/periodic-cleanup.yaml) (weekly GH/Quay cleanup), [`periodic-update.yaml`](../.github/workflows/periodic-update.yaml) (weekly merge of [konflux-ci/testrepo](https://github.com/konflux-ci/testrepo) into the [hac-test/testrepo](https://github.com/hac-test/testrepo) E2E template fork via `scripts/sync_testrepo_fork.sh`), and [`periodic-watch-changes.yaml`](../.github/workflows/periodic-watch-changes.yaml) (daily Slack alert when Kind-deploy related files change on `main`).
 
 ### Konflux integration pipeline
 

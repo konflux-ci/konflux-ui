@@ -14,9 +14,10 @@ import {
   runStatus,
   UNFINISHED_PLR_STATUSES,
 } from '~/consts/pipelinerun';
+import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { usePipelineRunTestOutputResult } from '~/hooks/usePipelineRunTestOutputResult';
-import { useKarchScanResults } from '~/hooks/useScanResults';
-import { COMPONENT_DETAILS_PATH } from '~/routes/paths';
+import { useKarchScanResults, useScanResults } from '~/hooks/useScanResults';
+import { COMPONENT_DETAILS_PATH, COMPONENT_DETAILS_V2_PATH } from '~/routes/paths';
 import ActionMenu from '~/shared/components/action-menu/ActionMenu';
 import { Duration } from '~/shared/components/duration';
 import { ColumnDefinition } from '~/shared/components/TableV2';
@@ -26,6 +27,7 @@ import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata, type MetadataStyle } from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 import PipelineRunStatusCell from './PipelineRunStatus';
 
@@ -53,27 +55,49 @@ const PipelineRunAttestation: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => 
   );
 };
 
-const shouldShowScanResults = (plr: PipelineRunKind): boolean =>
-  plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD &&
+const shouldShowScanResults = (plr: PipelineRunKind, style?: MetadataStyle): boolean =>
+  getPipelineRunMetadata(plr, 'pipelineType', style) === PipelineRunType.BUILD &&
   !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(plr)) &&
   plr.status?.completionTime !== undefined;
 
-const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => {
-  const showScan = shouldShowScanResults(plr);
-  const [scanResults, scanLoaded, scanError] = useKarchScanResults(
-    showScan ? (plr.metadata?.name ?? '') : '',
-  );
-
+const ScanResultsStatus: React.FC<{ scan: ReturnType<typeof useKarchScanResults> }> = ({
+  scan: [scanResults, scanLoaded, scanError],
+}) => {
   if (scanError) {
     return <>N/A</>;
   }
-  if (!showScan || (scanLoaded && !scanResults)) {
+  if (scanLoaded && !scanResults) {
     return <>-</>;
   }
   if (scanLoaded) {
     return <ScanStatus scanResults={scanResults} />;
   }
   return <Skeleton />;
+};
+
+const KubearchiveScanResults: React.FC<{ pipelineRunName: string }> = ({ pipelineRunName }) => (
+  <ScanResultsStatus scan={useKarchScanResults(pipelineRunName)} />
+);
+
+const TektonResultsScanResults: React.FC<{ pipelineRunName: string }> = ({ pipelineRunName }) => (
+  <ScanResultsStatus scan={useScanResults(pipelineRunName)} />
+);
+
+const VulnerabilitiesCell: React.FC<{ plr: PipelineRunKind; style?: MetadataStyle }> = ({
+  plr,
+  style,
+}) => {
+  const kubearchiveEnabled = useIsOnFeatureFlag('taskruns-kubearchive');
+  const pipelineRunName = plr.metadata?.name ?? '';
+
+  if (!shouldShowScanResults(plr, style) || !pipelineRunName) {
+    return <>-</>;
+  }
+  return kubearchiveEnabled ? (
+    <KubearchiveScanResults pipelineRunName={pipelineRunName} />
+  ) : (
+    <TektonResultsScanResults pipelineRunName={pipelineRunName} />
+  );
 };
 
 const TestOutputCell: React.FC<{ plr: PipelineRunKind; namespace: string }> = ({
@@ -137,7 +161,15 @@ export const plrVulnerabilitiesColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'vulnerabilities',
   header: 'Vulnerabilities',
   visibleFrom: 'xl',
-  cell: (info) => <VulnerabilitiesCell plr={info.row.original} />,
+  cell: (info) => {
+    const style = info.table.options.meta?.pipelineRunMetadataStyle;
+    return (
+      <VulnerabilitiesCell
+        plr={info.row.original}
+        style={style === 'konflux' ? 'konflux' : 'legacy'}
+      />
+    );
+  },
 };
 
 export const plrDurationColumn: ColumnDefinition<PipelineRunKind> = {
@@ -182,24 +214,37 @@ export const plrTestOutputColumn: ColumnDefinition<PipelineRunKind> = {
   },
 };
 
+/**
+ * Legacy-scoped: reads the legacy bindings, matching the legacy views'
+ * display default. Sorting and display share this accessorFn via getValue().
+ */
 export const plrTypeColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'type',
   header: 'Type',
-  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'pipelineType', 'legacy') ?? '',
   sortable: true,
   visibleFrom: 'xl',
-  cell: (info) => <>{capitalize(info.getValue() as string) || '-'}</>,
+  cell: (info) => {
+    const runType = info.getValue() as string;
+    return <>{capitalize(runType) || '-'}</>;
+  },
+};
+
+/** Konflux-scoped twin of {@link plrTypeColumn} — same column, konflux reads. */
+export const konfluxPlrTypeColumn: ColumnDefinition<PipelineRunKind> = {
+  ...plrTypeColumn,
+  accessorFn: (row) => getPipelineRunMetadata(row, 'pipelineType', 'konflux') ?? '',
 };
 
 export const plrComponentColumn: ColumnDefinition<PipelineRunKind> = {
   id: 'component',
   header: 'Component',
-  accessorFn: (row) => row.metadata?.labels?.[PipelineRunLabel.COMPONENT] ?? '',
+  accessorFn: (row) => getPipelineRunMetadata(row, 'component', 'legacy') ?? '',
   sortable: true,
   visibleFrom: 'xl',
   cell: (info) => {
     const plr = info.row.original;
-    const componentName = plr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+    const componentName = info.getValue() as string;
     const applicationName = plr.metadata?.labels?.[PipelineRunLabel.APPLICATION];
     const namespace = plr.metadata?.namespace ?? '';
     if (!componentName) {
@@ -213,6 +258,30 @@ export const plrComponentColumn: ColumnDefinition<PipelineRunKind> = {
         to={COMPONENT_DETAILS_PATH.createPath({
           workspaceName: namespace,
           applicationName,
+          componentName,
+        })}
+      >
+        {componentName}
+      </Link>
+    );
+  },
+};
+
+/** Konflux-scoped twin of {@link plrComponentColumn} — same column, konflux reads. */
+export const konfluxPlrComponentColumn: ColumnDefinition<PipelineRunKind> = {
+  ...plrComponentColumn,
+  accessorFn: (row) => getPipelineRunMetadata(row, 'component', 'konflux') ?? '',
+  cell: (info) => {
+    const plr = info.row.original;
+    const componentName = info.getValue() as string;
+    const namespace = plr.metadata?.namespace ?? '';
+    if (!componentName) {
+      return <>-</>;
+    }
+    return (
+      <Link
+        to={COMPONENT_DETAILS_V2_PATH.createPath({
+          workspaceName: namespace,
           componentName,
         })}
       >
@@ -268,6 +337,20 @@ export const pipelineRunsColumns: ColumnDefinition<PipelineRunKind>[] = [
   plrTestOutputColumn,
   plrTypeColumn,
   plrComponentColumn,
+  plrTriggerReferenceColumn,
+  plrActionsColumn,
+];
+
+/** Same set, konflux-scoped: for tabs whose queries select konflux bindings. */
+export const konfluxPipelineRunsColumns: ColumnDefinition<PipelineRunKind>[] = [
+  plrNameColumn,
+  plrStartedColumn,
+  plrVulnerabilitiesColumn,
+  plrDurationColumn,
+  plrStatusColumn,
+  plrTestOutputColumn,
+  konfluxPlrTypeColumn,
+  konfluxPlrComponentColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 ];

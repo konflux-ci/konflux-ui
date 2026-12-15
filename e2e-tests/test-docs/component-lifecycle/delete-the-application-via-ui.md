@@ -35,5 +35,8 @@ test runs don't leak long-lived cloud resources.
   repository is deleted afterward as a final cleanup step.
 - **Key assertions:**
   - The application row is removed from the Application List table.
-- **Notes:** GitHub repo deletion is intentionally skipped when `hasTestFailed` is true, so
-  the repo remains available for debugging a failure elsewhere in the spec.
+- **Notes:**
+  - GitHub repo deletion is intentionally skipped when `hasTestFailed` is true, so the repo
+    remains available for debugging a failure elsewhere in the spec.
+  - Filtering waits for the debounced `name` query param before opening the kebab menu, so
+    a mid-delete table remount cannot abort the delete action.

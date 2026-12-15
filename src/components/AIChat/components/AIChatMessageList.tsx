@@ -23,7 +23,10 @@ type AIChatMessageListProps = {
  * Renders chat messages, welcome prompt, error alert, and auto-scrolls on updates.
  * Reads message/init/send state from AI providers — no props from the dock.
  */
-export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({ isInitializing, chatError }) => {
+export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
+  isInitializing,
+  chatError,
+}) => {
   const stateMessages = useMessages();
   const isInProgress = useInProgress();
 
@@ -62,7 +65,7 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({ isInitiali
         ) : null}
         {rehypePlugins
           ? messages.map((message, index) => (
-              <React.Fragment key={message.id}>
+              <React.Fragment key={`${message.role}-${message.id}`}>
                 <Message {...message} additionalRehypePlugins={rehypePlugins} />
                 {index === messages.length - 1 ? <div ref={scrollToBottomRef} /> : null}
               </React.Fragment>

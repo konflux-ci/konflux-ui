@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { COMPONENT_VERSION_DETAILS_PATH } from '@routes/paths';
 import ComponentActionsCell from '~/components/Components/ComponentActionsCell';
+import VersionOnboardingCell from '~/components/Components/VersionOnboarding/VersionOnboardingCell';
+import VersionOnboardingStatusLegend from '~/components/Components/VersionOnboarding/VersionOnboardingStatusLegend';
 import { ExternalLink } from '~/shared';
 import { defineFilters } from '~/shared/components/Filter';
 import { ColumnDefinition } from '~/shared/components/TableV2';
@@ -75,13 +77,28 @@ export const COMPONENT_VERSIONS_TABLE_COLUMNS: ColumnDefinition<ComponentSourceV
     id: 'pipeline',
     header: 'Pipeline',
     sortable: false,
-    size: 4,
+    size: 3,
     cell: (info) => {
       const item = info.row.original;
       const { defaultPipeline } = (info.table.options.meta as ComponentVersionMeta) ?? {};
       const pipelineName = getPipelineName(item['build-pipeline'], defaultPipeline);
 
       return pipelineName ?? '-';
+    },
+  },
+  {
+    id: 'version-onboarding',
+    header: (
+      <>
+        Version onboarding <VersionOnboardingStatusLegend />
+      </>
+    ),
+    size: 3,
+    sortable: false,
+    cell: (info) => {
+      const item = info.row.original;
+      const { component } = (info.table.options.meta as ComponentVersionMeta) ?? {};
+      return <VersionOnboardingCell component={component} version={item.name} />;
     },
   },
   {
@@ -99,6 +116,7 @@ export const COMPONENT_VERSIONS_TABLE_COLUMNS: ColumnDefinition<ComponentSourceV
           component={component}
           version={item.name}
           label={`Actions for ${item.name}`}
+          showRequestConfigPrAction
         />
       );
     },

@@ -4,6 +4,7 @@
  * Resource-agnostic — works with any string union and resource type.
  */
 
+import type { ReactNode } from 'react';
 import type { LabelProps } from '@patternfly/react-core';
 import { t_chart_color_green_100 as successColor } from '@patternfly/react-tokens/dist/js/t_chart_color_green_100';
 import { t_global_color_brand_100 as infoColor } from '@patternfly/react-tokens/dist/js/t_global_color_brand_100';
@@ -47,6 +48,10 @@ export type StatusEntryConfig<TStatus extends string, TResource, TContext = void
   color?: ColorEntry;
   tags?: string[];
   reason?: (obj: TResource, context: TContext) => string | undefined;
+  /** Custom icon rendered instead of the default topology StatusIcon when present. */
+  icon?: ReactNode;
+  /** Longer explanation of the status, e.g. for a legend or help popover. */
+  description?: string;
 };
 
 export type StatusRegistryInput<TStatus extends string, TResource, TContext = void> = {
@@ -115,6 +120,8 @@ export function createStatusRegistry<TStatus extends string, TResource, TContext
       getEntry: (status: TStatus) => entryRecord[status],
       getLabel: (status: TStatus) => entryRecord[status].label ?? String(status),
       getCategory: (status: TStatus) => entryRecord[status].category,
+      getIcon: (status: TStatus) => entryRecord[status].icon,
+      getDescription: (status: TStatus) => entryRecord[status].description,
       getWeight: (status: TStatus) => entryRecord[status].weight,
       getColor: (status: TStatus) => getEntryColor(status).hex,
       getColorName: (status: TStatus) => getEntryColor(status).name,

@@ -1,5 +1,10 @@
 import { Link, useParams } from 'react-router-dom';
-import { GROUP_RELEASE_DETAILS_PATH, COMPONENT_DETAILS_V2_PATH } from '@routes/paths';
+import {
+  GROUP_RELEASE_DETAILS_PATH,
+  COMPONENT_DETAILS_V2_PATH,
+  GROUP_SNAPSHOT_DETAILS_PATH,
+  NAMESPACE_PIPELINE_RUN_DETAILS_PATH,
+} from '@routes/paths';
 import { RouterParams } from '@routes/utils';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { Timestamp } from '~/shared';
@@ -34,6 +39,43 @@ const ReleaseNameLink = ({ release }: { release: ReleaseKind }) => {
       })}
     >
       {release.metadata.name}
+    </Link>
+  );
+};
+
+const SnapshotNameLink = ({ release }: { release: ReleaseKind }) => {
+  const { groupName } = useParams<RouterParams>();
+  if (!release.spec.snapshot || !release.metadata?.namespace || !groupName) return '-';
+  return (
+    <Link
+      to={GROUP_SNAPSHOT_DETAILS_PATH.createPath({
+        workspaceName: release.metadata?.namespace,
+        groupName,
+        snapshotName: release.spec.snapshot,
+      })}
+    >
+      {release.spec.snapshot}
+    </Link>
+  );
+};
+
+const PipelineRunNameLink = ({
+  release,
+  releasePipelineRunReferenceGetter,
+}: {
+  release: ReleaseKind;
+  releasePipelineRunReferenceGetter: (release: ReleaseKind) => string;
+}) => {
+  const [plrNamespace, plr] = getNamespaceAndPRName(releasePipelineRunReferenceGetter(release));
+  if (!plr || !plrNamespace) return '-';
+  return (
+    <Link
+      to={NAMESPACE_PIPELINE_RUN_DETAILS_PATH.createPath({
+        workspaceName: plrNamespace,
+        pipelineRunName: plr,
+      })}
+    >
+      {plr}
     </Link>
   );
 };
@@ -105,8 +147,10 @@ export const RELEASES_LIST_COLUMNS: ColumnDefinition<ReleaseKind>[] = [
     id: 'releaseSnapshot',
     header: 'Release Snapshot',
     accessorFn: (obj) => obj.spec.snapshot,
-    // TODO[KFLUXUI-1720]
-    cell: (info) => info.getValue() as string,
+    cell: (info) => {
+      const obj = info.row.original;
+      return <SnapshotNameLink release={obj} />;
+    },
   },
   {
     id: 'tenantCollectorPipelineRun',
@@ -115,11 +159,15 @@ export const RELEASES_LIST_COLUMNS: ColumnDefinition<ReleaseKind>[] = [
       const [tenantCollectorPrNamespace, tenantCollectorPipelineRun] = getNamespaceAndPRName(
         getTenantCollectorPipelineRunFromRelease(obj),
       );
-      if (!tenantCollectorPrNamespace || !tenantCollectorPipelineRun) return '-';
+      if (!tenantCollectorPrNamespace || !tenantCollectorPipelineRun) return;
       return tenantCollectorPipelineRun;
     },
-    // TODO[KFLUXUI-1721]
-    cell: (info) => info.getValue() as string,
+    cell: (info) => (
+      <PipelineRunNameLink
+        release={info.row.original}
+        releasePipelineRunReferenceGetter={getTenantCollectorPipelineRunFromRelease}
+      />
+    ),
   },
   {
     id: 'tenantPipelineRun',
@@ -128,11 +176,15 @@ export const RELEASES_LIST_COLUMNS: ColumnDefinition<ReleaseKind>[] = [
       const [tenantPrNamespace, tenantPipelineRun] = getNamespaceAndPRName(
         getTenantPipelineRunFromRelease(obj),
       );
-      if (!tenantPrNamespace || !tenantPipelineRun) return '-';
+      if (!tenantPrNamespace || !tenantPipelineRun) return;
       return tenantPipelineRun;
     },
-    // TODO[KFLUXUI-1721]
-    cell: (info) => info.getValue() as string,
+    cell: (info) => (
+      <PipelineRunNameLink
+        release={info.row.original}
+        releasePipelineRunReferenceGetter={getTenantPipelineRunFromRelease}
+      />
+    ),
   },
 
   {
@@ -142,11 +194,15 @@ export const RELEASES_LIST_COLUMNS: ColumnDefinition<ReleaseKind>[] = [
       const [managedPrNamespace, managedPipelineRun] = getNamespaceAndPRName(
         getManagedPipelineRunFromRelease(obj),
       );
-      if (!managedPrNamespace || !managedPipelineRun) return '-';
+      if (!managedPrNamespace || !managedPipelineRun) return;
       return managedPipelineRun;
     },
-    // TODO[KFLUXUI-1721]
-    cell: (info) => info.getValue() as string,
+    cell: (info) => (
+      <PipelineRunNameLink
+        release={info.row.original}
+        releasePipelineRunReferenceGetter={getManagedPipelineRunFromRelease}
+      />
+    ),
   },
 
   {
@@ -156,10 +212,14 @@ export const RELEASES_LIST_COLUMNS: ColumnDefinition<ReleaseKind>[] = [
       const [finalPrNamespace, finalPipelineRun] = getNamespaceAndPRName(
         getFinalPipelineRunFromRelease(obj),
       );
-      if (!finalPrNamespace || !finalPipelineRun) return '-';
+      if (!finalPrNamespace || !finalPipelineRun) return;
       return finalPipelineRun;
     },
-    // TODO[KFLUXUI-1721]
-    cell: (info) => info.getValue() as string,
+    cell: (info) => (
+      <PipelineRunNameLink
+        release={info.row.original}
+        releasePipelineRunReferenceGetter={getFinalPipelineRunFromRelease}
+      />
+    ),
   },
 ];
