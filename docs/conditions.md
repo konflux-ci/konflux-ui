@@ -334,6 +334,10 @@ export const isKiteServiceEnabled = ensureConditionIsOn(['isKiteServiceEnabled']
 
 `isKiteServiceEnabled` is registered with a short TTL (`KITE_CONDITION_TTL_MS`) so a later Issues navigation can re-check health after Kite recovers or goes down. Kite data hooks also gate on this condition and use fail-fast timeouts so a hung optional backend cannot exhaust proxy connections.
 
+`createConditionsHook` stays **false until `ensureConditions` finishes** for its keys. That fail-closed window avoids enabling optional-backend fetches—such as Issues badge queries—while the live health check is still in flight or hanging.
+
+On boot, ephemeral service conditions (currently `isKiteServiceEnabled`) are also reset to `false` even if `__ff_conditions__` still has a persisted `true`, so a previous session cannot arm kite requests before the health check runs.
+
 Conditions referenced by feature-flag guards are evaluated at app startup via `FeatureFlagsStore.ensureConditions(getAllConditionsKeysFromFlags())` in `src/main.tsx`. Independent conditions such as `isKiteServiceEnabled` are evaluated when `useIsKiteServiceEnabled()` mounts or when `FeatureFlagsStore.ensureConditions(['isKiteServiceEnabled'])` is called. `ensureConditions` notifies subscribers whenever condition values change, even if no feature-flag values change.
 
 **Multiple conditions (AND logic):**
