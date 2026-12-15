@@ -70,8 +70,7 @@
   }
 
   &__container > .pf-v6-c-banner {
-    overflow: hidden;
-    word-break: break-word;
+    text-wrap: wrap;
   }
 
   &__content {

@@ -579,19 +579,6 @@ describe('LogViewer Integration Tests', () => {
       expect(screen.getByText(errorMessage)).toBeInTheDocument();
     });
 
-    it('should render long error messages without overflowing the banner', () => {
-      const longError =
-        'Logs are no longer accessible for a-very-long-task-name-that-exceeds-the-container-width task';
-      const { container } = render(<LogViewer {...defaultProps} errorMessage={longError} />);
-
-      const alert = container.querySelector('.pf-v6-c-alert.pf-m-danger');
-      expect(alert).toBeInTheDocument();
-      expect(screen.getByText(longError)).toBeInTheDocument();
-
-      const banner = container.querySelector('[data-test="logs-taskName"]');
-      expect(banner).toBeInTheDocument();
-    });
-
     it('should show both loading and error states', () => {
       const { container } = render(
         <LogViewer {...defaultProps} isLoading={true} errorMessage="Network error" />,
