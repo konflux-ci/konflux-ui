@@ -52,6 +52,20 @@ jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
   }) => {
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);
 
+    // Mimic PatternFly Dropdown: close the open menu on bubble-phase Escape.
+    React.useEffect(() => {
+      if (!isMenuOpen) {
+        return undefined;
+      }
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          setIsMenuOpen(false);
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isMenuOpen]);
+
     return (
       <>
         <button type="button" onClick={() => setIsDrawerOpen(true)}>
@@ -247,7 +261,7 @@ describe('AIChatDock', () => {
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
   });
 
-  it('leaves history open on Escape while a conversation row menu is open', async () => {
+  it('closes the conversation row menu on Escape and leaves history open', async () => {
     const user = userEvent.setup();
     render(<AIChatDock />);
 
@@ -260,6 +274,7 @@ describe('AIChatDock', () => {
 
     await user.keyboard('{Escape}');
 
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(screen.getByTestId('history-panel')).toBeInTheDocument();
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
   });
