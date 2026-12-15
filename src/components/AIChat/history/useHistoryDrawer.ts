@@ -21,8 +21,10 @@ export const useHistoryDrawer = (enabled: boolean) => {
   const closeOnSuccess = async (command: Promise<{ ok: boolean }>) => {
     const opening = generation.current;
     if ((await command).ok && opening === generation.current) {
-      // ChatbotHeaderMenu focuses the hamburger when the drawer closes.
       setIsDrawerOpen(false);
+      // ChatbotHeaderMenu's internal close focus ref can be null; restore via the
+      // toggle ref we pass into ChatbotHeaderMenu.
+      window.requestAnimationFrame(() => toggleRef.current?.focus());
     }
   };
 

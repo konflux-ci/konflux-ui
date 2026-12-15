@@ -2,7 +2,10 @@
  * Capture phase so rename/delete modals are still in the DOM when we decide whether
  * Escape belongs to the modal. PatternFly closes those modals on bubble.
  */
-export const AI_CHAT_ESCAPE_LISTENER_OPTIONS: AddEventListenerOptions = { capture: true };
+export const AI_CHAT_ESCAPE_HOTKEY_OPTIONS = {
+  useKey: true,
+  eventListenerOptions: { capture: true },
+} as const;
 
 /**
  * Whether Escape should be left for an open PatternFly modal (rename/delete).
@@ -14,12 +17,9 @@ export const hasOpenModalDialog = (): boolean =>
   Boolean(document.querySelector('.pf-v6-c-modal-box'));
 
 /**
- * Narrows a window keydown event to an Escape press that has not already been handled.
+ * Whether Escape should be left for an open conversation options menu.
+ * Uses the semantic `role="menu"` PatternFly Dropdown exposes while open.
  *
- * @param event - Window `keydown` event from `useEventListener`.
- * @returns `true` when `event` is Escape and `defaultPrevented` is false.
+ * @returns `true` when an open menu is present in the document.
  */
-export const isUnhandledEscapeKey = (event: Event): event is KeyboardEvent => {
-  const keyboardEvent = event as KeyboardEvent;
-  return keyboardEvent.key === 'Escape' && !keyboardEvent.defaultPrevented;
-};
+export const hasOpenMenu = (): boolean => Boolean(document.querySelector('[role="menu"]'));

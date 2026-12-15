@@ -3,10 +3,6 @@ import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AIChatHeader } from '~/components/AIChat/components/AIChatHeader';
-import {
-  KONFLUX_AI_MAXIMIZE_ARIA_LABEL,
-  KONFLUX_AI_MINIMIZE_ARIA_LABEL,
-} from '~/components/AIChat/const';
 
 jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotHeader', () => ({
   __esModule: true,
@@ -57,7 +53,7 @@ describe('AIChatHeader', () => {
     );
 
     expect(screen.getByLabelText('Konflux')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: KONFLUX_AI_MAXIMIZE_ARIA_LABEL })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Maximize chat' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -101,7 +97,7 @@ describe('AIChatHeader', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: KONFLUX_AI_MINIMIZE_ARIA_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'Minimize chat' }));
 
     expect(onToggleDisplayMode).toHaveBeenCalledTimes(1);
   });

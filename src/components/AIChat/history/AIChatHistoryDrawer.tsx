@@ -14,14 +14,11 @@ import { useConversationList } from './useConversationList';
 import { useConversationNavigation } from './useConversationNavigation';
 import { useHistorySearch } from './useHistorySearch';
 
-/** PF panel focus-trap clickOutsideDeactivates can deliver clicks to the chat Close control. */
-const HISTORY_PANEL_CONTENT_PROPS = { focusTrap: { enabled: false } };
-
 type AIChatHistoryDrawerProps = {
   isHistoryEnabled: boolean;
   isDrawerOpen: boolean;
   setIsDrawerOpen: (isOpen: boolean) => void;
-  historyToggleRef: React.Ref<HTMLButtonElement>;
+  historyToggleRef: React.RefObject<HTMLButtonElement | null>;
   closeOnSuccess: (command: Promise<{ ok: boolean }>) => Promise<void>;
   displayMode: ChatbotDisplayMode;
   onToggleDisplayMode: () => void;
@@ -53,6 +50,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   const handleClose = () => {
     if (isDrawerOpen) {
       setIsDrawerOpen(false);
+      window.requestAnimationFrame(() => historyToggleRef.current?.focus());
       return;
     }
     onCloseChat();
@@ -78,7 +76,6 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       onDrawerToggle={toggleDrawer}
       isDrawerOpen={isDrawerOpen}
       setIsDrawerOpen={setIsDrawerOpen}
-      drawerPanelContentProps={HISTORY_PANEL_CONTENT_PROPS}
       activeItemId={navigation.activeConversationId ?? undefined}
       onSelectActiveItem={(_event, itemId) => {
         if (itemId !== undefined && !navigation.isCommandDisabled)

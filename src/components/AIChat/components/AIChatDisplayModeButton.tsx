@@ -2,10 +2,6 @@ import * as React from 'react';
 import { Button, Icon, Tooltip } from '@patternfly/react-core';
 import { CompressIcon } from '@patternfly/react-icons/dist/esm/icons/compress-icon';
 import { ExpandIcon } from '@patternfly/react-icons/dist/esm/icons/expand-icon';
-import {
-  KONFLUX_AI_MAXIMIZE_ARIA_LABEL,
-  KONFLUX_AI_MINIMIZE_ARIA_LABEL,
-} from '~/components/AIChat/const';
 
 type AIChatDisplayModeButtonProps = {
   isMaximized: boolean;
@@ -21,7 +17,7 @@ export const AIChatDisplayModeButton: React.FC<AIChatDisplayModeButtonProps> = (
   isMaximized,
   onToggle,
 }) => {
-  const label = isMaximized ? KONFLUX_AI_MINIMIZE_ARIA_LABEL : KONFLUX_AI_MAXIMIZE_ARIA_LABEL;
+  const label = isMaximized ? 'Minimize chat' : 'Maximize chat';
 
   return (
     <div className="pf-chatbot__menu">
