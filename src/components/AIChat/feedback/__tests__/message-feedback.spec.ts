@@ -1,6 +1,7 @@
 import type { MessageProps } from '@patternfly/chatbot/dist/dynamic/Message';
 import {
   buildMessageFeedbackAnalytics,
+  canShowConversationFeedback,
   canShowMessageFeedback,
 } from '~/components/AIChat/feedback/message-feedback';
 
@@ -19,10 +20,17 @@ describe('message-feedback', () => {
     expect(canShowMessageFeedback(botMessage({ content: '   ' }))).toBe(false);
   });
 
+  it('shows conversation feedback when any completed assistant answer exists', () => {
+    expect(canShowConversationFeedback([])).toBe(false);
+    expect(canShowConversationFeedback([botMessage({ role: 'user', name: 'You' })])).toBe(false);
+    expect(canShowConversationFeedback([botMessage()])).toBe(true);
+  });
+
   it('packs non-PII context into the feedback analytics payload', () => {
     expect(
       buildMessageFeedbackAnalytics({
         control: 'thumbs',
+        scope: 'message',
         messageId: 'msg-1',
         conversationId: 'conv-1',
         workspace: 'ws-a',
@@ -33,6 +41,7 @@ describe('message-feedback', () => {
       feedback: JSON.stringify({
         source: 'ai_chat',
         control: 'thumbs',
+        scope: 'message',
         conversationId: 'conv-1',
         messageId: 'msg-1',
         workspace: 'ws-a',
@@ -43,8 +52,8 @@ describe('message-feedback', () => {
     expect(
       buildMessageFeedbackAnalytics({
         control: 'thumbs',
-        messageId: 'msg-2',
-        conversationId: null,
+        scope: 'conversation',
+        conversationId: 'conv-2',
         rating: 1,
         reason: 'Inaccurate answer',
       }),
@@ -53,8 +62,8 @@ describe('message-feedback', () => {
       feedback: JSON.stringify({
         source: 'ai_chat',
         control: 'thumbs',
-        conversationId: null,
-        messageId: 'msg-2',
+        scope: 'conversation',
+        conversationId: 'conv-2',
         action: 'set',
         reason: 'Inaccurate answer',
       }),
@@ -63,7 +72,7 @@ describe('message-feedback', () => {
     expect(
       buildMessageFeedbackAnalytics({
         control: 'thumbs',
-        messageId: 'msg-3',
+        scope: 'conversation',
         conversationId: null,
         rating: null,
       }),
@@ -72,8 +81,8 @@ describe('message-feedback', () => {
       feedback: JSON.stringify({
         source: 'ai_chat',
         control: 'thumbs',
+        scope: 'conversation',
         conversationId: null,
-        messageId: 'msg-3',
         action: 'clear',
       }),
     });

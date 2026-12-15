@@ -7,11 +7,12 @@ import {
   KONFLUX_AI_WELCOME_DESCRIPTION,
   KONFLUX_AI_WELCOME_TITLE,
 } from '~/components/AIChat/const';
+import { CHAT_FEEDBACK_PROMPT } from '~/components/AIChat/feedback/downvote-reason';
 
 const mockUseMessages = jest.fn();
 const mockUseInProgress = jest.fn();
 const mockUseChatMessageRehypePlugins = jest.fn();
-const mockSetMessageRating = jest.fn();
+const mockSetConversationRating = jest.fn();
 
 jest.mock('@redhat-cloud-services/ai-react-state', () => ({
   useMessages: () => mockUseMessages(),
@@ -22,11 +23,10 @@ jest.mock('~/components/AIChat/chatMessagePlugins', () => ({
   useChatMessageRehypePlugins: () => mockUseChatMessageRehypePlugins(),
 }));
 
-jest.mock('~/components/AIChat/feedback/useMessageFeedback', () => ({
-  useMessageFeedback: () => ({
-    ratings: {},
-    setMessageRating: mockSetMessageRating,
-    toggleMessageRating: jest.fn(),
+jest.mock('~/components/AIChat/feedback/useConversationFeedback', () => ({
+  useConversationFeedback: () => ({
+    rating: null,
+    setConversationRating: mockSetConversationRating,
   }),
 }));
 
@@ -136,7 +136,7 @@ describe('AIChatMessageList', () => {
     expect(screen.getByText('Send failed')).toBeInTheDocument();
   });
 
-  it('renders conversation messages and hides the welcome prompt', () => {
+  it('renders conversation messages and whole-chat feedback once', () => {
     mockUseMessages.mockReturnValue([
       {
         id: '1',
@@ -150,16 +150,29 @@ describe('AIChatMessageList', () => {
         answer: 'Konflux is a CI/CD platform.',
         date: new Date('2026-01-01T00:00:01Z'),
       },
+      {
+        id: '3',
+        role: 'user',
+        answer: 'Thanks',
+        date: new Date('2026-01-01T00:00:02Z'),
+      },
+      {
+        id: '4',
+        role: 'bot',
+        answer: 'You are welcome.',
+        date: new Date('2026-01-01T00:00:03Z'),
+      },
     ]);
 
     render(<AIChatMessageList isInitializing={false} />);
 
     expect(screen.queryByTestId('chatbot-welcome')).not.toBeInTheDocument();
-    expect(screen.getByText('You')).toBeInTheDocument();
     expect(screen.getByText('What is Konflux?')).toBeInTheDocument();
     expect(screen.getByText('Konflux is a CI/CD platform.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Good response' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Bad response' })).toBeInTheDocument();
+    expect(screen.getByText(CHAT_FEEDBACK_PROMPT)).toBeInTheDocument();
+    expect(screen.getByTestId('ai-chat-conversation-feedback')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Good response' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Bad response' })).toHaveLength(1);
   });
 
   it('opens the downvote reason form and then shows thanks after submit', async () => {
@@ -177,12 +190,12 @@ describe('AIChatMessageList', () => {
 
     await user.click(screen.getByRole('button', { name: 'Bad response' }));
     expect(
-      screen.getByRole('dialog', { name: /why didn't you like this answer/i }),
+      screen.getByRole('dialog', { name: /why didn't you like this chat/i }),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Submit feedback' }));
 
-    expect(mockSetMessageRating).toHaveBeenCalledWith('2', 1, { reason: 'Wrong links' });
+    expect(mockSetConversationRating).toHaveBeenCalledWith(1, { reason: 'Wrong links' });
     expect(screen.getByTestId('feedback-thanks')).toHaveTextContent('Thanks for your feedback');
   });
 
@@ -201,8 +214,24 @@ describe('AIChatMessageList', () => {
 
     await user.click(screen.getByRole('button', { name: 'Good response' }));
 
-    expect(mockSetMessageRating).toHaveBeenCalledWith('2', 5);
+    expect(mockSetConversationRating).toHaveBeenCalledWith(5);
     expect(screen.getByTestId('feedback-thanks')).toHaveTextContent('Thanks for your feedback');
+  });
+
+  it('does not show conversation feedback while a reply is in progress', () => {
+    mockUseInProgress.mockReturnValue(true);
+    mockUseMessages.mockReturnValue([
+      {
+        id: '2',
+        role: 'bot',
+        answer: 'Partial',
+        date: new Date('2026-01-01T00:00:01Z'),
+      },
+    ]);
+
+    render(<AIChatMessageList isInitializing={false} />);
+
+    expect(screen.queryByTestId('ai-chat-conversation-feedback')).not.toBeInTheDocument();
   });
 
   it('does not show the welcome prompt while initializing with no messages', () => {

@@ -1,4 +1,6 @@
-export const DOWNVOTE_REASON_TITLE = "Why didn't you like this answer?";
+export const CHAT_FEEDBACK_PROMPT = 'How was this chat?';
+
+export const DOWNVOTE_REASON_TITLE = "Why didn't you like this chat?";
 
 export const DOWNVOTE_REASON_PLACEHOLDER = 'Tell us what went wrong (optional)';
 

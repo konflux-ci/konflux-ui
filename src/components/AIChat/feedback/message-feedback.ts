@@ -2,19 +2,21 @@ import type { MessageProps } from '@patternfly/chatbot/dist/dynamic/Message';
 
 export type MessageFeedbackControl = 'thumbs';
 
+export type MessageFeedbackScope = 'message' | 'conversation';
+
 export type MessageFeedbackContext = {
   source: 'ai_chat';
   control: MessageFeedbackControl;
+  scope: MessageFeedbackScope;
   conversationId: string | null;
-  messageId: string;
+  messageId?: string;
   workspace?: string;
   action: 'set' | 'clear';
   reason?: string;
 };
 
 /**
- * Whether a rendered PatternFly message may show answer feedback controls.
- * User messages and in-progress / empty assistant streams are excluded.
+ * Whether a rendered PatternFly message is a completed assistant answer.
  *
  * @param message - PatternFly message props from `stateMessagesToMessageProps`.
  * @returns `true` when the message is a completed assistant answer.
@@ -23,22 +25,26 @@ export const canShowMessageFeedback = (message: MessageProps): boolean =>
   message.role === 'bot' && !message.isLoading && Boolean(message.content?.trim());
 
 /**
- * Builds `feedback_submitted` properties for an AI chat answer rating.
+ * Whether the conversation may show whole-chat feedback controls.
+ *
+ * @param messages - PatternFly messages currently rendered in the list.
+ * @returns `true` when at least one completed assistant answer exists.
+ */
+export const canShowConversationFeedback = (messages: MessageProps[]): boolean =>
+  messages.some(canShowMessageFeedback);
+
+/**
+ * Builds `feedback_submitted` properties for an AI chat rating.
  * Conversation / message / workspace ids (and optional downvote reason) are packed
  * into `feedback` as JSON so analytics can attribute ratings without schema changes.
  *
- * @param params.control - UI control variant (`thumbs`).
- * @param params.messageId - Assistant message id being rated.
- * @param params.conversationId - Active conversation id, when known.
- * @param params.workspace - Current namespace / workspace, when known.
- * @param params.rating - 1 (thumbs down) or 5 (thumbs up); `null` clears.
- * @param params.reason - Optional free-text reason for a thumbs-down rating.
  * @returns Properties for `TrackEvents.feedback_submitted_event`.
  */
 export const buildMessageFeedbackAnalytics = (params: {
   control: MessageFeedbackControl;
-  messageId: string;
+  scope: MessageFeedbackScope;
   conversationId: string | null;
+  messageId?: string;
   workspace?: string;
   rating: number | null;
   reason?: string;
@@ -48,8 +54,9 @@ export const buildMessageFeedbackAnalytics = (params: {
   const context: MessageFeedbackContext = {
     source: 'ai_chat',
     control: params.control,
+    scope: params.scope,
     conversationId: params.conversationId,
-    messageId: params.messageId,
+    ...(params.scope === 'message' && params.messageId ? { messageId: params.messageId } : {}),
     ...(params.workspace ? { workspace: params.workspace } : {}),
     action,
     ...(action === 'set' && trimmedReason ? { reason: trimmedReason } : {}),
