@@ -22,9 +22,12 @@ export const hasOpenModalDialog = (): boolean =>
   Boolean(document.querySelector('.pf-v6-c-modal-box'));
 
 /**
- * Whether Escape should be left for an open conversation options menu.
- * Uses the semantic `role="menu"` PatternFly Dropdown exposes while open.
+ * Whether Escape should be left for an open conversation options dropdown.
+ * The history list itself is also a PatternFly `Menu` (`role="menu"`), so a bare
+ * role check would treat every open drawer as an options menu and swallow Escape.
+ * The row kebab uses `pf-chatbot__history-actions` with `aria-expanded` while open.
  *
- * @returns `true` when an open menu is present in the document.
+ * @returns `true` when a conversation row options toggle is expanded.
  */
-export const hasOpenMenu = (): boolean => Boolean(document.querySelector('[role="menu"]'));
+export const hasOpenMenu = (): boolean =>
+  Boolean(document.querySelector('.pf-chatbot__history-actions[aria-expanded="true"]'));
