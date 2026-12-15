@@ -216,5 +216,101 @@ describe('pipelineruns-filter-utils', () => {
       const result = filterPipelineRuns(pipelineRuns, filters);
       expect(result).toHaveLength(3);
     });
+
+    it('should filter konflux-keyed runs semantically', () => {
+      const konfluxRun = {
+        ...pipelineRuns[0],
+        metadata: {
+          ...pipelineRuns[0].metadata,
+          name: 'konflux-run',
+          uid: 'konflux-uid',
+          labels: {
+            'build.konflux-ci.dev/component': 'sample-component',
+            'pipelines.konflux-ci.dev/type': 'build',
+          },
+          annotations: {
+            'build.konflux-ci.dev/version': 'v1.0',
+          },
+        },
+      } as PipelineRunKind;
+      const result = filterPipelineRuns(
+        [konfluxRun],
+        { name: '', status: [], type: ['build'], version: 'v1' },
+        undefined,
+        'sample-component',
+      );
+      expect(result).toHaveLength(1);
+    });
+
+    describe('style-scoped reads', () => {
+      const dualKeyedRun = {
+        ...pipelineRuns[0],
+        metadata: {
+          ...pipelineRuns[0].metadata,
+          name: 'dual-keyed-run',
+          uid: 'dual-keyed-uid',
+          labels: {
+            ...pipelineRuns[0].metadata?.labels,
+            'build.konflux-ci.dev/component': 'konflux-component',
+          },
+          annotations: {
+            'build.konflux-ci.dev/version': 'v9.9',
+          },
+        },
+      } as PipelineRunKind;
+      const emptyFilters = { name: '', status: [], type: [] };
+
+      it('should keep a dual-keyed run visible in a legacy-scoped view', () => {
+        const result = filterPipelineRuns(
+          [dualKeyedRun],
+          emptyFilters,
+          undefined,
+          'sample-component',
+          'legacy',
+        );
+        expect(result).toHaveLength(1);
+      });
+
+      it('should filter a dual-keyed run by its konflux component in a konflux-scoped view', () => {
+        const result = filterPipelineRuns(
+          [dualKeyedRun],
+          emptyFilters,
+          undefined,
+          'konflux-component',
+          'konflux',
+        );
+        expect(result).toHaveLength(1);
+        expect(
+          filterPipelineRuns(
+            [dualKeyedRun],
+            emptyFilters,
+            undefined,
+            'sample-component',
+            'konflux',
+          ),
+        ).toHaveLength(0);
+      });
+
+      it('should filter by the version binding of the given style', () => {
+        expect(
+          filterPipelineRuns(
+            [dualKeyedRun],
+            { ...emptyFilters, version: 'v9' },
+            undefined,
+            undefined,
+            'legacy',
+          ),
+        ).toHaveLength(0);
+        expect(
+          filterPipelineRuns(
+            [dualKeyedRun],
+            { ...emptyFilters, version: 'v9' },
+            undefined,
+            undefined,
+            'konflux',
+          ),
+        ).toHaveLength(1);
+      });
+    });
   });
 });

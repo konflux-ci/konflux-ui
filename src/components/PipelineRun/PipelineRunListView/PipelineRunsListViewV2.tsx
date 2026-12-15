@@ -15,7 +15,7 @@ import {
   plrStatusColumn,
   plrTestOutputColumn,
   plrTriggerReferenceColumn,
-  plrTypeColumn,
+  konfluxPlrTypeColumn,
   plrVulnerabilitiesColumn,
 } from '~/components/PipelineRunsPage/PipelineRunsColumns';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
@@ -55,11 +55,7 @@ const pipelineRunsColumns = [
   plrDurationColumn,
   plrStatusColumn,
   plrTestOutputColumn,
-  {
-    ...plrTypeColumn,
-    accessorFn: (row: PipelineRunKind) =>
-      getPipelineRunMetadata(row, 'pipelineType', 'konflux') ?? '',
-  },
+  konfluxPlrTypeColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 ];
