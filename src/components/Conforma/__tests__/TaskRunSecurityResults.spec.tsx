@@ -69,7 +69,12 @@ describe('TaskRunSecurityResults', () => {
     const summary = await screen.findByTestId('result-summary');
     expect(summary.textContent).toContain('1 violations');
     expect(summary.textContent).toContain('1 success');
-    expect(getTaskRunLog).toHaveBeenCalledWith('team', 'task-uid', 'parent-uid');
+    expect(getTaskRunLog).toHaveBeenCalledWith(
+      'team',
+      'task-uid',
+      'parent-uid',
+      expect.any(AbortSignal),
+    );
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 });

@@ -267,6 +267,7 @@ describe('useConformaResult', () => {
   it('should return handle api errors', async () => {
     const apiError = new Error('Api error');
     mockGetTaskRunLogs.mockRejectedValue(apiError);
+    mockCommmonFetchJSON.mockRejectedValue(new Error('KubeArchive error'));
 
     const { result, waitForNextUpdate } = renderHookWithQueryClient('dummy-abcd');
     await waitForNextUpdate();
@@ -274,7 +275,10 @@ describe('useConformaResult', () => {
     expect(mockGetTaskRunLogs).toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
       'Failed to resolve Conforma result from TaskRun',
-      { error: 'Api error' },
+      {
+        error:
+          'Tekton Results failed: Api error; KubeArchive fallback failed: KubeArchive error',
+      },
     );
     expect(loaded).toBe(true);
     expect(ecResult).toBeUndefined();
@@ -347,6 +351,67 @@ describe('useConformaResult', () => {
     expect(result.current[1]).toBe(true);
   });
 
+  it('aborts the previous log request when taskRun changes', () => {
+    const firstTaskRun = {
+      metadata: {
+        namespace: 'test-ns',
+        name: 'first-taskrun',
+        uid: 'first-uid',
+        ownerReferences: mockPipelineRunOwnerRef,
+      },
+      status: { podName: 'pod-first' },
+    };
+    const secondTaskRun = {
+      metadata: {
+        namespace: 'test-ns',
+        name: 'second-taskrun',
+        uid: 'second-uid',
+        ownerReferences: mockPipelineRunOwnerRef,
+      },
+      status: { podName: 'pod-second' },
+    };
+
+    mockUseTaskRunsForPipelineRuns.mockImplementation(
+      (_namespace: string, _pipelineRunName: string, taskName?: string) => {
+        if (taskName === EC_TASK) {
+          return [
+            [firstTaskRun],
+            true,
+            undefined,
+            jest.fn(),
+            { hasNextPage: false, isFetchingNextPage: false },
+          ];
+        }
+        return [[], true, undefined, jest.fn(), { hasNextPage: false, isFetchingNextPage: false }];
+      },
+    );
+    mockGetTaskRunLogs.mockImplementationOnce(() => new Promise(() => undefined));
+
+    const { rerender } = renderHookWithQueryClient('dummy-abcd');
+    expect(mockGetTaskRunLogs).toHaveBeenCalledTimes(1);
+    const firstSignal = mockGetTaskRunLogs.mock.calls[0][3] as AbortSignal;
+    expect(firstSignal).toBeInstanceOf(AbortSignal);
+
+    mockUseTaskRunsForPipelineRuns.mockImplementation(
+      (_namespace: string, _pipelineRunName: string, taskName?: string) => {
+        if (taskName === EC_TASK) {
+          return [
+            [secondTaskRun],
+            true,
+            undefined,
+            jest.fn(),
+            { hasNextPage: false, isFetchingNextPage: false },
+          ];
+        }
+        return [[], true, undefined, jest.fn(), { hasNextPage: false, isFetchingNextPage: false }];
+      },
+    );
+
+    rerender();
+
+    expect(firstSignal.aborted).toBe(true);
+  });
+
   it('should use verify-conforma when verify task run does not exist', async () => {
     mockUsePipelineRunV2.mockReturnValue([mockConformaPipelineRun, true, null]);
     mockUseTaskRunsForPipelineRuns.mockImplementation(
@@ -408,9 +473,13 @@ describe('useConformaResult', () => {
     await waitForNextUpdate();
 
     expect(mockCommmonFetchJSON).toHaveBeenCalledTimes(1);
-    expect(mockCommmonFetchJSON).toHaveBeenCalledWith(expect.any(String), {
-      pathPrefix: KUBEARCHIVE_PATH_PREFIX,
-    });
+    expect(mockCommmonFetchJSON).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        pathPrefix: KUBEARCHIVE_PATH_PREFIX,
+        signal: expect.any(AbortSignal),
+      }),
+    );
     expect(mockGetTaskRunLogs).not.toHaveBeenCalled();
 
     const [ecResult, loaded] = result.current;

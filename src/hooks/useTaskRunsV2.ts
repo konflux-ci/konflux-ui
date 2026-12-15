@@ -144,6 +144,7 @@ export const useTaskRunsV2 = (
       groupVersionKind: TaskRunGroupVersionKind,
       isList: true,
       ...createKubearchiveWatchResource(namespace, options?.selector),
+      limit: options?.limit,
     },
     TaskRunModel,
     {
