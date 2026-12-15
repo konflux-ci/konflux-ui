@@ -978,7 +978,7 @@ describe('useApplicationConformaResults', () => {
     );
   });
 
-  it('applies the batch-limit floor of 10 while components are still loading', () => {
+  it('defers the batch query while components are still loading', () => {
     mockUseComponents.mockReturnValue([[], false, undefined]);
     mockUseTaskRunsV2.mockReturnValue(createTaskRunsV2Return([], false));
 

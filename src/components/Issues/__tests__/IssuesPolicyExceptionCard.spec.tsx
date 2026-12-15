@@ -68,6 +68,23 @@ describe('IssuesPolicyExceptionCard', () => {
 
     expect(screen.getByTestId('policy-exception-summary')).toBeInTheDocument();
     expect(screen.getByText(upcoming.message)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading more policy results');
+  });
+
+  it('updates counts as reports arrive and removes the loading status after partial failure', () => {
+    mockHookState({ settling: true, exceptions: [upcoming] });
+    const { rerender } = renderWithQueryClient(<IssuesPolicyExceptionCard />);
+    expect(screen.getByTestId('policy-exception-summary')).toHaveTextContent(
+      '1 upcoming activations',
+    );
+    mockHookState({ exceptions: [upcoming, expiring], partialError: new Error('Lookup failed') });
+    rerender(<IssuesPolicyExceptionCard />);
+    expect(screen.getByTestId('policy-exception-summary')).toHaveTextContent(
+      '1 expiring exceptions',
+    );
+    expect(screen.getByText(upcoming.message)).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByTestId('policy-exception-partial-error')).toBeInTheDocument();
   });
 
   it('shows an error state when the policy results fail to load', () => {

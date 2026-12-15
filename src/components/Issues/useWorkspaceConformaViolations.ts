@@ -27,6 +27,13 @@ export type WorkspaceConformaViolations = {
   partialError?: unknown;
 };
 
+/**
+ * Aggregates available reports while discovery continues.
+ *
+ * @returns Current policy counts and exceptions. `error` is set for component-list failures or
+ *          TaskRun-list failures when there are no components available for fallback;
+ *          `partialError` marks incomplete counts while retaining available reports.
+ */
 export const useWorkspaceConformaViolations = (): WorkspaceConformaViolations => {
   const namespace = useNamespace();
 
@@ -45,11 +52,14 @@ export const useWorkspaceConformaViolations = (): WorkspaceConformaViolations =>
     aggregatedLogError,
   } = useComponentsConformaResults(namespace, componentsLoaded ? components : []);
 
-  const allSettled = logsSettled && fillInSettled;
+  const allSettled = taskRunsLoaded && logsSettled && fillInSettled;
 
   return React.useMemo((): WorkspaceConformaViolations => {
-    const loaded = componentsLoaded && taskRunsLoaded;
-    const error = componentsError ?? taskRunsError;
+    const hasResults = conformaByComponent.size > 0;
+    const loaded = Boolean(
+      (componentsLoaded || componentsError) && (taskRunsLoaded || hasResults || componentsError),
+    );
+    const error = componentsError ?? (components.length === 0 ? taskRunsError : undefined);
 
     if (!loaded) {
       return {
@@ -102,7 +112,7 @@ export const useWorkspaceConformaViolations = (): WorkspaceConformaViolations =>
       loaded: true,
       settling: !allSettled,
       error,
-      partialError: aggregatedLogError,
+      partialError: aggregatedLogError ?? (!fillInSettled ? taskRunsError : undefined),
     };
   }, [
     componentsLoaded,
@@ -110,6 +120,7 @@ export const useWorkspaceConformaViolations = (): WorkspaceConformaViolations =>
     taskRunsLoaded,
     taskRunsError,
     allSettled,
+    fillInSettled,
     conformaByComponent,
     components,
     aggregatedLogError,
