@@ -2,10 +2,6 @@ import * as React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AIChatDock from '~/components/AIChat/AIChatDock';
-import {
-  KONFLUX_AI_MAXIMIZED_ANNOUNCEMENT,
-  KONFLUX_AI_MINIMIZED_ANNOUNCEMENT,
-} from '~/components/AIChat/const';
 
 const mockUseAIChatSession = jest.fn();
 const mockAIChatFooter = jest.fn();
@@ -53,21 +49,39 @@ jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
     setIsDrawerOpen: (isOpen: boolean) => void;
     onToggleDisplayMode: () => void;
     onCloseChat: () => void;
-  }) => (
-    <>
-      <button type="button" onClick={() => setIsDrawerOpen(true)}>
-        Open history
-      </button>
-      {isDrawerOpen ? <div data-test="history-panel">History</div> : null}
-      <button type="button" onClick={onToggleDisplayMode}>
-        Maximize
-      </button>
-      <button type="button" onClick={onCloseChat}>
-        Close chat
-      </button>
-      {children}
-    </>
-  ),
+  }) => {
+    const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+
+    return (
+      <>
+        <button type="button" onClick={() => setIsDrawerOpen(true)}>
+          Open history
+        </button>
+        {isDrawerOpen ? (
+          <div data-test="history-panel">
+            History
+            <button type="button" onClick={() => setIsMenuOpen(true)}>
+              Open row menu
+            </button>
+            {isMenuOpen ? (
+              <div role="menu">
+                <button type="button" role="menuitem" onClick={() => setIsMenuOpen(false)}>
+                  Rename
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        <button type="button" onClick={onToggleDisplayMode}>
+          Maximize
+        </button>
+        <button type="button" onClick={onCloseChat}>
+          Close chat
+        </button>
+        {children}
+      </>
+    );
+  },
 }));
 
 jest.mock('~/components/AIChat/components/AIChatMessageList', () => ({
@@ -163,13 +177,13 @@ describe('AIChatDock', () => {
 
     expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
-    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MAXIMIZED_ANNOUNCEMENT);
+    expect(screen.getByRole('status')).toHaveTextContent('Chat maximized');
 
     await user.click(screen.getByRole('button', { name: 'Maximize' }));
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
-    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
   });
 
   it('returns to the floating panel after the toggle hides a maximized chat', async () => {
@@ -185,7 +199,7 @@ describe('AIChatDock', () => {
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
-    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
   });
 
   it('returns to the floating panel after the header close button hides a maximized chat', async () => {
@@ -198,7 +212,7 @@ describe('AIChatDock', () => {
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
-    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
   });
 
   it('leaves fullscreen on Escape while keeping the floating chat open', async () => {
@@ -214,7 +228,7 @@ describe('AIChatDock', () => {
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
-    expect(screen.getByRole('status')).toHaveTextContent(KONFLUX_AI_MINIMIZED_ANNOUNCEMENT);
+    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
   });
 
   it('closes only the history drawer on Escape while the chat stays open', async () => {
@@ -230,6 +244,23 @@ describe('AIChatDock', () => {
     await user.keyboard('{Escape}');
 
     expect(screen.queryByTestId('history-panel')).not.toBeInTheDocument();
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+  });
+
+  it('leaves history open on Escape while a conversation row menu is open', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Open history' }));
+    await user.click(screen.getByRole('button', { name: 'Open row menu' }));
+
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByTestId('history-panel')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByTestId('history-panel')).toBeInTheDocument();
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
   });
 

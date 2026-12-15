@@ -1,20 +1,20 @@
 import * as React from 'react';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { useAIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import { AIChatFooter } from '~/components/AIChat/components/AIChatFooter';
 import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageList';
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
+import { KONFLUX_AI_DEFAULT_DISPLAY_MODE } from '~/components/AIChat/const';
 import {
-  AI_CHAT_ESCAPE_LISTENER_OPTIONS,
+  AI_CHAT_ESCAPE_HOTKEY_OPTIONS,
+  hasOpenMenu,
   hasOpenModalDialog,
-  isUnhandledEscapeKey,
 } from '~/components/AIChat/escape-key';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
-import { useAIChatDisplayMode } from '~/components/AIChat/hooks/useAIChatDisplayMode';
 import { Portal } from '~/shared/components/Portal';
-import { useEventListener } from '~/shared/hooks/useEventListener';
 import { useToggle } from '~/shared/hooks/useToggle';
 
 import '@patternfly/chatbot/dist/css/main.css';
@@ -22,7 +22,28 @@ import './AIChat.scss';
 
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
-  const { displayMode, announcement, resetDisplayMode, toggleDisplayMode } = useAIChatDisplayMode();
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const [announcement, setAnnouncement] = React.useState('');
+  const displayMode = isFullscreen
+    ? ChatbotDisplayMode.fullscreen
+    : KONFLUX_AI_DEFAULT_DISPLAY_MODE;
+
+  const resetDisplayMode = React.useCallback(() => {
+    setIsFullscreen((wasFullscreen) => {
+      if (wasFullscreen) {
+        setAnnouncement('Chat minimized');
+      }
+      return false;
+    });
+  }, []);
+
+  const toggleDisplayMode = React.useCallback(() => {
+    setIsFullscreen((wasFullscreen) => {
+      setAnnouncement(wasFullscreen ? 'Chat minimized' : 'Chat maximized');
+      return !wasFullscreen;
+    });
+  }, []);
+
   const session = useAIChatSession();
   const isHistoryEnabled = Boolean(session && !session.isInitializing && !session.initError);
   const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
@@ -36,10 +57,11 @@ const AIChatDock: React.FC = () => {
     }
   }, [isVisible, resetDisplayMode, toggle]);
 
-  useEventListener(
-    'keydown',
+  useHotkeys(
+    'escape',
     (event) => {
-      if (!isUnhandledEscapeKey(event) || !isVisible || hasOpenModalDialog()) {
+      // Leave Escape for PatternFly modals / open conversation menus (bubble phase).
+      if (!isVisible || hasOpenModalDialog() || hasOpenMenu()) {
         return;
       }
 
@@ -52,15 +74,18 @@ const AIChatDock: React.FC = () => {
         return;
       }
 
-      if (displayMode === ChatbotDisplayMode.fullscreen) {
+      if (isFullscreen) {
         resetDisplayMode();
         return;
       }
 
       hideChat();
     },
-    window,
-    AI_CHAT_ESCAPE_LISTENER_OPTIONS,
+    {
+      ...AI_CHAT_ESCAPE_HOTKEY_OPTIONS,
+      enabled: isVisible,
+    },
+    [hideChat, isDrawerOpen, isFullscreen, isVisible, resetDisplayMode, setIsDrawerOpen, toggleRef],
   );
 
   if (!session) return null;

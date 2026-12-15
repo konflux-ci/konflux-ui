@@ -31,15 +31,6 @@
     }
   }
 
-  .pf-chatbot--fullscreen {
-    // Wider than the 60rem column, with a margin so it does not run to the edges.
-    .pf-chatbot__messagebox,
-    .pf-chatbot__footer-container {
-      width: 85%;
-      max-width: 110rem;
-    }
-  }
-
   .pf-chatbot__header .pf-chatbot__title {
     overflow: visible;
   }
