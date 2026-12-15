@@ -105,7 +105,7 @@ const PipelineRunsListViewV2: React.FC<PipelineRunsListViewPropsV2> = ({
       versionName
         ? toPipelineRunTektonResultsFilter({
             style: 'konflux',
-            filters: [{ field: 'componentVersion', operator: 'in', values: [versionName] }],
+            filters: [{ field: 'componentVersion', operator: 'equals', value: versionName }],
           }).cel
         : undefined,
     [versionName],

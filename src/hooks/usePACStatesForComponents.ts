@@ -88,7 +88,7 @@ const usePACStatesForComponents = (
   const query = React.useMemo<PipelineRunQuery>(
     () => ({
       style,
-      filters: [{ field: 'pipelineType', operator: 'in', values: [PipelineRunType.BUILD] }],
+      filters: [{ field: 'pipelineType', operator: 'equals', value: PipelineRunType.BUILD }],
     }),
     [style],
   );

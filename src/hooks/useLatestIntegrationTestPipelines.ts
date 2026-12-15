@@ -37,7 +37,7 @@ export const useLatestIntegrationTestPipelines = (
   const query = React.useMemo<PipelineRunQuery>(
     () => ({
       style,
-      filters: [{ field: 'pipelineType', operator: 'in', values: [PipelineRunType.TEST] }],
+      filters: [{ field: 'pipelineType', operator: 'equals', value: PipelineRunType.TEST }],
     }),
     [style],
   );

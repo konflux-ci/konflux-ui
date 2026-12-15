@@ -45,8 +45,8 @@ export const usePipelineRunsForCommitV2 = (
         ? [
             {
               field: 'pipelineType',
-              operator: 'in',
-              values: [plrType],
+              operator: 'equals',
+              value: plrType,
             } satisfies PipelineRunMetadataFilter,
           ]
         : [],

@@ -39,8 +39,8 @@ const latestBuildRunQuery = (
 ): PipelineRunQuery => ({
   style,
   filters: [
-    { field: 'pipelineType', operator: 'in', values: [PipelineRunType.BUILD] },
-    { field: 'component', operator: 'in', values: [componentName] },
+    { field: 'pipelineType', operator: 'equals', value: PipelineRunType.BUILD },
+    { field: 'component', operator: 'equals', value: componentName },
     ...(version
       ? [
           {

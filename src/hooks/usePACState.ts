@@ -45,8 +45,8 @@ const usePACState = (component: ComponentKind, style: MetadataStyle = 'legacy') 
     () => ({
       style,
       filters: [
-        { field: 'pipelineType', operator: 'in', values: [PipelineRunType.BUILD] },
-        { field: 'component', operator: 'in', values: [component.metadata?.name] },
+        { field: 'pipelineType', operator: 'equals', value: PipelineRunType.BUILD },
+        { field: 'component', operator: 'equals', value: component.metadata?.name },
       ],
     }),
     [style, component.metadata?.name],
