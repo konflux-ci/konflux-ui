@@ -1,8 +1,16 @@
-import { hasOpenMenu, hasOpenModalDialog } from '~/components/AIChat/escape-key';
+import {
+  AI_CHAT_ESCAPE_HOTKEY_OPTIONS,
+  hasOpenMenu,
+  hasOpenModalDialog,
+} from '~/components/AIChat/escape-key';
 
 describe('escape-key helpers', () => {
   afterEach(() => {
     document.body.replaceChildren();
+  });
+
+  it('enables Escape on INPUT so history search can close the drawer', () => {
+    expect(AI_CHAT_ESCAPE_HOTKEY_OPTIONS.enableOnFormTags).toEqual(['INPUT']);
   });
 
   it('detects an open PatternFly modal box', () => {

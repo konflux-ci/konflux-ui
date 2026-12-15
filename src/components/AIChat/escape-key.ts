@@ -1,9 +1,14 @@
 /**
  * Capture phase so rename/delete modals are still in the DOM when we decide whether
  * Escape belongs to the modal. PatternFly closes those modals on bubble.
+ *
+ * `enableOnFormTags: ['INPUT']` lets Escape close the history drawer while its
+ * SearchInput is focused. Composer is a TEXTAREA, so Escape still does not hide
+ * the floating chat while typing there.
  */
 export const AI_CHAT_ESCAPE_HOTKEY_OPTIONS = {
   useKey: true,
+  enableOnFormTags: ['INPUT'],
   eventListenerOptions: { capture: true },
 } as const;
 
