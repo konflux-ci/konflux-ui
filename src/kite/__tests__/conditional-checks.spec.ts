@@ -19,10 +19,7 @@ describe('checkIfKiteServiceIsEnabled', () => {
     await expect(checkIfKiteServiceIsEnabled()).resolves.toBe(true);
     expect(mockCommonFetch).toHaveBeenCalledWith(
       '/api/v1/health/',
-      expect.objectContaining({
-        pathPrefix: PLUGIN_KITE,
-        signal: expect.any(AbortSignal),
-      }),
+      { pathPrefix: PLUGIN_KITE },
       KITE_FETCH_TIMEOUT_MS,
     );
   });

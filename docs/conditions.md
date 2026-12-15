@@ -315,19 +315,15 @@ This pattern is used in domain `conditional-checks.ts` modules alongside their R
 // src/kite/conditional-checks.ts
 
 export const checkIfKiteServiceIsEnabled = async () => {
-  const abortController = new AbortController();
-  const timeoutId = setTimeout(() => abortController.abort(), KITE_FETCH_TIMEOUT_MS);
   try {
     const response = await commonFetch(
       '/api/v1/health/',
-      { pathPrefix: PLUGIN_KITE, signal: abortController.signal },
+      { pathPrefix: PLUGIN_KITE },
       KITE_FETCH_TIMEOUT_MS,
     );
     return response.ok;
   } catch {
     return false;
-  } finally {
-    clearTimeout(timeoutId);
   }
 };
 
@@ -338,7 +334,7 @@ export const useIsKiteServiceEnabled = createConditionsHook(['isKiteServiceEnabl
 export const isKiteServiceEnabled = ensureConditionIsOn(['isKiteServiceEnabled']);
 ```
 
-`isKiteServiceEnabled` is registered with a short TTL (`KITE_CONDITION_TTL_MS`) the same way as Lightspeed and Kueue, so a later Issues navigation can re-check health after Kite recovers or goes down. The health check uses an `AbortController` timeout (Lightspeed pattern). Kite data hooks gate on `useIsKiteServiceEnabled` and use a short fetch timeout so a hung optional backend cannot exhaust proxy connections.
+`isKiteServiceEnabled` is registered with a short TTL (`KITE_CONDITION_TTL_MS`). Kite data hooks gate on `useIsKiteServiceEnabled` and pass `KITE_FETCH_TIMEOUT_MS` so a hung optional backend cannot exhaust proxy connections.
 
 Conditions referenced by feature-flag guards are evaluated at app startup via `FeatureFlagsStore.ensureConditions(getAllConditionsKeysFromFlags())` in `src/main.tsx`. Independent conditions such as `isKiteServiceEnabled` are evaluated when `useIsKiteServiceEnabled()` mounts or when `FeatureFlagsStore.ensureConditions(['isKiteServiceEnabled'])` is called. `ensureConditions` notifies subscribers whenever condition values change, even if no feature-flag values change.
 
