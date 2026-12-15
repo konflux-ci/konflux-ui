@@ -39,7 +39,11 @@ export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
         />
       ) : null}
       <ChatbotHeaderTitle>
-        <KonfluxLogo aria-label="Konflux" className="ai-chat__brand" height={36} />
+        <KonfluxLogo
+          aria-label="Konflux"
+          className="ai-chat__brand pf-v6-u-flex-shrink-0"
+          height={36}
+        />
       </ChatbotHeaderTitle>
     </ChatbotHeaderMain>
     <ChatbotHeaderActions>

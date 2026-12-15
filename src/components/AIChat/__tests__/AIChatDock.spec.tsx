@@ -74,6 +74,7 @@ jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
         {isDrawerOpen ? (
           <div data-test="history-panel">
             History
+            <input aria-label="Search history" />
             <button type="button" onClick={() => setIsMenuOpen(true)}>
               Open row menu
             </button>
@@ -254,6 +255,22 @@ describe('AIChatDock', () => {
 
     expect(screen.getByTestId('history-panel')).toBeInTheDocument();
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByTestId('history-panel')).not.toBeInTheDocument();
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+  });
+
+  it('closes the history drawer on Escape while the search field has focus', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Open history' }));
+    await user.click(screen.getByRole('textbox', { name: 'Search history' }));
+
+    expect(screen.getByTestId('history-panel')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
 

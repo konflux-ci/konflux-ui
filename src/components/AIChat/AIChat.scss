@@ -41,10 +41,6 @@
     pointer-events: auto;
   }
 
-  .pf-chatbot__alert {
-    margin-inline: var(--pf-t--global--spacer--lg);
-  }
-
   // PF positions jump buttons at 75% with !important; matching !important is required here.
   .pf-chatbot .pf-chatbot__jump {
     inset-inline-start: 50% !important;
@@ -52,7 +48,6 @@
 
   // Wordmark uses currentColor
   .ai-chat__brand {
-    flex-shrink: 0;
     color: var(--pf-t--global--text--color--regular);
   }
 }

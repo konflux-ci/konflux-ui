@@ -104,14 +104,16 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       searchToolbar={
         <>
           {navigation.commandError ? (
-            <ChatbotAlert
-              variant="danger"
-              title={KONFLUX_AI_ERROR_TITLE}
-              onClose={navigation.clearCommandError}
-              isInline
-            >
-              {navigation.commandError}
-            </ChatbotAlert>
+            <div className="pf-v6-u-mx-lg">
+              <ChatbotAlert
+                variant="danger"
+                title={KONFLUX_AI_ERROR_TITLE}
+                onClose={navigation.clearCommandError}
+                isInline
+              >
+                {navigation.commandError}
+              </ChatbotAlert>
+            </div>
           ) : null}
           <SearchInput
             ref={searchRef}

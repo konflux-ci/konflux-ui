@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { Button, Icon, Tooltip } from '@patternfly/react-core';
+import { Icon, Tooltip } from '@patternfly/react-core';
 import { CompressIcon } from '@patternfly/react-icons/dist/esm/icons/compress-icon';
 import { ExpandIcon } from '@patternfly/react-icons/dist/esm/icons/expand-icon';
+import AnalyticsButton from '~/components/AnalyticsButton/AnalyticsButton';
 
 type AIChatDisplayModeButtonProps = {
   isMaximized: boolean;
@@ -22,7 +23,7 @@ export const AIChatDisplayModeButton: React.FC<AIChatDisplayModeButtonProps> = (
   return (
     <div className="pf-chatbot__menu">
       <Tooltip content={label} position="bottom" aria="none">
-        <Button
+        <AnalyticsButton
           className="pf-chatbot__button--toggle-menu"
           variant="plain"
           onClick={onToggle}
