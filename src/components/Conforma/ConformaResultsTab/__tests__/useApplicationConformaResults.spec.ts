@@ -788,6 +788,8 @@ describe('useApplicationConformaResults', () => {
   });
 
   it('passes the Conforma security selector to useTaskRunsV2', () => {
+    setupTaskRunPipeline();
+
     renderHook(() => useApplicationConformaResults('test-app'), {
       wrapper: createWrapper(),
     });
@@ -809,7 +811,7 @@ describe('useApplicationConformaResults', () => {
           ],
         }),
       }),
-      { staleTime: Infinity },
+      expect.objectContaining({ retry: false, staleTime: Infinity }),
     );
   });
 
@@ -981,11 +983,11 @@ describe('useApplicationConformaResults', () => {
     });
 
     expect(mockUseTaskRunsV2).toHaveBeenCalledWith(
-      'test-ns',
+      null,
       expect.objectContaining({
         limit: 10,
       }),
-      expect.objectContaining({ staleTime: Infinity }),
+      expect.objectContaining({ retry: false, staleTime: Infinity }),
     );
   });
 
