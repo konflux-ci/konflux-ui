@@ -25,6 +25,34 @@ let trackEventMock: jest.Mock;
 const renderCard = () => renderWithQueryClientAndRouter(<ConformaViolationsCard />);
 
 describe('ConformaViolationsCard', () => {
+  it('shows a discovery error instead of an indefinite skeleton', () => {
+    mockHook.mockReturnValue({
+      applications: [],
+      exceptions: [],
+      totalWarnings: 0,
+      totalViolations: 0,
+      loaded: true,
+      settling: true,
+      error: new Error('Discovery failed'),
+    });
+    renderWithQueryClientAndRouter(<ConformaViolationsCard />);
+    expect(screen.getByText('Unable to load policy results')).toBeInTheDocument();
+  });
+
+  it('does not claim all applications passed when some reports failed', () => {
+    mockHook.mockReturnValue({
+      applications: [{ applicationName: 'acs', violationCount: 0, warningCount: 0 }],
+      exceptions: [],
+      totalWarnings: 0,
+      totalViolations: 0,
+      loaded: true,
+      settling: false,
+      partialError: new Error('Log failed'),
+    });
+    renderWithQueryClientAndRouter(<ConformaViolationsCard />);
+    expect(screen.queryByText('All applications passed')).not.toBeInTheDocument();
+    expect(screen.getByText('Some policy results could not be loaded')).toBeInTheDocument();
+  });
   beforeEach(() => {
     jest.clearAllMocks();
     trackEventMock = jest.fn();

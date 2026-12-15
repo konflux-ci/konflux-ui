@@ -6,7 +6,11 @@ import { useTaskRunsV2 } from '~/hooks/useTaskRunsV2';
 import { logger } from '~/monitoring/logger';
 import type { TaskRunKind } from '~/types';
 import type { ComponentKind } from '~/types/component';
-import type { ComponentConformaResult, ConformaRefreshState } from '~/types/conforma';
+import type {
+  ComponentConformaResult,
+  ConformaRefreshState,
+  ConformaResult,
+} from '~/types/conforma';
 import { TektonResourceLabel } from '~/types/coreTekton';
 import { getPipelineRunFromTaskRunOwnerRef } from '~/utils/common-utils';
 import {
@@ -69,12 +73,18 @@ export const pickNewest = (
  * Dashboard into an application's Conforma Results tab reuses cached log data
  * instead of re-fetching. Lookups and logs share separate concurrency limits across consumers,
  * and unused queries cancel queued and active HTTP work.
+ * Results are published individually; aggregatedLogError includes fill-in failures. A failed
+ * batch remains a partial error while fill-in discovery runs, then is ignored if that fallback
+ * completes successfully.
  *
  * @param namespace  Kubernetes namespace
  * @param components List of ComponentKind resources to query. Pass an empty
  *                   array while components are still loading.
  * @param options    Optional applicationName to scope the TaskRun batch watch
  *                   to a single application; omit for workspace-wide queries.
+ * @returns Per-component reports and loading/error state. `taskRunsLoaded` means batch discovery
+ *          has settled, whether it succeeded or failed; `aggregatedLogError` also includes
+ *          per-component lookup failures.
  */
 export const useComponentsConformaResults = (
   namespace: string,
@@ -107,9 +117,14 @@ export const useComponentsConformaResults = (
   const queryClient = useQueryClient();
   const { refetch: refetchTaskRuns } = taskRunWatchMeta;
   const onRefresh = React.useCallback(() => {
+    if (!namespace || components.length === 0) return;
     void queryClient.invalidateQueries({ queryKey: ['conforma-fillin', namespace] });
+    void queryClient.invalidateQueries({
+      queryKey: ['conforma-log', namespace],
+      predicate: (query) => query.state.status === 'error',
+    });
     void refetchTaskRuns();
-  }, [queryClient, namespace, refetchTaskRuns]);
+  }, [queryClient, namespace, components.length, refetchTaskRuns]);
 
   const refresh = React.useMemo(
     (): ConformaRefreshState => ({
@@ -145,7 +160,7 @@ export const useComponentsConformaResults = (
     });
   }, [components, taskRunsLoaded, latestPerComponent]);
 
-  const { fillInTaskRuns, fillInSettled, fillInErrorKey } = useQueries({
+  const { fillInTaskRuns, fillInSettled, fillInErrorKey, fillInError } = useQueries({
     queries: missingComponents.map((comp) => {
       const componentName = comp.metadata?.name;
       const appName = comp.spec?.application;
@@ -193,6 +208,7 @@ export const useComponentsConformaResults = (
         fillInTaskRuns: results.map((q) => q.data).filter((tr): tr is TaskRunKind => tr != null),
         fillInSettled: results.every((q) => !q.isLoading),
         fillInErrorKey: errors.map((e) => e.message).join('\0'),
+        fillInError: errors[0],
       };
     },
   });
@@ -228,7 +244,9 @@ export const useComponentsConformaResults = (
     queries: latestTaskRuns.map((tr) => {
       const key = ['conforma-log', namespace, tr.metadata?.uid, isKubearchiveLogsEnabled] as const;
       return {
-        queryKey: key,
+        queryKey: [...key, tr.status?.completionTime] as const,
+        // Completion retries an early failure, while an already parsed report remains valid.
+        initialData: () => queryClient.getQueryData<ConformaResult>([...key, undefined]),
         queryFn: ({ signal }) =>
           queueConformaRequest('log', signal, (requestSignal) =>
             resolveConformaResultFromTaskRun(
@@ -283,11 +301,11 @@ export const useComponentsConformaResults = (
   return {
     conformaByComponent,
     mergedLatestPerComponent,
-    taskRunsLoaded,
+    taskRunsLoaded: components.length === 0 || taskRunsLoaded,
     logsSettled,
     fillInSettled,
     taskRunsError,
-    aggregatedLogError,
+    aggregatedLogError: aggregatedLogError ?? fillInError,
     refresh,
   };
 };
