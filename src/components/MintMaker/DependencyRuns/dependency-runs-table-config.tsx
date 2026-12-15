@@ -11,6 +11,7 @@ import { type ColumnDefinition } from '~/shared/components/TableV2';
 import { PipelineRunKind } from '~/types';
 import { statusFilterConfig } from '~/utils/pipeline-run-filter-utils';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { isPreStartPipelineRunStatus } from '~/utils/plr-status-config';
 
 export const DEPENDENCY_RUNS_COLUMN_STATE_KEY = 'dependency-runs-list';
 
@@ -119,10 +120,10 @@ export const getDependencyRunsTableColumns = (
       const status = pipelineRunStatus(plr);
       return (
         <span data-test="dependency-run-duration">
-          {status !== runStatus.Pending ? (
-            <Duration startTime={plr.status?.startTime} endTime={plr.status?.completionTime} />
-          ) : (
+          {isPreStartPipelineRunStatus(status) ? (
             '-'
+          ) : (
+            <Duration startTime={plr.status?.startTime} endTime={plr.status?.completionTime} />
           )}
         </span>
       );

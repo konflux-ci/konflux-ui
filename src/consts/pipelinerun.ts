@@ -156,6 +156,7 @@ export const STALE_ARCHIVE_SUCCEEDED_REASONS: ReadonlySet<string> = new Set([
 
 export const UNFINISHED_PLR_STATUSES = [
   runStatus.Pending,
+  runStatus.Queued,
   runStatus.Running,
   runStatus.Idle,
   runStatus.Cancelling,
