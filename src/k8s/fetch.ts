@@ -84,6 +84,43 @@ type ResourceReadArgs = [url: string, ...args: FetchOptionArgs];
 
 const defaultTimeout = 60_000;
 
+/** Keep timeout and caller abort linked for the full response lifetime (including body). */
+const combineAbortSignals = (
+  timeoutSignal: AbortSignal,
+  callerSignal?: AbortSignal | null,
+): AbortSignal => {
+  if (!callerSignal) {
+    return timeoutSignal;
+  }
+
+  const combined = new AbortController();
+  const abortCombined = () => {
+    if (!combined.signal.aborted) {
+      combined.abort();
+    }
+  };
+  if (timeoutSignal.aborted || callerSignal.aborted) {
+    abortCombined();
+    return combined.signal;
+  }
+  timeoutSignal.addEventListener('abort', abortCombined);
+  callerSignal.addEventListener('abort', abortCombined);
+  return combined.signal;
+};
+
+const toTimeoutOrRethrow = (
+  error: unknown,
+  url: string,
+  timeout: number,
+  timeoutController: AbortController,
+  callerSignal?: AbortSignal | null,
+): never => {
+  if (timeoutController.signal.aborted && !callerSignal?.aborted) {
+    throw new TimeoutError(url, timeout);
+  }
+  throw error;
+};
+
 export const commonFetch = async (
   ...[apiUrl, requestInit = {}, timeout = defaultTimeout]: ResourceReadArgs
 ): Promise<Response> => {
@@ -99,61 +136,69 @@ export const commonFetch = async (
 
   // Abort the in-flight request on timeout so hung optional backends (e.g. kite)
   // cannot hold proxy connections until worker_connections are exhausted.
+  // Compose with the caller signal so cancellation still works during body reads
+  // after response headers arrive.
   const timeoutController = new AbortController();
   const timeoutId = setTimeout(() => timeoutController.abort(), timeout);
   const callerSignal = cleanRequestInit.signal;
-
-  const onCallerAbort = () => timeoutController.abort();
-  if (callerSignal) {
-    if (callerSignal.aborted) {
-      timeoutController.abort();
-    } else {
-      callerSignal.addEventListener('abort', onCallerAbort);
-    }
-  }
+  const signal = combineAbortSignals(timeoutController.signal, callerSignal);
 
   try {
     return await basicFetch(
       url,
-      applyDefaults(
-        { ...cleanRequestInit, signal: timeoutController.signal },
-        { method: 'GET' },
-      ),
+      applyDefaults({ ...cleanRequestInit, signal }, { method: 'GET' }),
     );
   } catch (error) {
-    if (timeoutController.signal.aborted && !callerSignal?.aborted) {
-      throw new TimeoutError(url, timeout);
-    }
-    throw error;
+    return toTimeoutOrRethrow(error, url, timeout, timeoutController, callerSignal);
   } finally {
     clearTimeout(timeoutId);
-    callerSignal?.removeEventListener('abort', onCallerAbort);
+  }
+};
+
+const fetchTextWithDeadline = async (
+  url: string,
+  requestInit: K8sRequestInit,
+  timeout: number,
+): Promise<string> => {
+  if (timeout <= 0) {
+    const response = await commonFetch(url, requestInit, 0);
+    return (await response.text()) ?? '';
+  }
+
+  // Keep one deadline across headers and body so a stalled response body cannot
+  // hang Issues (or other callers) after HTTP 200 headers arrive.
+  const timeoutController = new AbortController();
+  const timeoutId = setTimeout(() => timeoutController.abort(), timeout);
+  const callerSignal = requestInit.signal;
+  const signal = combineAbortSignals(timeoutController.signal, callerSignal);
+
+  try {
+    const response = await commonFetch(url, { ...requestInit, signal }, 0);
+    return (await response.text()) ?? '';
+  } catch (error) {
+    return toTimeoutOrRethrow(error, url, timeout, timeoutController, callerSignal);
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 
 export const commonFetchText = async (
   ...[url, requestInit = {}, timeout = defaultTimeout]: ResourceReadArgs
-): Promise<string> => {
-  const response = await commonFetch(
+): Promise<string> =>
+  fetchTextWithDeadline(
     url,
     applyDefaults(requestInit, { headers: { Accept: 'application/json' } }),
     timeout,
   );
-
-  const responseText = await response.text();
-
-  return responseText ?? '';
-};
 
 export const commonFetchJSON = async <TResult>(
   ...[url, requestInit = {}, timeout = defaultTimeout, isK8sAPIRequest = false]: ResourceReadArgs
 ): Promise<TResult> => {
-  const response = await commonFetch(
+  const responseText = await fetchTextWithDeadline(
     url,
     applyDefaults(requestInit, { headers: { Accept: 'application/json' } }),
     timeout,
   );
-  const responseText = await response.text();
   const data = JSON.parse(responseText) as TResult;
 
   if (isK8sAPIRequest && isK8sStatus(data) && data.status !== 'Success') {

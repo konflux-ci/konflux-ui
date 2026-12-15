@@ -137,11 +137,13 @@ describe('FeatureFlagsStore', () => {
 
     const callback = jest.fn();
     FeatureFlagsStore.subscribe(callback);
+    const previousConditions = FeatureFlagsStore.conditions;
 
     await FeatureFlagsStore.ensureConditions(['isKiteServiceEnabled']);
 
     expect(callback).toHaveBeenCalledTimes(1);
     expect(FeatureFlagsStore.conditions.isKiteServiceEnabled).toBe(true);
+    expect(FeatureFlagsStore.conditions).not.toBe(previousConditions);
   });
 
   it('should handle invalid localStorage data gracefully', () => {

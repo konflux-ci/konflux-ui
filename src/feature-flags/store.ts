@@ -129,7 +129,7 @@ const applyGuards = (
  * The flags are stored in localStorage in the format:
  * - __ff_overrides__ = {"flag1": true, "flag2": false}
  */
-const _conditions: ConditionState = conditionsLocalStorage.get({});
+let _conditions: ConditionState = conditionsLocalStorage.get({});
 let _state: FlagState = applyGuards(compose(location.search), _conditions);
 const subs = new Set<() => void>();
 
@@ -153,16 +153,19 @@ export const FeatureFlagsStore = {
   async ensureConditions(keys: ConditionKey[], ctx = {}) {
     const fresh = await evaluateConditions(keys, ctx);
 
-    // Merge; detect if any condition actually changed
+    // Replace the object when values change so useSyncExternalStore subscribers
+    // observe a new snapshot (in-place mutation would keep the same reference).
+    const nextConditions = { ..._conditions };
     let condsChanged = false;
     for (const k of Object.keys(fresh) as ConditionKey[]) {
-      if (_conditions[k] !== fresh[k]) {
-        _conditions[k] = fresh[k];
+      if (nextConditions[k] !== fresh[k]) {
+        nextConditions[k] = fresh[k];
         condsChanged = true;
       }
     }
     if (!condsChanged) return;
 
+    _conditions = nextConditions;
     // Persist for next boot
     conditionsLocalStorage.set(_conditions);
 
