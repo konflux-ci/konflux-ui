@@ -63,6 +63,58 @@ describe('pipelinerun-metadata', () => {
       expect(getPipelineRunMetadata(run, 'scenario', 'konflux')).toBe('s1');
     });
 
+    it('should read the renamed commit_sha annotation in both styles', () => {
+      const konfluxOnly = createRun({
+        annotations: { 'build.konflux-ci.dev/commit_sha': 'abc123' },
+      });
+      expect(getPipelineRunMetadata(konfluxOnly, 'commitSha')).toBe('abc123');
+      expect(getPipelineRunMetadata(konfluxOnly, 'commitSha', 'konflux')).toBe('abc123');
+      expect(getPipelineRunMetadata(konfluxOnly, 'commitSha', 'legacy')).toBeUndefined();
+
+      const legacyOnly = createRun({
+        annotations: { [PipelineRunLabel.COMMIT_ANNOTATION]: 'abc123' },
+      });
+      expect(getPipelineRunMetadata(legacyOnly, 'commitSha')).toBe('abc123');
+      expect(getPipelineRunMetadata(legacyOnly, 'commitSha', 'legacy')).toBe('abc123');
+    });
+
+    it('should prefer the konflux commit_sha when both annotations exist', () => {
+      const run = createRun({
+        annotations: {
+          [PipelineRunLabel.COMMIT_ANNOTATION]: 'old',
+          'build.konflux-ci.dev/commit_sha': 'new',
+        },
+      });
+      expect(getPipelineRunMetadata(run, 'commitSha')).toBe('new');
+    });
+
+    it('should read the renamed target_branch annotation in both styles', () => {
+      const konfluxOnly = createRun({
+        annotations: { 'build.konflux-ci.dev/target_branch': 'main' },
+      });
+      expect(getPipelineRunMetadata(konfluxOnly, 'targetBranch')).toBe('main');
+
+      const legacyOnly = createRun({
+        annotations: { [PipelineRunLabel.COMMIT_BRANCH_ANNOTATION]: 'main' },
+      });
+      expect(getPipelineRunMetadata(legacyOnly, 'targetBranch')).toBe('main');
+      expect(getPipelineRunMetadata(legacyOnly, 'targetBranch', 'legacy')).toBe('main');
+    });
+
+    it('should read the renamed repo annotation in both styles', () => {
+      const konfluxOnly = createRun({
+        annotations: { 'build.konflux-ci.dev/repo': 'https://github.com/org/repo' },
+      });
+      expect(getPipelineRunMetadata(konfluxOnly, 'repo')).toBe('https://github.com/org/repo');
+
+      const legacyOnly = createRun({
+        annotations: {
+          [PipelineRunLabel.BUILD_SERVICE_REPO_ANNOTATION]: 'https://github.com/org/repo',
+        },
+      });
+      expect(getPipelineRunMetadata(legacyOnly, 'repo')).toBe('https://github.com/org/repo');
+    });
+
     it('should return undefined when neither binding exists', () => {
       const run = createRun({});
       (['component', 'pipelineType', 'componentVersion'] as const).forEach((field) => {
@@ -91,8 +143,18 @@ describe('pipelinerun-metadata', () => {
         createRun({ labels: { 'build.konflux-ci.dev/component': 'api' } }),
         createRun({ labels: { 'pipelines.konflux-ci.dev/type': 'build' } }),
         createRun({ annotations: { 'build.konflux-ci.dev/version': 'v1' } }),
+        createRun({ annotations: { 'build.konflux-ci.dev/commit_sha': 'abc123' } }),
+        createRun({ annotations: { 'build.konflux-ci.dev/repo': 'https://github.com/org/repo' } }),
       ];
       runs.forEach((run) => expect(inferPipelineRunMetadataStyle(run)).toBe('konflux'));
+    });
+
+    it('should infer legacy from a legacy-only commit_sha annotation', () => {
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ annotations: { [PipelineRunLabel.COMMIT_ANNOTATION]: 'abc123' } }),
+        ),
+      ).toBe('legacy');
     });
 
     it('should infer legacy when only legacy bindings exist', () => {
