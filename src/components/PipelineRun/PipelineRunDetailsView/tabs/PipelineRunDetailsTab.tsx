@@ -20,7 +20,6 @@ import GitRepoLink from '~/components/GitLink/GitRepoLink';
 import MetadataList from '~/components/MetadataList';
 import { useModalLauncher } from '~/components/modal/ModalProvider';
 import { usePipelineRunImageData } from '~/components/PipelineRun/PipelineRunDetailsView/usePipelineRunImageData';
-import { StatusIconWithText } from '~/components/StatusIcon/StatusIcon';
 import { PipelineRunLabel, runStatus } from '~/consts/pipelinerun';
 import { usePipelineRunV2 } from '~/hooks/usePipelineRunsV2';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
@@ -42,8 +41,8 @@ import { getPLRLogSnippet } from '~/shared/components/pipeline-run-logs/logs/pip
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { getCommitSha, getCommitShortName } from '~/utils/commits-utils';
-import { pipelineRunStatus } from '~/utils/pipeline-utils';
 import { getSourceUrl } from '~/utils/pipelinerun-utils';
+import { PLRStatus } from '~/utils/plr-status-config';
 import RelatedPipelineRuns from '../RelatedPipelineRuns';
 import { getSBOMsFromTaskRuns } from '../utils/pipelinerun-utils';
 import PipelineRunVisualization from '../visualization/PipelineRunVisualization';
@@ -95,7 +94,7 @@ const PipelineRunDetailsTab: React.FC = () => {
   const applicationName = pipelineRun.metadata?.labels[PipelineRunLabel.APPLICATION];
 
   const sourceUrl = getSourceUrl(pipelineRun);
-  const pipelineStatus = !error ? pipelineRunStatus(pipelineRun) : null;
+  const pipelineStatus = !error ? PLRStatus.registry.deriveStatus(pipelineRun) : null;
   const integrationTestName = pipelineRun.metadata.labels[PipelineRunLabel.TEST_SERVICE_SCENARIO];
   const snapshot =
     pipelineRun.metadata?.annotations?.[PipelineRunLabel.SNAPSHOT] ||
@@ -186,9 +185,9 @@ const PipelineRunDetailsTab: React.FC = () => {
                 <DescriptionListGroup>
                   <DescriptionListTerm>Status</DescriptionListTerm>
                   <DescriptionListDescription>
-                    <StatusIconWithText
+                    <PLRStatus.StatusIconWithText
                       status={pipelineStatus}
-                      dataTestAttribute={'pipelinerun-details status'}
+                      dataTestAttribute="pipelinerun-details status"
                     />
                   </DescriptionListDescription>
                 </DescriptionListGroup>

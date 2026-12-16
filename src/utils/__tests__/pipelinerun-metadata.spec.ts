@@ -1,6 +1,8 @@
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { PipelineRunKind } from '~/types';
 import {
+  applyPipelineRunClientFilters,
+  buildPipelineRunListQueryPlan,
   getPipelineRunMetadata,
   inferPipelineRunMetadataStyle,
   PipelineRunMetadataFilter,
@@ -52,6 +54,14 @@ describe('pipelinerun-metadata', () => {
       expect(getPipelineRunMetadata(run, 'componentVersion', 'konflux')).toBe('v2');
     });
 
+    it('should read the scenario label in both styles', () => {
+      // shared-domain label: one key serves both models
+      const run = createRun({ labels: { [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1' } });
+      expect(getPipelineRunMetadata(run, 'scenario')).toBe('s1');
+      expect(getPipelineRunMetadata(run, 'scenario', 'legacy')).toBe('s1');
+      expect(getPipelineRunMetadata(run, 'scenario', 'konflux')).toBe('s1');
+    });
+
     it('should return undefined when neither binding exists', () => {
       const run = createRun({});
       (['component', 'pipelineType', 'componentVersion'] as const).forEach((field) => {
@@ -66,6 +76,11 @@ describe('pipelinerun-metadata', () => {
         labels: { 'build.konflux-ci.dev/component': 'api' },
       });
       expect(getPipelineRunMetadata(run, 'component', 'legacy')).toBeUndefined();
+    });
+
+    it('should return undefined for an undefined run (loading states)', () => {
+      expect(getPipelineRunMetadata(undefined, 'component')).toBeUndefined();
+      expect(getPipelineRunMetadata(undefined, 'component', 'legacy')).toBeUndefined();
     });
   });
 
@@ -91,6 +106,16 @@ describe('pipelinerun-metadata', () => {
         createRun({ labels: { [PipelineRunLabel.COMPONENT_VERSION]: 'v1' } }),
       ];
       runs.forEach((run) => expect(inferPipelineRunMetadataStyle(run)).toBe('legacy'));
+    });
+
+    it('should not infer konflux from shared-key fields like the scenario label', () => {
+      // both models stamp the same scenario label; it cannot discriminate
+      // style — a legacy test run carrying only it must stay legacy
+      expect(
+        inferPipelineRunMetadataStyle(
+          createRun({ labels: { [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1' } }),
+        ),
+      ).toBe('legacy');
     });
 
     it('should infer konflux when both styles are keyed', () => {
@@ -296,6 +321,121 @@ describe('pipelinerun-metadata', () => {
           filters: [{ field: 'component', operator: 'in', values: [] }],
         }),
       ).toEqual({ cel: '', clientFilters: [] });
+    });
+  });
+
+  describe('applyPipelineRunClientFilters', () => {
+    it('should apply in-filters exactly', () => {
+      const runs = [
+        createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'api' } }),
+        createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'web' } }),
+      ];
+      const filtered = applyPipelineRunClientFilters(runs, [
+        { field: 'component', operator: 'in', values: ['api'] },
+      ]);
+      expect(filtered).toEqual([runs[0]]);
+    });
+
+    it('should apply contains filters case-insensitively', () => {
+      const runs = [createRun({ annotations: { 'build.konflux-ci.dev/version': 'v1.2.3' } })];
+      const filtered = applyPipelineRunClientFilters(runs, [
+        { field: 'componentVersion', operator: 'contains', values: ['V1.2'] },
+      ]);
+      expect(filtered).toEqual(runs);
+    });
+
+    it('should read with the scoped style', () => {
+      const runs = [
+        createRun({
+          labels: { [PipelineRunLabel.COMPONENT_VERSION]: 'v1' },
+          annotations: { 'build.konflux-ci.dev/version': 'v2' },
+        }),
+      ];
+      const filter: PipelineRunMetadataFilter[] = [
+        { field: 'componentVersion', operator: 'in', values: ['v1'] },
+      ];
+      expect(applyPipelineRunClientFilters(runs, filter, 'legacy')).toEqual(runs);
+      expect(applyPipelineRunClientFilters(runs, filter, 'konflux')).toEqual([]);
+    });
+
+    it('should prefer the konflux key without a style', () => {
+      const runs = [
+        createRun({
+          labels: {
+            [PipelineRunLabel.COMPONENT]: 'old',
+            'build.konflux-ci.dev/component': 'new',
+          },
+        }),
+      ];
+      expect(
+        applyPipelineRunClientFilters(runs, [
+          { field: 'component', operator: 'in', values: ['new'] },
+        ]),
+      ).toEqual(runs);
+      expect(
+        applyPipelineRunClientFilters(runs, [
+          { field: 'component', operator: 'in', values: ['old'] },
+        ]),
+      ).toEqual([]);
+    });
+
+    it('should treat empty values and empty filters as no-ops', () => {
+      const runs = [createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'api' } })];
+      expect(
+        applyPipelineRunClientFilters(runs, [{ field: 'component', operator: 'in', values: [] }]),
+      ).toEqual(runs);
+      expect(applyPipelineRunClientFilters(runs, [])).toEqual(runs);
+    });
+  });
+
+  describe('buildPipelineRunListQueryPlan', () => {
+    it('should build a selector, CEL filter, and client filters from a query', () => {
+      const plan = buildPipelineRunListQueryPlan({
+        style: 'legacy',
+        filters: [{ field: 'component', operator: 'in', values: ['api'] }],
+      });
+      expect(plan.selector).toEqual({
+        matchLabels: { [PipelineRunLabel.COMPONENT]: 'api' },
+      });
+      expect(plan.tektonResultsFilter).toContain(PipelineRunLabel.COMPONENT);
+      expect(plan.clientFilters).toEqual([]);
+    });
+
+    it('should merge non-metadata selector extensions', () => {
+      const plan = buildPipelineRunListQueryPlan(
+        { style: 'legacy', filters: [{ field: 'component', operator: 'in', values: ['api'] }] },
+        {
+          filterByName: 'my-run',
+          matchExpressions: [
+            { key: PipelineRunLabel.APPLICATION, operator: 'In', values: ['app'] },
+          ],
+        },
+      );
+      expect(plan.selector).toEqual({
+        filterByName: 'my-run',
+        matchLabels: { [PipelineRunLabel.COMPONENT]: 'api' },
+        matchExpressions: [{ key: PipelineRunLabel.APPLICATION, operator: 'In', values: ['app'] }],
+      });
+    });
+
+    it('should omit matchExpressions when empty and dedupe client filters', () => {
+      const plan = buildPipelineRunListQueryPlan({
+        style: 'legacy',
+        filters: [{ field: 'component', operator: 'contains', values: ['ap'] }],
+      });
+      expect(plan.selector).toEqual({});
+      expect('matchExpressions' in plan.selector).toBe(false);
+      expect(plan.clientFilters).toEqual([
+        { field: 'component', operator: 'contains', values: ['ap'] },
+      ]);
+    });
+
+    it('should reject mixed queries', () => {
+      expect(() =>
+        buildPipelineRunListQueryPlan({
+          filters: [{ field: 'component', operator: 'in', values: ['api'] }],
+        }),
+      ).toThrow(/Mixed queries are not supported/);
     });
   });
 });

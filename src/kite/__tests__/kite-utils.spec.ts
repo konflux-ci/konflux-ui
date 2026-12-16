@@ -19,6 +19,10 @@ jest.mock('../kite-fetch', () => ({
   fetchIssues: jest.fn(),
 }));
 
+jest.mock('../conditional-checks', () => ({
+  useIsKiteServiceEnabled: jest.fn(() => ({ isKiteServiceEnabled: true })),
+}));
+
 const mockFetchIssues = fetchIssues as jest.MockedFunction<typeof fetchIssues>;
 
 // Mock data
@@ -123,7 +127,8 @@ describe('kite-utils', () => {
       const options = createGetIssueQueryOptions(mockIssueQuery);
       mockFetchIssues.mockResolvedValue(mockIssueResponse);
 
-      const result = await options.queryFn();
+      expect(typeof options.queryFn).toBe('function');
+      const result = await (options.queryFn as () => Promise<IssueResponse>)();
 
       expect(mockFetchIssues).toHaveBeenCalledWith(mockIssueQuery);
       expect(result).toEqual(mockIssueResponse);

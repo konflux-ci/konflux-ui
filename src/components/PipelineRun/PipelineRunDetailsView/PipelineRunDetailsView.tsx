@@ -4,7 +4,6 @@ import { Bullseye, Spinner } from '@patternfly/react-core';
 import { useApplicationBreadcrumbs } from '~/components/Applications/breadcrumbs/breadcrumb-utils';
 import { DetailsPage } from '~/components/DetailsPage';
 import { usePipelineRunDetailsPageActions } from '~/components/PipelineRun/PipelineRunListView/pipelinerun-actions';
-import { StatusIconWithTextLabel } from '~/components/topology/StatusIcon';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { CONFORMA_TASK, ROXCTL_SCAN_TASK } from '~/consts/security';
 import { usePipelineRunV2 } from '~/hooks/usePipelineRunsV2';
@@ -18,7 +17,8 @@ import {
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { isResourceEnterpriseContract } from '~/utils/conforma-utils';
-import { isTaskRunInPipelineRun, pipelineRunStatus } from '~/utils/pipeline-utils';
+import { isTaskRunInPipelineRun } from '~/utils/pipeline-utils';
+import { PLRStatus } from '~/utils/plr-status-config';
 
 export const PipelineRunDetailsView: React.FC = () => {
   const { pipelineRunName } = useParams();
@@ -32,7 +32,7 @@ export const PipelineRunDetailsView: React.FC = () => {
   const actions = usePipelineRunDetailsPageActions(pipelineRun);
 
   const plrStatus = React.useMemo(
-    () => (loaded && pipelineRun && !error ? pipelineRunStatus(pipelineRun) : null),
+    () => (loaded && pipelineRun && !error ? PLRStatus.registry.deriveStatus(pipelineRun) : null),
     [loaded, pipelineRun, error],
   );
 
@@ -114,7 +114,7 @@ export const PipelineRunDetailsView: React.FC = () => {
       title={
         <>
           <span className="pf-v6-u-mr-sm">{pipelineRunName}</span>
-          {plrStatus ? <StatusIconWithTextLabel status={plrStatus} /> : null}
+          {plrStatus ? <PLRStatus.StatusIconWithTextLabel status={plrStatus} /> : null}
         </>
       }
       actions={actions}

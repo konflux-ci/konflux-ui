@@ -32,7 +32,8 @@ const RUN_STATUS_SEVERITIES = [
   runStatus.Idle,
   runStatus.Unknown,
   runStatus.Pending,
-  runStatus.Pending,
+  // Queued runs are not started yet, so they weigh the same as Pending in the aggregate.
+  runStatus.Queued,
   runStatus['In Progress'],
   runStatus.PipelineNotStarted,
   runStatus.Running,

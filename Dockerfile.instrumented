@@ -41,7 +41,7 @@ COPY aliases.config.js aliases.config.js
 RUN yarn install --immutable
 RUN yarn build:instrumented
 
-FROM registry.access.redhat.com/ubi9/nginx-120@sha256:f83d9c62c22e0d6f241fb38d42c460eb58611c2b812f06abaa5093c8e1aef6a2
+FROM registry.access.redhat.com/ubi9/nginx-120@sha256:c9c1c8dec33e0174f7d31c1b3ac8b14d837e25fa9085a62ec2cd2d176b7944f7
 
 COPY --from=builder /opt/app-root/src/dist/* /opt/app-root/src/
 

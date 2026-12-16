@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import { screen } from '@testing-library/react';
+import { usePipelineRunsForComponentCommit } from '~/components/CommitsList/CommitDetails/usePipelineRunsForComponentCommit';
 import { PipelineRunLabel, PipelineRunType, runStatus } from '~/consts/pipelinerun';
 import { usePipelineRunsForCommitV2 } from '~/hooks/usePipelineRunsForCommitV2';
 import { PipelineRunKind } from '~/types';
@@ -7,9 +8,15 @@ import { mockUseNamespaceHook } from '../../../../../unit-test-utils';
 import { createUseParamsMock } from '../../../../../unit-test-utils/mock-react-router';
 import { renderWithQueryClientAndRouter } from '../../../../../unit-test-utils/rendering-utils';
 import { CommitIntegrationTestsList } from '../CommitIntegrationTestsList';
+import { ComponentCommitIntegrationTestsList } from '../ComponentCommitIntegrationTestsList';
 
 jest.mock('~/hooks/usePipelineRunsForCommitV2', () => ({
   usePipelineRunsForCommitV2: jest.fn(),
+}));
+
+jest.mock('~/components/CommitsList/CommitDetails/usePipelineRunsForComponentCommit', () => ({
+  // default implementation so no test relies on a previous test's value
+  usePipelineRunsForComponentCommit: jest.fn(() => [[], false, undefined]),
 }));
 
 const mockUsePipelineRunsForCommitV2 = usePipelineRunsForCommitV2 as jest.Mock;
@@ -172,7 +179,7 @@ describe('CommitIntegrationTestsList', () => {
       expect(container.firstChild).toBeNull();
     });
 
-    it('should render nothing when hook returns an error', () => {
+    it('should render the error line when hook returns an error', () => {
       mockUsePipelineRunsForCommitV2.mockReturnValue([
         [createMockTestPipelineRun('plr-1', 'comp')],
         true,
@@ -181,11 +188,10 @@ describe('CommitIntegrationTestsList', () => {
         { hasNextPage: false, isFetchingNextPage: false },
       ]);
 
-      const { container } = renderWithQueryClientAndRouter(
-        <CommitIntegrationTestsList {...defaultProps} />,
-      );
+      renderWithQueryClientAndRouter(<CommitIntegrationTestsList {...defaultProps} />);
 
-      expect(container.firstChild).toBeNull();
+      expect(screen.getByText('Test pipeline runs')).toBeInTheDocument();
+      expect(screen.getByText('Failed to load test pipeline runs')).toBeInTheDocument();
     });
   });
 
@@ -327,5 +333,123 @@ describe('CommitIntegrationTestsList', () => {
       expect(list).toBeInTheDocument();
       expect(screen.getAllByRole('listitem')).toHaveLength(1);
     });
+  });
+});
+
+describe('ComponentCommitIntegrationTestsList (component context)', () => {
+  const mockUseComponentCommitRuns = jest.mocked(usePipelineRunsForComponentCommit);
+
+  const withKonfluxLabels = (name: string, labels: Record<string, string>): PipelineRunKind =>
+    ({
+      apiVersion: 'tekton.dev/v1',
+      kind: 'PipelineRun',
+      metadata: {
+        name,
+        namespace: 'test-ns',
+        creationTimestamp: '2026-01-02T00:00:00Z',
+        labels,
+      },
+      spec: {},
+      status: {
+        conditions: [{ type: 'Succeeded', status: 'True' }],
+      },
+    }) as unknown as PipelineRunKind;
+
+  const konfluxScenarioTestRun = withKonfluxLabels('component-test-run', {
+    'build.konflux-ci.dev/component': 'my-component',
+    'pipelines.konflux-ci.dev/type': PipelineRunType.TEST,
+    [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1',
+  });
+
+  const konfluxScenarioBuildRun = withKonfluxLabels('component-build-run', {
+    'build.konflux-ci.dev/component': 'my-component',
+    'pipelines.konflux-ci.dev/type': PipelineRunType.BUILD,
+    [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's1',
+  });
+
+  const konfluxOtherScenarioTestRun = withKonfluxLabels('s2-test-run', {
+    'build.konflux-ci.dev/component': 'my-component',
+    'pipelines.konflux-ci.dev/type': PipelineRunType.TEST,
+    [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 's2',
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockUseNamespaceHook('test-ns');
+    // the component-scoped route has no applicationName param
+    createUseParamsMock({ commitName: 'abc123' });
+    // explicit default: clearAllMocks keeps earlier implementations sticky,
+    // so without this each test would depend on the previous test's value
+    mockUseComponentCommitRuns.mockReturnValue([[], false, undefined]);
+  });
+
+  it('queries the component commit runs through the shared-cache hook', () => {
+    renderWithQueryClientAndRouter(
+      <ComponentCommitIntegrationTestsList
+        componentName="my-component"
+        integrationTestScenario="s1"
+      />,
+    );
+
+    expect(mockUseComponentCommitRuns).toHaveBeenCalledWith('test-ns', 'my-component', 'abc123');
+  });
+
+  it('lists the scenario TEST runs with namespace-scoped links', () => {
+    mockUseComponentCommitRuns.mockReturnValue([
+      [konfluxScenarioTestRun, konfluxScenarioBuildRun, konfluxOtherScenarioTestRun],
+      true,
+      undefined,
+    ]);
+
+    renderWithQueryClientAndRouter(
+      <ComponentCommitIntegrationTestsList
+        componentName="my-component"
+        integrationTestScenario="s1"
+      />,
+    );
+
+    expect(screen.getByText('Test pipeline runs')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'component-test-run, Succeeded' })).toHaveAttribute(
+      'href',
+      '/ns/test-ns/pipelineruns/component-test-run',
+    );
+    // BUILD runs of the same commit and TEST runs of other scenarios are excluded
+    expect(screen.queryByText('component-build-run')).toBeNull();
+    expect(screen.queryByText('s2-test-run')).toBeNull();
+  });
+
+  it('renders nothing while the runs are not loaded', () => {
+    renderWithQueryClientAndRouter(
+      <ComponentCommitIntegrationTestsList
+        componentName="my-component"
+        integrationTestScenario="s1"
+      />,
+    );
+
+    expect(screen.queryByText('Test pipeline runs')).toBeNull();
+  });
+
+  it('renders nothing without a component context', () => {
+    renderWithQueryClientAndRouter(
+      <ComponentCommitIntegrationTestsList integrationTestScenario="s1" />,
+    );
+
+    // the shared query stays disabled without component/commit context
+    expect(mockUseComponentCommitRuns).toHaveBeenCalledWith(null, '', 'abc123');
+    expect(screen.queryByText('Test pipeline runs')).toBeNull();
+  });
+
+  it('renders the error line when the runs fetch fails', () => {
+    mockUseComponentCommitRuns.mockReturnValue([[], true, new Error('Failed to load')]);
+
+    renderWithQueryClientAndRouter(
+      <ComponentCommitIntegrationTestsList
+        componentName="my-component"
+        integrationTestScenario="s1"
+      />,
+    );
+
+    expect(screen.getByText('Test pipeline runs')).toBeInTheDocument();
+    expect(screen.getByText('Failed to load test pipeline runs')).toBeInTheDocument();
   });
 });

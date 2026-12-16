@@ -9,8 +9,11 @@ import {
   DropdownList,
   Flex,
   FlexItem,
+  List,
+  ListItem,
   MenuToggle,
   Popover,
+  pluralize,
   SearchInput,
   Spinner,
   Toolbar,
@@ -37,6 +40,7 @@ import {
 } from '~/shared/components/keyboard-shortcut-hint';
 import { useAutoScrollWithResume } from '~/shared/components/pipeline-run-logs/logs/useAutoScrollWithResume';
 import { LoadingInline } from '~/shared/components/status-box/StatusBox';
+import { useToast } from '~/shared/components/toast';
 import {
   type LogSection,
   type NormalizedLogSection,
@@ -49,6 +53,7 @@ import { useContainerHeight } from '~/shared/hooks';
 import { useFullscreen } from '~/shared/hooks/fullscreen';
 import { TaskRunKind } from '~/types';
 import { useLogSearch } from '../useLogSearch';
+import type { DownloadAllLogsCallback } from './logs-utils';
 import LogsTaskDuration from './LogsTaskDuration';
 import { useLineWrap } from './useLineWrap';
 import { useLogViewerTheme } from './useLogViewerTheme';
@@ -72,7 +77,7 @@ export type Props = {
   normalizedSections?: NormalizedLogSection[];
   allowAutoScroll?: boolean;
   downloadAllLabel?: string;
-  onDownloadAll?: () => Promise<Error>;
+  onDownloadAll?: DownloadAllLogsCallback;
   onDownloadFullLogs?: (sectionIndex: number) => Promise<void>;
   onViewFullLogs?: (sectionIndex: number) => void;
   taskRun: TaskRunKind | null;
@@ -136,6 +141,7 @@ const LogViewer: React.FC<Props> = ({
   const [downloadAllStatus, setDownloadAllStatus] = React.useState(false);
   const [isDownloadOpen, setIsDownloadOpen] = React.useState(false);
   const [wrapLines, setWrapLines] = useLineWrap();
+  const { addToast, updateToast, removeToast } = useToast();
 
   const downloadLogs = () => {
     if (!downloadData) return;
@@ -146,14 +152,74 @@ const LogViewer: React.FC<Props> = ({
   };
 
   const startDownloadAll = () => {
+    if (!onDownloadAll) return;
+
     setDownloadAllStatus(true);
-    onDownloadAll?.()
-      .then(() => {
+    const progressId = addToast({
+      title: 'Preparing task logs',
+      description: 'Waiting for log content.',
+      percentage: 0,
+      timeout: false,
+    });
+
+    onDownloadAll((percentage) => {
+      updateToast(progressId, { percentage });
+    })
+      .then((result) => {
+        removeToast(progressId);
         setDownloadAllStatus(false);
+
+        if (result.failedSteps.length > 0) {
+          addToast({
+            variant: 'danger',
+            title: `Unable to download logs for ${pluralize(result.failedSteps.length, 'step')}`,
+            description: (
+              <>
+                <p>The downloaded file may be incomplete.</p>
+                <List>
+                  {result.failedSteps.map((step) => (
+                    <ListItem key={`${step.taskName}-${step.stepName}`}>
+                      {step.taskName}: {step.stepName}
+                    </ListItem>
+                  ))}
+                </List>
+              </>
+            ),
+          });
+          return;
+        }
+
+        const unavailableCount = result.skippedWaitingCount + result.timedOutCount;
+        if (unavailableCount > 0) {
+          const parts: string[] = [];
+          if (result.skippedWaitingCount > 0) {
+            parts.push(pluralize(result.skippedWaitingCount, 'waiting step'));
+          }
+
+          if (result.timedOutCount > 0) {
+            parts.push(`${pluralize(result.timedOutCount, 'step')} that timed out`);
+          }
+
+          addToast({
+            variant: 'warning',
+            title: 'Log download started with incomplete sections',
+            description: `${parts.join(' and ')} ${parts.length > 1 ? 'were' : 'was'} unavailable. The downloaded file may be incomplete.`,
+          });
+          return;
+        }
+
+        addToast({
+          title: 'Log download finished',
+          description: 'Check your browser downloads.',
+          variant: 'success',
+          timeout: 3000,
+        });
       })
       .catch((err: Error) => {
+        removeToast(progressId);
         setDownloadAllStatus(false);
         logger.warn(err.message || 'Error downloading logs.');
+        addToast({ title: 'Unable to prepare task logs', variant: 'danger' });
       });
   };
 

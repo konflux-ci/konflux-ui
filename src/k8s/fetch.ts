@@ -93,17 +93,42 @@ export const commonFetch = async (
     ? `/api/k8s/${pathPrefix}${apiUrl}`
     : `/api/k8s${apiUrl}`;
 
-  const fetchPromise = basicFetch(url, applyDefaults(cleanRequestInit, { method: 'GET' }));
-
   if (timeout <= 0) {
-    return fetchPromise;
+    return basicFetch(url, applyDefaults(cleanRequestInit, { method: 'GET' }));
   }
 
-  const timeoutPromise = new Promise<Response>((_, reject) => {
-    setTimeout(() => reject(new TimeoutError(url, timeout)), timeout);
-  });
+  // Abort the in-flight request on timeout so hung optional backends (e.g. kite)
+  // cannot hold proxy connections until worker_connections are exhausted.
+  const timeoutController = new AbortController();
+  const timeoutId = setTimeout(() => timeoutController.abort(), timeout);
+  const callerSignal = cleanRequestInit.signal;
 
-  return Promise.race([fetchPromise, timeoutPromise]);
+  const onCallerAbort = () => timeoutController.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      timeoutController.abort();
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort);
+    }
+  }
+
+  try {
+    return await basicFetch(
+      url,
+      applyDefaults(
+        { ...cleanRequestInit, signal: timeoutController.signal },
+        { method: 'GET' },
+      ),
+    );
+  } catch (error) {
+    if (timeoutController.signal.aborted && !callerSignal?.aborted) {
+      throw new TimeoutError(url, timeout);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
+  }
 };
 
 export const commonFetchText = async (

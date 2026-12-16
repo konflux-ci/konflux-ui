@@ -19,6 +19,7 @@ import {
   isContainerStepCompleted,
   LOG_SOURCE_TERMINATED,
 } from '../utils';
+import type { DownloadAllLogsCallback } from './logs-utils';
 import LogViewer, { type Props as LogViewerProps } from './LogViewer';
 
 const WEB_SOCKET_RETRY_COUNT = 5;
@@ -53,7 +54,7 @@ type LogsProps = {
   containers: ContainerSpec[];
   onScroll?: LogViewerProps['onScroll'];
   downloadAllLabel?: string;
-  onDownloadAll?: () => Promise<Error>;
+  onDownloadAll?: DownloadAllLogsCallback;
   taskRun: TaskRunKind | null;
   isLoading: boolean;
   allowAutoScroll: boolean;

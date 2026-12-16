@@ -1,6 +1,6 @@
 import { commonFetchJSON } from '~/k8s';
 import { createMockIssue } from '~/unit-test-utils/mock-issues';
-import { PLUGIN_KITE } from '../const';
+import { KITE_FETCH_TIMEOUT_MS, PLUGIN_KITE } from '../const';
 import { IssueState } from '../issue-type';
 import { resolveIssue } from '../kite-fetch';
 
@@ -25,6 +25,7 @@ describe('resolveIssue', () => {
     expect(mockCommonFetchJSON).toHaveBeenCalledWith(
       '/api/v1/issues/issue-123/resolve?namespace=test-ns',
       { method: 'POST', pathPrefix: PLUGIN_KITE },
+      KITE_FETCH_TIMEOUT_MS,
     );
     expect(result).toEqual(resolved);
   });
@@ -35,10 +36,14 @@ describe('resolveIssue', () => {
 
     await resolveIssue('issue-123');
 
-    expect(mockCommonFetchJSON).toHaveBeenCalledWith('/api/v1/issues/issue-123/resolve', {
-      method: 'POST',
-      pathPrefix: PLUGIN_KITE,
-    });
+    expect(mockCommonFetchJSON).toHaveBeenCalledWith(
+      '/api/v1/issues/issue-123/resolve',
+      {
+        method: 'POST',
+        pathPrefix: PLUGIN_KITE,
+      },
+      KITE_FETCH_TIMEOUT_MS,
+    );
   });
 
   it('should call enconded issue id', async () => {
@@ -47,10 +52,14 @@ describe('resolveIssue', () => {
 
     await resolveIssue('issue-12#3');
 
-    expect(mockCommonFetchJSON).toHaveBeenCalledWith('/api/v1/issues/issue-12%233/resolve', {
-      method: 'POST',
-      pathPrefix: PLUGIN_KITE,
-    });
+    expect(mockCommonFetchJSON).toHaveBeenCalledWith(
+      '/api/v1/issues/issue-12%233/resolve',
+      {
+        method: 'POST',
+        pathPrefix: PLUGIN_KITE,
+      },
+      KITE_FETCH_TIMEOUT_MS,
+    );
   });
 
   it('should propagate request failures', async () => {

@@ -17,6 +17,8 @@ const buildStatusString = (status: runStatus) => {
     case runStatus.FailedToStart:
     case runStatus.TestFailed:
       return 'Build failed';
+    case runStatus.Queued:
+      return 'Build queued';
     case runStatus['In Progress']:
     case runStatus.Pending:
     case runStatus.Running:

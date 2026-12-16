@@ -333,6 +333,19 @@ describe('tekton-results', () => {
         );
       });
 
+      it('should search the konflux component label first, with legacy fallback', () => {
+        const result = commitSearchFilter('my-component');
+        // konflux-first, matching the in-memory pipelineRunMatchesCommitSearch
+        expect(result).toContain(
+          'data.metadata.labels["build.konflux-ci.dev/component"].contains("my-component")',
+        );
+        // the legacy label only matches when the konflux key is absent
+        expect(result).toContain(
+          '(!("build.konflux-ci.dev/component" in data.metadata.labels) && ' +
+            'data.metadata.labels["appstudio.openshift.io/component"].contains("my-component"))',
+        );
+      });
+
       it('should search across PR number label and strip # prefix', () => {
         const result = commitSearchFilter('#42');
         expect(result).toContain(

@@ -229,6 +229,38 @@ const pipelineRuns: PipelineRunKind[] = [
       key: 'key3',
     },
   },
+  {
+    kind: 'PipelineRun',
+    apiVersion: 'tekton.dev/v1beta1',
+    metadata: {
+      creationTimestamp: '2022-08-04T16:23:43Z',
+      name: 'basic-node-js-queued',
+      namespace: 'test',
+      labels: {
+        'appstudio.openshift.io/component': 'sample-component',
+        'pipelinesascode.tekton.dev/event-type': 'pull_request',
+        [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD as string,
+        'kueue.x-k8s.io/queue-name': 'default-queue',
+      },
+      annotations: {
+        [PipelineRunLabel.COMMIT_PROVIDER_LABEL]: 'github',
+      },
+    },
+    spec: {
+      key: 'key4',
+      status: 'PipelineRunPending',
+    },
+    status: {
+      conditions: [
+        {
+          status: 'Unknown',
+          type: 'Succeeded',
+          reason: 'PipelineRunPending',
+          message: 'PipelineRun is pending',
+        },
+      ],
+    } as PipelineRunStatus,
+  },
 ];
 
 const pipelineRunsWithoutToSorted = (): PipelineRunKind[] => {
@@ -432,6 +464,31 @@ describe('Pipeline run List', () => {
     fireEvent.click(succeededOption);
     r.rerender(<TestedComponent name={appName} />);
     expect(succeededOption).not.toBeChecked();
+  });
+
+  it('should offer and filter by the Queued status option', async () => {
+    const r = renderWithQueryClient(<TestedComponent name={appName} />);
+
+    const statusFilter = screen.getByRole('button', {
+      name: /status filter menu/i,
+    });
+    fireEvent.click(statusFilter);
+
+    const queuedOption = r.getByLabelText(/queued/i, {
+      selector: 'input',
+    });
+    expect(queuedOption).toBeInTheDocument();
+
+    await act(() => fireEvent.click(queuedOption));
+
+    r.rerender(<TestedComponent name={appName} />);
+
+    await waitFor(() => {
+      expect(screen.queryByText('basic-node-js-queued')).toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-first')).not.toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-second')).not.toBeInTheDocument();
+      expect(screen.queryByText('basic-node-js-third')).not.toBeInTheDocument();
+    });
   });
 
   it('should render filtered pipelinerun list by type', async () => {

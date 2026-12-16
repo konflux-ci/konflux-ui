@@ -3,15 +3,10 @@ import { Link } from 'react-router-dom';
 import { Skeleton, Tooltip } from '@patternfly/react-core';
 import { ClipboardCheckIcon } from '@patternfly/react-icons/dist/esm/icons/clipboard-check-icon';
 import { ExclamationTriangleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
-import { StatusIconWithText } from '~/components/StatusIcon/StatusIcon';
+import PipelineRunStatus from '~/components/PipelineRunsPage/PipelineRunStatus';
 import { TriggerColumnData } from '~/components/trigger-column-data/trigger-column-data';
 import { PipelineRunColumnKeys } from '~/consts/pipeline';
-import {
-  PipelineRunLabel,
-  PipelineRunType,
-  runStatus,
-  UNFINISHED_PLR_STATUSES,
-} from '~/consts/pipelinerun';
+import { PipelineRunLabel, PipelineRunType, UNFINISHED_PLR_STATUSES } from '~/consts/pipelinerun';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useKarchScanResults } from '~/hooks/useScanResults';
 import {
@@ -29,6 +24,8 @@ import { ReleaseKind, ReleasePlanKind } from '~/types/coreBuildService';
 import { createCommitObjectFromPLR } from '~/utils/commits-utils';
 import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
+import { isPreStartPipelineRunStatus } from '~/utils/plr-status-config';
 import { ScanResults } from '~/utils/scan/scan-utils';
 import { usePipelinerunActionsLazy } from './pipelinerun-actions';
 import { pipelineRunTableColumnClasses, getDynamicColumnClasses } from './PipelineRunListHeader';
@@ -110,7 +107,7 @@ const usePipelineRunScanResults = (
 
 const shouldShowScanResults = (pipelineRun: PipelineRunKind): boolean => {
   return (
-    pipelineRun.metadata.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD &&
+    getPipelineRunMetadata(pipelineRun, 'pipelineType', 'legacy') === PipelineRunType.BUILD &&
     !UNFINISHED_PLR_STATUSES.includes(pipelineRunStatus(pipelineRun)) &&
     pipelineRun.status?.completionTime !== undefined
   );
@@ -155,6 +152,7 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
   const capitalize = (label: string) => {
     return label && label.charAt(0).toUpperCase() + label.slice(1);
   };
+  const componentName = getPipelineRunMetadata(obj, 'component', 'legacy');
   const { releaseName, integrationTestName, releasePlan, release } = customData || {};
   const shouldShowScan = shouldShowScanResults(obj);
   const { scanResults, scanLoaded, scanError } = usePipelineRunScanResults(
@@ -216,7 +214,9 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
         </TableData>
       ) : null}
       <TableData className={pipelineRunTableColumnClasses.duration}>
-        {status !== runStatus.Pending ? (
+        {isPreStartPipelineRunStatus(status) ? (
+          '-'
+        ) : (
           <Duration
             startTime={
               typeof obj.status?.startTime === 'string' ? obj.status?.startTime : undefined
@@ -227,12 +227,10 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
                 : undefined
             }
           />
-        ) : (
-          '-'
         )}
       </TableData>
       <TableData data-test="status" className={pipelineRunTableColumnClasses.status}>
-        <StatusIconWithText status={status} />
+        <PipelineRunStatus plr={obj} />
       </TableData>
       {showTestResult ? (
         <PipelineRunTestResultCell
@@ -242,7 +240,7 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
         />
       ) : null}
       <TableData className={pipelineRunTableColumnClasses.type}>
-        {capitalize(obj.metadata?.labels[PipelineRunLabel.PIPELINE_TYPE])}
+        {capitalize(getPipelineRunMetadata(obj, 'pipelineType', 'legacy') ?? '')}
       </TableData>
 
       {showSnapshot ? (
@@ -265,19 +263,19 @@ const BasePipelineRunListRow: React.FC<React.PropsWithChildren<BasePipelineRunLi
       ) : null}
       {showComponent ? (
         <TableData className={pipelineRunTableColumnClasses.component}>
-          {obj.metadata?.labels[PipelineRunLabel.COMPONENT] ? (
+          {componentName ? (
             obj.metadata?.labels[PipelineRunLabel.APPLICATION] ? (
               <Link
                 to={COMPONENT_DETAILS_PATH.createPath({
                   workspaceName: namespace,
                   applicationName: obj.metadata?.labels[PipelineRunLabel.APPLICATION],
-                  componentName: obj.metadata?.labels[PipelineRunLabel.COMPONENT],
+                  componentName,
                 })}
               >
-                {obj.metadata?.labels[PipelineRunLabel.COMPONENT]}
+                {componentName}
               </Link>
             ) : (
-              obj.metadata?.labels[PipelineRunLabel.COMPONENT]
+              componentName
             )
           ) : (
             '-'
@@ -342,6 +340,7 @@ const DynamicPipelineRunListRow: React.FC<
   const capitalize = (label: string) => {
     return label && label.charAt(0).toUpperCase() + label.slice(1);
   };
+  const componentName = getPipelineRunMetadata(obj, 'component', 'legacy');
   const { releaseName, integrationTestName, releasePlan, release } = customData || {};
   const shouldShowScan = shouldShowScanResults(obj);
   const { scanResults, scanLoaded, scanError } = usePipelineRunScanResults(
@@ -405,7 +404,9 @@ const DynamicPipelineRunListRow: React.FC<
       )}
       {visibleColumns.has('duration') && (
         <TableData className={dynamicClasses.duration}>
-          {status !== runStatus.Pending ? (
+          {isPreStartPipelineRunStatus(status) ? (
+            '-'
+          ) : (
             <Duration
               startTime={
                 typeof obj.status?.startTime === 'string' ? obj.status?.startTime : undefined
@@ -416,14 +417,12 @@ const DynamicPipelineRunListRow: React.FC<
                   : undefined
               }
             />
-          ) : (
-            '-'
           )}
         </TableData>
       )}
       {visibleColumns.has('status') && (
         <TableData className={dynamicClasses.status}>
-          <StatusIconWithText status={status} />
+          <PipelineRunStatus plr={obj} />
         </TableData>
       )}
       {visibleColumns.has('testResult') && (
@@ -435,7 +434,7 @@ const DynamicPipelineRunListRow: React.FC<
       )}
       {visibleColumns.has('type') && (
         <TableData className={dynamicClasses.type}>
-          {capitalize(obj.metadata?.labels[PipelineRunLabel.PIPELINE_TYPE])}
+          {capitalize(getPipelineRunMetadata(obj, 'pipelineType', 'legacy') ?? '')}
         </TableData>
       )}
 
@@ -461,19 +460,19 @@ const DynamicPipelineRunListRow: React.FC<
       )}
       {visibleColumns.has('component') && (
         <TableData className={dynamicClasses.component}>
-          {obj.metadata?.labels[PipelineRunLabel.COMPONENT] ? (
+          {componentName ? (
             obj.metadata?.labels[PipelineRunLabel.APPLICATION] ? (
               <Link
                 to={COMPONENT_DETAILS_PATH.createPath({
                   workspaceName: namespace,
                   applicationName: obj.metadata?.labels[PipelineRunLabel.APPLICATION],
-                  componentName: obj.metadata?.labels[PipelineRunLabel.COMPONENT],
+                  componentName,
                 })}
               >
-                {obj.metadata?.labels[PipelineRunLabel.COMPONENT]}
+                {componentName}
               </Link>
             ) : (
-              obj.metadata?.labels[PipelineRunLabel.COMPONENT]
+              componentName
             )
           ) : (
             '-'
