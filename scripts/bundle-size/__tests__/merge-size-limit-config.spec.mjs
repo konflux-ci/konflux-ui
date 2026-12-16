@@ -124,7 +124,7 @@ test('rejects duplicate check names', () => {
     ],
     [{ name: 'vendor', path: 'dist/vendor.*.js', limit: '700 kB' }],
   );
-  assert.equal(duplicatedBase.status, 1);
+  assert.equal(duplicatedBase.status, 2);
   assert.match(duplicatedBase.stderr, /base \.size-limit\.json: duplicate check "main"/);
 
   const duplicatedPr = merge(
@@ -134,7 +134,7 @@ test('rejects duplicate check names', () => {
       { name: 'main', path: 'dist/other.*.js', limit: '10 kB' },
     ],
   );
-  assert.equal(duplicatedPr.status, 1);
+  assert.equal(duplicatedPr.status, 2);
   assert.match(duplicatedPr.stderr, /PR \.size-limit\.json: duplicate check "main"/);
 });
 
@@ -143,21 +143,21 @@ test('rejects invalid entries', () => {
     [{ path: 'dist/main.*.js', limit: '290 kB' }],
     [{ name: 'main', path: 'dist/main.*.js', limit: '290 kB' }],
   );
-  assert.equal(missingName.status, 1);
+  assert.equal(missingName.status, 2);
   assert.match(missingName.stderr, /each check needs a name/);
 
   const missingPath = merge(
     [{ name: 'main', limit: '290 kB' }],
     [{ name: 'main', path: 'dist/main.*.js', limit: '290 kB' }],
   );
-  assert.equal(missingPath.status, 1);
+  assert.equal(missingPath.status, 2);
   assert.match(missingPath.stderr, /needs a path/);
 
   const noLimit = merge(
     [{ name: 'main', path: 'dist/main.*.js' }],
     [{ name: 'main', path: 'dist/main.*.js' }],
   );
-  assert.equal(noLimit.status, 1);
+  assert.equal(noLimit.status, 2);
   assert.match(noLimit.stderr, /no limit/);
 
   const malformed = merge('{', [{ name: 'main', path: 'dist/main.*.js', limit: '290 kB' }]);

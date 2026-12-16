@@ -48,6 +48,7 @@ test('2049 bytes of total growth fails', () => {
   assert.doesNotMatch(result.stderr, /exceeds max/);
   const report = JSON.parse(readFileSync(output, 'utf8'));
   assert.equal(report.passed, false);
+  assert.equal(report.overall.passed, false);
   assert.equal(report.overall.delta, 2049);
   assert.equal(report.overall.reason, undefined);
   const summary = join(dir, 'summary.md');
@@ -76,10 +77,21 @@ test('a chunk over its absolute ceiling fails', () => {
   assert.equal(result.status, 1);
   assert.doesNotMatch(result.stdout, /absolute ceiling exceeded/);
   const report = JSON.parse(readFileSync(output, 'utf8'));
+  assert.equal(report.passed, false);
+  assert.equal(report.overall.passed, true);
   assert.deepEqual(report.absoluteFailures, [{ name: 'main', size: 1000, sizeLimit: 500 }]);
   const rendered = run(summaryScript, [output]);
   assert.equal(rendered.status, 0, rendered.stderr);
   assert.match(rendered.stdout, /absolute ceiling exceeded/);
+  const summary = join(dir, 'summary.md');
+  const summarized = spawnSync(process.execPath, [summaryScript, output], {
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+  });
+  assert.equal(summarized.status, 0, summarized.stderr);
+  const summaryText = readFileSync(summary, 'utf8');
+  assert.match(summaryText, /✅ \(\+0 B\)/);
+  assert.doesNotMatch(summaryText, /❌ \(\+0 B\)/);
 });
 
 test('a chunk missing from one output fails', () => {
@@ -225,6 +237,24 @@ test('formatter describes an incomplete comparison', () => {
   assert.match(result.stdout, /missing on base/);
   assert.doesNotMatch(result.stdout, /Shrink the change/);
   assert.doesNotMatch(result.stdout, /growth limit exceeded/);
+  assert.doesNotMatch(result.stdout, /Absolute ceiling/);
+});
+
+test('formatter names a ceiling breach in an incomplete comparison', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bundle-size-'));
+  const report = writeJson(dir, 'report.json', {
+    maxBytes: 2048,
+    passed: false,
+    overall: { baseSize: 0, prSize: 0, delta: 0, passed: false },
+    chunks: [{ name: 'main', baseSize: 1000, prSize: 1000, delta: 0 }],
+    configFailures: [{ name: 'vendor', reason: 'removed or renamed' }],
+    absoluteFailures: [{ name: 'main', size: 1000, sizeLimit: 500 }],
+  });
+  const result = run(formatScript, [report]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /### Bundle size comparison incomplete/);
+  assert.match(result.stdout, /\*\*Absolute ceiling:\*\*\n\n- \*\*`main`\*\*: 1 kB > 500 B/);
+  assert.doesNotMatch(result.stdout, /Per-chunk ceilings/);
 });
 
 test('a failed comparison adds a comment', () => {

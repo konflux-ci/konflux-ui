@@ -10,7 +10,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const DEFAULT_MAX_BYTES = 2048;
+import { DEFAULT_MAX_BYTES } from './format-size.mjs';
 
 /** @param {string[]} argv */
 function parseArgs(argv) {
@@ -256,7 +256,7 @@ const passed = relativePassed && configFailures.length === 0 && absoluteFailures
 /** @type {OverallResult} */
 const overall = {
   ...overallBase,
-  passed,
+  passed: relativePassed,
 };
 
 const report = { maxBytes, passed, overall, chunks, configFailures, absoluteFailures };

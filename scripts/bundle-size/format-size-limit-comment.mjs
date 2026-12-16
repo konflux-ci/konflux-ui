@@ -97,6 +97,13 @@ const configBreakdown = configFailures
   .map((failure) => `- **\`${failure.name ?? 'unknown'}\`**: ${failure.reason ?? 'invalid check'}`)
   .join('\n');
 
+const absoluteBreakdown = absoluteFailures
+  .map(
+    (failure) =>
+      `- **\`${failure.name ?? 'unknown'}\`**: ${formatBytes(failure.size)} > ${failure.sizeLimit == null ? '—' : formatBytes(failure.sizeLimit)}`,
+  )
+  .join('\n');
+
 const overallSection =
   overall?.reason != null
     ? `- **Overall**: ${overall.reason}`
@@ -131,6 +138,7 @@ const body = incomplete
       '',
       missingBreakdown.length > 0 ? missingBreakdown : '_No missing chunks._',
       ...(configBreakdown.length > 0 ? ['', '**Config:**', '', configBreakdown] : []),
+      ...(absoluteBreakdown.length > 0 ? ['', '**Absolute ceiling:**', '', absoluteBreakdown] : []),
       '',
       ...sizeLimitSection,
       ...details,

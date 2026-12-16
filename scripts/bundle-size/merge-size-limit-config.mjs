@@ -3,6 +3,7 @@
  * Builds the size-limit config used for both the base and PR measurements.
  * Path patterns for the same check name are the union of the base and PR configs.
  * A limit set on the PR is kept; otherwise the base limit is kept.
+ * Exits 2 when the arguments or config entries are invalid.
  *
  * Usage:
  *   node scripts/bundle-size/merge-size-limit-config.mjs <base.json> <pr.json> <output.json>
@@ -50,11 +51,11 @@ function indexByName(entries, label) {
       entry.name === ''
     ) {
       console.error(`${label}: each check needs a name`);
-      process.exit(1);
+      process.exit(2);
     }
     if (map.has(entry.name)) {
       console.error(`${label}: duplicate check "${entry.name}"`);
-      process.exit(1);
+      process.exit(2);
     }
     map.set(entry.name, entry);
   }
@@ -67,7 +68,7 @@ function pathsOf(entry, label) {
   const list = typeof path === 'string' ? [path] : Array.isArray(path) ? path : null;
   if (!list || list.some((item) => typeof item !== 'string' || item === '')) {
     console.error(`${label}: check "${entry.name}" needs a path`);
-    process.exit(1);
+    process.exit(2);
   }
   return list;
 }
@@ -96,7 +97,7 @@ const merged = names.map((name) => {
   const limit = (prEntry && limitOf(prEntry)) || (baseEntry && limitOf(baseEntry));
   if (!limit) {
     console.error(`check "${name}" has no limit in the base or PR config`);
-    process.exit(1);
+    process.exit(2);
   }
   const gzip = baseEntry?.gzip ?? prEntry?.gzip;
   return {

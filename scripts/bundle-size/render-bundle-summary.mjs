@@ -190,7 +190,8 @@ function formatStepSummaryMarkdown(report) {
     })
     .join('\n');
 
-  const overallStatus = passed ? '✅' : '❌';
+  const growthPassed = !overall.reason && overall.delta <= maxBytes;
+  const overallStatus = growthPassed ? '✅' : '❌';
   const incomplete = chunks.some((chunk) => chunk.delta === null);
   const overallRow = incomplete
     ? `| **Overall** | — | — | ${overall.reason ?? 'n/a'} |`
