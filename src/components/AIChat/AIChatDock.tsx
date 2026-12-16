@@ -6,7 +6,6 @@ import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
-import { useAIChatEscapeHotkey } from '~/components/AIChat/hooks/useAIChatEscapeHotkey';
 import { useAIChatPanelDisplay } from '~/components/AIChat/hooks/useAIChatPanelDisplay';
 import { Portal } from '~/shared/components/Portal';
 import { useToggle } from '~/shared/hooks/useToggle';
@@ -16,7 +15,7 @@ import './AIChat.scss';
 
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
-  const { displayMode, isFullscreen, announcement, toggleDisplayMode, resetDisplayMode } =
+  const { displayMode, announcement, toggleDisplayMode, resetDisplayMode } =
     useAIChatPanelDisplay();
   const session = useAIChatSession();
   const isHistoryEnabled = Boolean(session && !session.isInitializing && !session.initError);
@@ -30,16 +29,6 @@ const AIChatDock: React.FC = () => {
       toggle();
     }
   }, [isVisible, resetDisplayMode, toggle]);
-
-  useAIChatEscapeHotkey({
-    isVisible,
-    isDrawerOpen,
-    isFullscreen,
-    setIsDrawerOpen,
-    toggleRef,
-    resetDisplayMode,
-    hideChat,
-  });
 
   if (!session) return null;
 
