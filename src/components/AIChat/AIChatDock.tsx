@@ -1,12 +1,13 @@
 import * as React from 'react';
+import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { useAIChatSession } from '~/components/AIChat/AIChatSessionContext';
 import { AIChatFooter } from '~/components/AIChat/components/AIChatFooter';
 import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageList';
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
+import { KONFLUX_AI_DEFAULT_DISPLAY_MODE } from '~/components/AIChat/const';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
-import { useAIChatPanelDisplay } from '~/components/AIChat/hooks/useAIChatPanelDisplay';
 import { Portal } from '~/shared/components/Portal';
 import { useToggle } from '~/shared/hooks/useToggle';
 
@@ -15,8 +16,28 @@ import './AIChat.scss';
 
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
-  const { displayMode, announcement, toggleDisplayMode, resetDisplayMode } =
-    useAIChatPanelDisplay();
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const [announcement, setAnnouncement] = React.useState('');
+  const displayMode = isFullscreen
+    ? ChatbotDisplayMode.fullscreen
+    : KONFLUX_AI_DEFAULT_DISPLAY_MODE;
+
+  const resetDisplayMode = React.useCallback(() => {
+    setIsFullscreen((wasFullscreen) => {
+      if (wasFullscreen) {
+        setAnnouncement('Chat minimized');
+      }
+      return false;
+    });
+  }, []);
+
+  const toggleDisplayMode = React.useCallback(() => {
+    setIsFullscreen((wasFullscreen) => {
+      setAnnouncement(wasFullscreen ? 'Chat minimized' : 'Chat maximized');
+      return !wasFullscreen;
+    });
+  }, []);
+
   const session = useAIChatSession();
   const isHistoryEnabled = Boolean(session && !session.isInitializing && !session.initError);
   const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
