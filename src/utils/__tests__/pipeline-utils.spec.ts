@@ -196,6 +196,21 @@ describe('pipelineRunStatus', () => {
     expect(pipelineRunStatus(testPipelineRuns[DataState.PIPELINE_RUN_PENDING])).toBe('Pending');
   });
 
+  it('should return Queued status for pipelineruns waiting in a PAC or Kueue queue', () => {
+    expect(pipelineRunStatus(testPipelineRuns[DataState.PIPELINE_RUN_QUEUED_PAC])).toBe(
+      runStatus.Queued,
+    );
+    expect(pipelineRunStatus(testPipelineRuns[DataState.PIPELINE_RUN_QUEUED_KUEUE])).toBe(
+      runStatus.Queued,
+    );
+  });
+
+  it('should return Pending status for a pending pipelinerun without a queue label', () => {
+    expect(pipelineRunStatus(testPipelineRuns[DataState.PIPELINE_RUN_PENDING_NO_QUEUE_LABEL])).toBe(
+      runStatus.Pending,
+    );
+  });
+
   it('should return Running status for pipelinerun status with type as "Succeeded" & status as "Unknown"', () => {
     const reducerOutput = pipelineRunStatus(testPipelineRuns[DataState.RUNNING]);
     expect(reducerOutput).toBe('Running');

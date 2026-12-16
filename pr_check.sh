@@ -281,6 +281,9 @@ send_report() {
             "periodic-cleanup")
                 MESSAGE="$MESSAGE CLEANUP Periodic job"
                 ;;
+            "periodic-update")
+                MESSAGE="$MESSAGE UPDATE Periodic job"
+                ;;
             "periodic-watch")
                 MESSAGE="$MESSAGE WATCH Periodic job failed to investigate changed files"
                 ;;

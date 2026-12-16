@@ -19,9 +19,8 @@ import ColumnManagement from '../../../shared/components/table/ColumnManagement'
 import { useLocalStorage } from '../../../shared/hooks/useLocalStorage';
 import { useNamespace } from '../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../types';
-import { statuses } from '../../../utils/commits-utils';
-import { pipelineRunStatus } from '../../../utils/pipeline-utils';
 import { pipelineRunTypes } from '../../../utils/pipelinerun-utils';
+import { PLRStatus } from '../../../utils/plr-status-config';
 import PipelineRunsFilterToolbar from '../../Filter/toolbars/PipelineRunsFilterToolbar';
 import {
   filterPipelineRuns,
@@ -109,8 +108,8 @@ const PipelineRunsListView: React.FC<React.PropsWithChildren<PipelineRunsListVie
     () =>
       createFilterObj(
         sortedPipelineRuns,
-        (plr) => pipelineRunStatus(plr),
-        statuses,
+        (plr) => PLRStatus.registry.deriveStatus(plr),
+        PLRStatus.registry.allStatuses,
         undefined,
         false,
         customFilter,
@@ -139,7 +138,7 @@ const PipelineRunsListView: React.FC<React.PropsWithChildren<PipelineRunsListVie
   );
 
   const filteredPLRs = React.useMemo(
-    () => filterPipelineRuns(sortedPipelineRuns, filters, customFilter, componentName),
+    () => filterPipelineRuns(sortedPipelineRuns, filters, customFilter, componentName, 'legacy'),
     [sortedPipelineRuns, filters, customFilter, componentName],
   );
 

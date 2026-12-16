@@ -15,7 +15,7 @@ import {
   plrStatusColumn,
   plrTestOutputColumn,
   plrTriggerReferenceColumn,
-  plrTypeColumn,
+  konfluxPlrTypeColumn,
   plrVulnerabilitiesColumn,
 } from '~/components/PipelineRunsPage/PipelineRunsColumns';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
@@ -55,11 +55,7 @@ const pipelineRunsColumns = [
   plrDurationColumn,
   plrStatusColumn,
   plrTestOutputColumn,
-  {
-    ...plrTypeColumn,
-    accessorFn: (row: PipelineRunKind) =>
-      getPipelineRunMetadata(row, 'pipelineType', 'konflux') ?? '',
-  },
+  konfluxPlrTypeColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 ];
@@ -109,7 +105,7 @@ const PipelineRunsListViewV2: React.FC<PipelineRunsListViewPropsV2> = ({
       versionName
         ? toPipelineRunTektonResultsFilter({
             style: 'konflux',
-            filters: [{ field: 'componentVersion', operator: 'in', values: [versionName] }],
+            filters: [{ field: 'componentVersion', operator: 'equals', value: versionName }],
           }).cel
         : undefined,
     [versionName],

@@ -2,7 +2,7 @@
   {
     "name": "main",
     "path": "dist/main.*.js",
-    "limit": "290 kB",
+    "limit": "292 kB",
     "gzip": true
   },
   {

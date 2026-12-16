@@ -311,7 +311,11 @@ describe('logs-utils', () => {
 
       mockFeatureFlagsStore.isOn.mockReturnValue(false);
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
       expect(mockLineBuffer).toHaveBeenCalled();
       expect(mockSaveAs).toHaveBeenCalledWith(expect.any(Blob), 'test-pipeline.log');
@@ -348,7 +352,11 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
       expect(mockFetchResourceWithK8sAndKubeArchive).toHaveBeenCalledWith({
         model: PodModel,
@@ -357,6 +365,48 @@ describe('logs-utils', () => {
       // Cluster source should use commonFetchText without kubearchive prefix
       expect(mockCommonFetchText).toHaveBeenCalledWith('http://test-url', undefined);
       expect(mockSaveAs).toHaveBeenCalledWith(expect.any(Blob), 'test-pipeline.log');
+    });
+
+    it('should report progress as pod and log fetches settle', async () => {
+      const sortedTaskRunNames = ['test-taskrun'];
+      const taskRuns = [mockTaskRun];
+      const onProgress = jest.fn();
+
+      mockFetchResourceWithK8sAndKubeArchive.mockResolvedValue({
+        resource: {
+          apiVersion: 'v1',
+          kind: 'Pod',
+          metadata: { name: 'test-pod' },
+          spec: {
+            containers: [{ name: 'step-test' }],
+          },
+          status: {
+            containerStatuses: [mockContainerStatus],
+          },
+        },
+        source: ResourceSource.Cluster,
+      });
+
+      mockFeatureFlagsStore.isOn.mockReturnValue(false);
+      mockContainerToLogSourceStatus.mockReturnValue(LOG_SOURCE_TERMINATED);
+      mockGetK8sResourceURL.mockReturnValue('http://test-url');
+      mockCommonFetchText.mockResolvedValue('test log content');
+
+      const callback = getDownloadAllLogsCallback(
+        sortedTaskRunNames,
+        taskRuns,
+        'test-ns',
+        'test-pipeline',
+      );
+
+      await expect(callback(onProgress)).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
+
+      // 1 pod fetch + 1 log fetch => 0% when total is known, 50% after pods, 100% after log
+      expect(onProgress.mock.calls.map(([percentage]) => percentage)).toEqual([0, 50, 100]);
     });
 
     it('should handle mixed container statuses correctly', async () => {
@@ -413,7 +463,11 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 1,
+      });
 
       // Should only call commonFetchText for non-waiting containers
       expect(mockCommonFetchText).toHaveBeenCalledTimes(1);
@@ -455,12 +509,16 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [{ taskName: 'test-task', stepName: 'step-test' }],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
       // Should log the error but continue processing
       expect(consoleWarnSpy).toHaveBeenCalledWith(
-        "Error downloading logs for 'step-test' of task 'test-task'",
-        expect.any(Error),
+        "[WARN] Error downloading logs for 'step-test' of task 'test-task'",
+        { error: 'Fetch failed' },
       );
       // Should still save the file even with fetch errors
       expect(mockSaveAs).toHaveBeenCalledWith(expect.any(Blob), 'test-pipeline.log');
@@ -498,7 +556,11 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
       // Should use tekton when steps.length === 0
       expect(mockGetTaskRunLog).toHaveBeenCalledWith('test-ns', 'test-uid', 'pipelinerun-uid');
@@ -522,9 +584,15 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
-      expect(consoleWarnSpy).toHaveBeenCalledWith('Error Downloading logs', expect.any(Error));
+      expect(consoleWarnSpy).toHaveBeenCalledWith('[WARN] Error Downloading logs', {
+        error: 'Pod fetch failed',
+      });
       expect(mockSaveAs).toHaveBeenCalledWith(expect.any(Blob), 'test-pipeline.log');
 
       consoleWarnSpy.mockRestore();
@@ -562,7 +630,11 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
       // Should use commonFetchText with kubearchive prefix when enabled and source is Archive
       expect(mockCommonFetchText).toHaveBeenCalledWith('http://test-url', {
@@ -602,7 +674,11 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
       // Should use tekton when steps.length === 0 (no containers)
       expect(mockGetTaskRunLog).toHaveBeenCalledWith('test-ns', 'test-uid', 'pipelinerun-uid');
@@ -640,7 +716,11 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 0,
+        skippedWaitingCount: 0,
+      });
 
       // Should still save the file even with empty tekton logs
       expect(mockGetTaskRunLog).toHaveBeenCalledWith('test-ns', 'test-uid', 'pipelinerun-uid');
@@ -682,7 +762,11 @@ describe('logs-utils', () => {
         'test-pipeline',
       );
 
-      await callback();
+      await expect(callback()).resolves.toEqual({
+        failedSteps: [],
+        timedOutCount: 1,
+        skippedWaitingCount: 0,
+      });
 
       // Should still call commonFetchText for running containers, but with timeout
       expect(mockCommonFetchText).toHaveBeenCalledWith('http://test-url', undefined);

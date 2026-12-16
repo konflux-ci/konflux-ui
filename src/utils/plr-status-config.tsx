@@ -96,7 +96,7 @@ export const PIPELINE_RUN_STATUS_REGISTRY = createStatusRegistry<
           plr.metadata?.labels?.['kueue.x-k8s.io/queue-name'] !== undefined),
       category: 'neutral',
       weight: 18,
-      tags: ['unfinished', 'cancellable'],
+      tags: ['unfinished', 'cancellable', 'pre-start'],
     },
     {
       status: runStatus.Pending,
@@ -104,7 +104,7 @@ export const PIPELINE_RUN_STATUS_REGISTRY = createStatusRegistry<
         ctx.succeededStatus === 'None' || PENDING_REASONS.has(ctx.succeededCond?.reason ?? ''),
       category: 'neutral',
       weight: 20,
-      tags: ['unfinished', 'cancellable'],
+      tags: ['unfinished', 'cancellable', 'pre-start'],
       reason: (_plr, ctx) => ctx.succeededCond?.message,
     },
     {
@@ -177,6 +177,15 @@ export const PLRStatus = createStatusComponents(PIPELINE_RUN_STATUS_REGISTRY);
 export const ACTIVE_PLR_STATUSES = PLRStatus.registry.getStatusesByTag('active');
 
 export const CANCELLABLE_PLR_STATUSES = PLRStatus.registry.getStatusesByTag('cancellable');
+
+export const PRE_START_PLR_STATUSES = PLRStatus.registry.getStatusesByTag('pre-start');
+
+/**
+ * Whether `status` has the registry `pre-start` tag (Pending and Queued — not started executing).
+ * List duration cells should render '-' and must not mount `Duration` (avoids live `useCurrentTime` timers).
+ */
+export const isPreStartPipelineRunStatus = (status: runStatus): boolean =>
+  PLRStatus.registry.hasTag(status, 'pre-start');
 
 export const isCancellableStatus = (pipelineRun: PipelineRunKind | null | undefined): boolean =>
   !!pipelineRun &&
