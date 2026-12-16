@@ -4,6 +4,7 @@ import { KONFLUX_AI_DEFAULT_DISPLAY_MODE } from '~/components/AIChat/const';
 
 type UseAIChatPanelDisplayResult = {
   displayMode: ChatbotDisplayMode;
+  isFullscreen: boolean;
   announcement: string;
   toggleDisplayMode: () => void;
   resetDisplayMode: () => void;
@@ -38,6 +39,7 @@ export const useAIChatPanelDisplay = (): UseAIChatPanelDisplayResult => {
 
   return {
     displayMode: isFullscreen ? ChatbotDisplayMode.fullscreen : KONFLUX_AI_DEFAULT_DISPLAY_MODE,
+    isFullscreen,
     announcement,
     toggleDisplayMode,
     resetDisplayMode,
