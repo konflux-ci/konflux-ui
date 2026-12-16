@@ -3,7 +3,6 @@ import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
-import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
 
 const mockRefresh = jest.fn();
 const mockSelectConversation = jest.fn();
@@ -139,24 +138,17 @@ const DrawerHarness: React.FC<{
   displayMode?: ChatbotDisplayMode;
   headerActions?: React.ReactNode;
   onCloseChat?: () => void;
-}> = ({ displayMode = ChatbotDisplayMode.default, headerActions, onCloseChat }) => {
-  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(true);
-
-  return (
-    <AIChatHistoryDrawer
-      isHistoryEnabled
-      isDrawerOpen={isDrawerOpen}
-      setIsDrawerOpen={setIsDrawerOpen}
-      historyToggleRef={toggleRef}
-      closeOnSuccess={closeOnSuccess}
-      displayMode={displayMode}
-      headerActions={headerActions}
-      onCloseChat={onCloseChat ?? jest.fn()}
-    >
-      <div>chat body</div>
-    </AIChatHistoryDrawer>
-  );
-};
+}> = ({ displayMode = ChatbotDisplayMode.default, headerActions, onCloseChat }) => (
+  <AIChatHistoryDrawer
+    isHistoryEnabled
+    isChatVisible
+    displayMode={displayMode}
+    headerActions={headerActions}
+    onCloseChat={onCloseChat ?? jest.fn()}
+  >
+    <div>chat body</div>
+  </AIChatHistoryDrawer>
+);
 
 const renderDrawer = (
   overrides: {

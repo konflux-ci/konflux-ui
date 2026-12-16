@@ -7,7 +7,6 @@ import { KONFLUX_AI_HISTORY_BUSY } from '~/components/AIChat/const';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useConversationList } from '~/components/AIChat/history/useConversationList';
 import { useConversationNavigation } from '~/components/AIChat/history/useConversationNavigation';
-import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
 import { ModalProvider } from '~/components/modal/ModalProvider';
 import { renderWithQueryClient } from '~/unit-test-utils';
 
@@ -25,23 +24,16 @@ beforeEach(() => {
 jest.mock('~/components/AIChat/history/useConversationList');
 jest.mock('~/components/AIChat/history/useConversationNavigation');
 
-const HistoryDrawerHarness: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(true);
-
-  return (
-    <AIChatHistoryDrawer
-      isHistoryEnabled
-      isDrawerOpen={isDrawerOpen}
-      setIsDrawerOpen={setIsDrawerOpen}
-      historyToggleRef={toggleRef}
-      closeOnSuccess={closeOnSuccess}
-      displayMode={ChatbotDisplayMode.default}
-      onCloseChat={jest.fn()}
-    >
-      {children}
-    </AIChatHistoryDrawer>
-  );
-};
+const HistoryDrawerHarness: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <AIChatHistoryDrawer
+    isHistoryEnabled
+    isChatVisible
+    displayMode={ChatbotDisplayMode.default}
+    onCloseChat={jest.fn()}
+  >
+    {children}
+  </AIChatHistoryDrawer>
+);
 
 const openRowMenu = async () => {
   const user = userEvent.setup();

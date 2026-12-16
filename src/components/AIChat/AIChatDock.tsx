@@ -7,7 +7,6 @@ import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageL
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
-import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
 import { Portal } from '~/shared/components/Portal';
 import { useToggle } from '~/shared/hooks/useToggle';
 
@@ -19,15 +18,10 @@ const AIChatDock: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const displayMode = isFullscreen ? ChatbotDisplayMode.fullscreen : ChatbotDisplayMode.default;
   const session = useAIChatSession();
-  const isHistoryEnabled = Boolean(session && !session.isInitializing && !session.initError);
-  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
-    isHistoryEnabled && isVisible,
-  );
 
   const toggleDisplayMode = () => setIsFullscreen((wasFullscreen) => !wasFullscreen);
 
   const hideChat = () => {
-    setIsFullscreen(false);
     if (isVisible) {
       toggle();
     }
@@ -36,16 +30,16 @@ const AIChatDock: React.FC = () => {
   if (!session) return null;
 
   const handleToggle = () => {
-    if (isVisible) {
-      hideChat();
-      return;
-    }
-    session.clearSendError();
-    if (session.initError) {
-      session.retryInit();
+    if (!isVisible) {
+      session.clearSendError();
+      if (session.initError) {
+        session.retryInit();
+      }
     }
     toggle();
   };
+
+  const isHistoryEnabled = !session.isInitializing && !session.initError;
 
   return (
     <Portal>
@@ -54,10 +48,7 @@ const AIChatDock: React.FC = () => {
         <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
           <AIChatHistoryDrawer
             isHistoryEnabled={isHistoryEnabled}
-            isDrawerOpen={isDrawerOpen}
-            setIsDrawerOpen={setIsDrawerOpen}
-            historyToggleRef={toggleRef}
-            closeOnSuccess={closeOnSuccess}
+            isChatVisible={isVisible}
             displayMode={displayMode}
             headerActions={
               <AIChatDisplayModeButton isMaximized={isFullscreen} onToggle={toggleDisplayMode} />

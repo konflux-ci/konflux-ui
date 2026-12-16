@@ -12,14 +12,12 @@ import { ConversationMenu } from './ConversationMenu';
 import { getHistoryEmptyState } from './history-items';
 import { useConversationList } from './useConversationList';
 import { useConversationNavigation } from './useConversationNavigation';
+import { useHistoryDrawer } from './useHistoryDrawer';
 import { useHistorySearch } from './useHistorySearch';
 
 type AIChatHistoryDrawerProps = {
   isHistoryEnabled: boolean;
-  isDrawerOpen: boolean;
-  setIsDrawerOpen: (isOpen: boolean) => void;
-  historyToggleRef: React.RefObject<HTMLButtonElement | null>;
-  closeOnSuccess: (command: Promise<{ ok: boolean }>) => Promise<void>;
+  isChatVisible: boolean;
   displayMode: ChatbotDisplayMode;
   headerActions?: React.ReactNode;
   onCloseChat: () => void;
@@ -28,15 +26,15 @@ type AIChatHistoryDrawerProps = {
 
 export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   isHistoryEnabled,
-  isDrawerOpen,
-  setIsDrawerOpen,
-  historyToggleRef,
-  closeOnSuccess,
+  isChatVisible,
   displayMode,
   headerActions,
   onCloseChat,
   children,
 }) => {
+  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
+    isHistoryEnabled && isChatVisible,
+  );
   const { records, isLoading, listError, refresh } = useConversationList();
   const navigation = useConversationNavigation();
   const search = useHistorySearch(records);
@@ -50,7 +48,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   const handleClose = () => {
     if (isDrawerOpen) {
       setIsDrawerOpen(false);
-      window.requestAnimationFrame(() => historyToggleRef.current?.focus());
+      window.requestAnimationFrame(() => toggleRef.current?.focus());
       return;
     }
     onCloseChat();
@@ -131,7 +129,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       drawerContent={
         <>
           <AIChatHeader
-            historyToggleRef={historyToggleRef}
+            historyToggleRef={toggleRef}
             isDrawerOpen={isDrawerOpen}
             isHistoryEnabled={isHistoryEnabled}
             actions={headerActions}

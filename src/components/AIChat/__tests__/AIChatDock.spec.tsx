@@ -39,22 +39,14 @@ jest.mock('~/components/AIChat/components/AIChatPanel', () => ({
 jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
   AIChatHistoryDrawer: ({
     children,
-    isDrawerOpen,
-    setIsDrawerOpen,
     headerActions,
     onCloseChat,
   }: {
     children: React.ReactNode;
-    isDrawerOpen: boolean;
-    setIsDrawerOpen: (isOpen: boolean) => void;
     headerActions?: React.ReactNode;
     onCloseChat: () => void;
   }) => (
     <>
-      <button type="button" onClick={() => setIsDrawerOpen(true)}>
-        Open history
-      </button>
-      {isDrawerOpen ? <div data-test="history-panel">History</div> : null}
       {headerActions}
       <button type="button" onClick={onCloseChat}>
         Close chat
@@ -163,7 +155,7 @@ describe('AIChatDock', () => {
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
   });
 
-  it('returns to the floating panel after the toggle hides a maximized chat', async () => {
+  it('keeps fullscreen when the toggle hides a maximized chat', async () => {
     const user = userEvent.setup();
     render(<AIChatDock />);
 
@@ -174,11 +166,16 @@ describe('AIChatDock', () => {
 
     await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
 
-    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
     expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
   });
 
-  it('returns to the floating panel after the header close button hides a maximized chat', async () => {
+  it('keeps fullscreen after the header close button hides a maximized chat', async () => {
     const user = userEvent.setup();
     render(<AIChatDock />);
 
@@ -186,7 +183,7 @@ describe('AIChatDock', () => {
     await user.click(screen.getByRole('button', { name: 'Maximize chat' }));
     await user.click(screen.getByRole('button', { name: 'Close chat' }));
 
-    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
     expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
   });
 });
