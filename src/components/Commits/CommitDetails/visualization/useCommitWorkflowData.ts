@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { usePipelineRunsForCommitV2 } from '~/hooks/usePipelineRunsForCommitV2';
 import { useNamespace } from '~/shared/providers/Namespace';
+import { isITSApplicableToCommit } from '~/utils/its-context-utils';
 import { PipelineRunLabel, PipelineRunType, runStatus } from '../../../../consts/pipelinerun';
 import { useComponents } from '../../../../hooks/useComponents';
 import { useIntegrationTestScenarios } from '../../../../hooks/useIntegrationTestScenarios';
@@ -180,6 +181,12 @@ export const useCommitWorkflowData = (
               ),
             );
 
+            const testStatus = matchedTest
+              ? pipelineRunStatus(matchedTest as PipelineRunKind)
+              : isITSApplicableToCommit(test, commit)
+                ? runStatus.Pending
+                : runStatus.Skipped;
+
             const testNode: CommitWorkflowNodeModel = {
               id: addPrefixToResourceName(compName, testName),
               label: testName,
@@ -188,9 +195,7 @@ export const useCommitWorkflowData = (
               height: DEFAULT_NODE_HEIGHT,
               runAfterTasks: [buildNode.id],
               data: {
-                status: matchedTest
-                  ? pipelineRunStatus(matchedTest as PipelineRunKind)
-                  : runStatus.Pending,
+                status: testStatus,
                 workflowType: CommitWorkflowNodeType.APPLICATION_TEST,
                 resource: matchedTest,
                 application: commit.application,
