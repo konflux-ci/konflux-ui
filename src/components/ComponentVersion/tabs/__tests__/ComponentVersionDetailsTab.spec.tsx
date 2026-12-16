@@ -100,8 +100,14 @@ describe('ComponentVersionDetailsTab', () => {
       kind: 'NudgeConfig',
       spec: {
         nudges: [
-          { from: 'frontend', to: 'backend' },
-          { from: 'upstream', to: 'frontend' },
+          {
+            from: { component: 'frontend', version: 'stable' },
+            to: { component: 'backend', version: 'stable' },
+          },
+          {
+            from: { component: 'upstream', version: 'stable' },
+            to: { component: 'frontend', version: 'stable' },
+          },
         ],
       },
     } as NudgeConfigKind;

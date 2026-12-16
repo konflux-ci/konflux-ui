@@ -11,7 +11,7 @@ export const getNudgingTableColumns = (
   {
     id: 'component',
     header: 'Component',
-    accessorFn: (row) => (direction === 'outgoing' ? row.to : row.from),
+    accessorFn: (row) => (direction === 'outgoing' ? row.to.component : row.from.component),
     size: 1,
     nonHidable: true,
     cell: (info) => (

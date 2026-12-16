@@ -10,7 +10,15 @@ const nudgeConfig: NudgeConfigKind = {
   apiVersion: 'appstudio.redhat.com/v1beta2',
   kind: 'NudgeConfig',
   metadata: { name: 'nudge-config', namespace: 'test-ns' },
-  spec: { nudges: [{ from: 'a', to: 'b', mode: 'immediate' }] },
+  spec: {
+    nudges: [
+      {
+        from: { component: 'a', version: 'v1' },
+        to: { component: 'b', version: 'v1' },
+        mode: 'immediate',
+      },
+    ],
+  },
 };
 
 beforeEach(() => {
@@ -24,7 +32,7 @@ describe('useNudgeConfig', () => {
     expect(watchMock).toHaveBeenCalledWith(
       {
         groupVersionKind: {
-          group: 'appstudio.redhat.com',
+          group: 'konflux-ci.dev',
           version: 'v1beta2',
           kind: 'NudgeConfig',
         },
