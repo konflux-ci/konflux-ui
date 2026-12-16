@@ -42,15 +42,6 @@ jest.mock(
   }),
   { virtual: true },
 );
-jest.mock('../../../hooks/useBuildPipelines', () => ({
-  useBuildPipelines: jest.fn(() => [
-    [],
-    true,
-    undefined,
-    () => {},
-    { isFetchingNextPage: false, hasNextPage: false },
-  ]),
-}));
 jest.mock('../../../hooks/useComponents', () => ({
   useComponents: jest.fn(() => [[], true, undefined]),
 }));

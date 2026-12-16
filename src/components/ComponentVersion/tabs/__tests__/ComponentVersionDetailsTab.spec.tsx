@@ -93,6 +93,7 @@ describe('ComponentVersionDetailsTab', () => {
       'test-ns',
       'frontend',
       'stable',
+      'konflux',
     );
     expect(screen.getByText('Registry Login Information')).toBeInTheDocument();
   });
@@ -146,6 +147,7 @@ describe('ComponentVersionDetailsTab', () => {
       'test-ns',
       'frontend',
       'next',
+      'konflux',
     );
   });
 
