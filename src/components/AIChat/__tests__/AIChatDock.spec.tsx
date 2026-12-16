@@ -41,13 +41,13 @@ jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
     children,
     isDrawerOpen,
     setIsDrawerOpen,
-    onToggleDisplayMode,
+    headerActions,
     onCloseChat,
   }: {
     children: React.ReactNode;
     isDrawerOpen: boolean;
     setIsDrawerOpen: (isOpen: boolean) => void;
-    onToggleDisplayMode: () => void;
+    headerActions?: React.ReactNode;
     onCloseChat: () => void;
   }) => (
     <>
@@ -55,9 +55,7 @@ jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
         Open history
       </button>
       {isDrawerOpen ? <div data-test="history-panel">History</div> : null}
-      <button type="button" onClick={onToggleDisplayMode}>
-        Maximize
-      </button>
+      {headerActions}
       <button type="button" onClick={onCloseChat}>
         Close chat
       </button>
@@ -154,12 +152,12 @@ describe('AIChatDock', () => {
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
 
-    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize chat' }));
 
     expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
 
-    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+    await user.click(screen.getByRole('button', { name: 'Minimize chat' }));
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
@@ -170,7 +168,7 @@ describe('AIChatDock', () => {
     render(<AIChatDock />);
 
     await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
-    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize chat' }));
 
     expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
 
@@ -185,7 +183,7 @@ describe('AIChatDock', () => {
     render(<AIChatDock />);
 
     await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
-    await user.click(screen.getByRole('button', { name: 'Maximize' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize chat' }));
     await user.click(screen.getByRole('button', { name: 'Close chat' }));
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');

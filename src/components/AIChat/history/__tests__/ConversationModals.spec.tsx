@@ -36,7 +36,6 @@ const HistoryDrawerHarness: React.FC<{ children: React.ReactNode }> = ({ childre
       historyToggleRef={toggleRef}
       closeOnSuccess={closeOnSuccess}
       displayMode={ChatbotDisplayMode.default}
-      onToggleDisplayMode={jest.fn()}
       onCloseChat={jest.fn()}
     >
       {children}

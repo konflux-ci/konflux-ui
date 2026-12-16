@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AIChatDisplayModeButton } from '~/components/AIChat/components/AIChatDisplayModeButton';
 import { AIChatHeader } from '~/components/AIChat/components/AIChatHeader';
 
 jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotHeader', () => ({
@@ -35,7 +35,7 @@ jest.mock('~/assets/konflux-logo.svg', () => ({
 }));
 
 describe('AIChatHeader', () => {
-  it('renders branding, history toggle, maximize, and closes on request', async () => {
+  it('renders branding, history toggle, actions, and closes on request', async () => {
     const user = userEvent.setup();
     const onClose = jest.fn();
     const onToggleDrawer = jest.fn();
@@ -45,10 +45,9 @@ describe('AIChatHeader', () => {
       <AIChatHeader
         isDrawerOpen
         isHistoryEnabled
-        displayMode={ChatbotDisplayMode.default}
+        actions={<AIChatDisplayModeButton isMaximized={false} onToggle={onToggleDisplayMode} />}
         onClose={onClose}
         onToggleDrawer={onToggleDrawer}
-        onToggleDisplayMode={onToggleDisplayMode}
       />,
     );
 
@@ -72,17 +71,15 @@ describe('AIChatHeader', () => {
       <AIChatHeader
         isDrawerOpen={false}
         isHistoryEnabled={false}
-        displayMode={ChatbotDisplayMode.default}
         onClose={jest.fn()}
         onToggleDrawer={jest.fn()}
-        onToggleDisplayMode={jest.fn()}
       />,
     );
 
     expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
   });
 
-  it('toggles display mode from the header', async () => {
+  it('renders provided header actions', async () => {
     const user = userEvent.setup();
     const onToggleDisplayMode = jest.fn();
 
@@ -90,10 +87,9 @@ describe('AIChatHeader', () => {
       <AIChatHeader
         isDrawerOpen={false}
         isHistoryEnabled
-        displayMode={ChatbotDisplayMode.fullscreen}
+        actions={<AIChatDisplayModeButton isMaximized onToggle={onToggleDisplayMode} />}
         onClose={jest.fn()}
         onToggleDrawer={jest.fn()}
-        onToggleDisplayMode={onToggleDisplayMode}
       />,
     );
 

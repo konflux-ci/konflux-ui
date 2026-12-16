@@ -9,6 +9,19 @@ type AIChatDisplayModeButtonProps = {
   onToggle: () => void;
 };
 
+const DISPLAY_MODE = {
+  maximized: {
+    label: 'Minimize chat',
+    announcement: 'Chat maximized',
+    Icon: CompressIcon,
+  },
+  minimized: {
+    label: 'Maximize chat',
+    announcement: 'Chat minimized',
+    Icon: ExpandIcon,
+  },
+} as const;
+
 /**
  * Reuses PatternFly Chatbot header action chrome (`pf-chatbot__button--toggle-menu`).
  * Chatbot has no public display-mode control; revisit if upstream adds one.
@@ -17,25 +30,24 @@ export const AIChatDisplayModeButton: React.FC<AIChatDisplayModeButtonProps> = (
   isMaximized,
   onToggle,
 }) => {
-  const label = isMaximized ? 'Minimize chat' : 'Maximize chat';
-  const announcement = isMaximized ? 'Chat maximized' : 'Chat minimized';
+  const mode = isMaximized ? DISPLAY_MODE.maximized : DISPLAY_MODE.minimized;
 
   return (
     <>
       <div className="pf-v6-u-screen-reader" role="status">
-        {announcement}
+        {mode.announcement}
       </div>
-      <Tooltip content={label} position="bottom" aria="none">
+      <Tooltip content={mode.label} position="bottom" aria="none">
         <AnalyticsButton
           className="pf-chatbot__button--toggle-menu"
           variant="plain"
           onClick={onToggle}
-          aria-label={label}
+          aria-label={mode.label}
           aria-pressed={isMaximized}
           data-test="ai-chat-display-mode-toggle"
           icon={
             <Icon size="xl" isInline>
-              {isMaximized ? <CompressIcon aria-hidden /> : <ExpandIcon aria-hidden />}
+              <mode.Icon aria-hidden />
             </Icon>
           }
         />

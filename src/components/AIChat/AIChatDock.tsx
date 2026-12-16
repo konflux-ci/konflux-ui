@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { useAIChatSession } from '~/components/AIChat/AIChatSessionContext';
+import { AIChatDisplayModeButton } from '~/components/AIChat/components/AIChatDisplayModeButton';
 import { AIChatFooter } from '~/components/AIChat/components/AIChatFooter';
 import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageList';
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
@@ -58,7 +59,9 @@ const AIChatDock: React.FC = () => {
             historyToggleRef={toggleRef}
             closeOnSuccess={closeOnSuccess}
             displayMode={displayMode}
-            onToggleDisplayMode={toggleDisplayMode}
+            headerActions={
+              <AIChatDisplayModeButton isMaximized={isFullscreen} onToggle={toggleDisplayMode} />
+            }
             onCloseChat={hideChat}
           >
             <AIChatMessageList

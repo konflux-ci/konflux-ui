@@ -24,15 +24,13 @@ jest.mock('~/components/AIChat/components/AIChatHeader', () => ({
     onToggleDrawer,
     historyToggleRef,
     isDrawerOpen,
-    displayMode,
-    onToggleDisplayMode,
+    actions,
     onClose,
   }: {
     onToggleDrawer: () => void;
     historyToggleRef?: React.Ref<HTMLButtonElement>;
     isDrawerOpen: boolean;
-    displayMode: ChatbotDisplayMode;
-    onToggleDisplayMode: () => void;
+    actions?: React.ReactNode;
     onClose: () => void;
   }) => (
     <>
@@ -45,13 +43,7 @@ jest.mock('~/components/AIChat/components/AIChatHeader', () => ({
       >
         History
       </button>
-      <button
-        type="button"
-        aria-pressed={displayMode === ChatbotDisplayMode.fullscreen}
-        onClick={onToggleDisplayMode}
-      >
-        Display mode
-      </button>
+      {actions}
       <button type="button" aria-label="Close" onClick={onClose}>
         Close
       </button>
@@ -145,9 +137,9 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotAlert', () => ({
 
 const DrawerHarness: React.FC<{
   displayMode?: ChatbotDisplayMode;
-  onToggleDisplayMode?: () => void;
+  headerActions?: React.ReactNode;
   onCloseChat?: () => void;
-}> = ({ displayMode = ChatbotDisplayMode.default, onToggleDisplayMode, onCloseChat }) => {
+}> = ({ displayMode = ChatbotDisplayMode.default, headerActions, onCloseChat }) => {
   const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(true);
 
   return (
@@ -158,7 +150,7 @@ const DrawerHarness: React.FC<{
       historyToggleRef={toggleRef}
       closeOnSuccess={closeOnSuccess}
       displayMode={displayMode}
-      onToggleDisplayMode={onToggleDisplayMode ?? jest.fn()}
+      headerActions={headerActions}
       onCloseChat={onCloseChat ?? jest.fn()}
     >
       <div>chat body</div>
@@ -169,22 +161,21 @@ const DrawerHarness: React.FC<{
 const renderDrawer = (
   overrides: {
     displayMode?: ChatbotDisplayMode;
-    onToggleDisplayMode?: jest.Mock;
+    headerActions?: React.ReactNode;
     onCloseChat?: jest.Mock;
   } = {},
 ) => {
-  const onToggleDisplayMode = overrides.onToggleDisplayMode ?? jest.fn();
   const onCloseChat = overrides.onCloseChat ?? jest.fn();
 
   render(
     <DrawerHarness
       displayMode={overrides.displayMode}
-      onToggleDisplayMode={onToggleDisplayMode}
+      headerActions={overrides.headerActions}
       onCloseChat={onCloseChat}
     />,
   );
 
-  return { onToggleDisplayMode, onCloseChat };
+  return { onCloseChat };
 };
 
 describe('AIChatHistoryDrawer', () => {
@@ -332,16 +323,19 @@ describe('AIChatHistoryDrawer', () => {
     expect(mockClearCommandError).not.toHaveBeenCalled();
   });
 
-  it('forwards a maximized display mode and the toggle from fullscreen', async () => {
+  it('renders header actions in the chat header', async () => {
     const user = userEvent.setup();
-    const { onToggleDisplayMode } = renderDrawer({
-      displayMode: ChatbotDisplayMode.fullscreen,
+    const onToggleDisplayMode = jest.fn();
+
+    renderDrawer({
+      headerActions: (
+        <button type="button" onClick={onToggleDisplayMode}>
+          Display mode
+        </button>
+      ),
     });
 
-    const displayModeButton = screen.getByRole('button', { name: 'Display mode' });
-    expect(displayModeButton).toHaveAttribute('aria-pressed', 'true');
-
-    await user.click(displayModeButton);
+    await user.click(screen.getByRole('button', { name: 'Display mode' }));
 
     expect(onToggleDisplayMode).toHaveBeenCalledTimes(1);
   });

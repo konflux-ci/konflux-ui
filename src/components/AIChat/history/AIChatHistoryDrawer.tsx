@@ -21,7 +21,7 @@ type AIChatHistoryDrawerProps = {
   historyToggleRef: React.RefObject<HTMLButtonElement | null>;
   closeOnSuccess: (command: Promise<{ ok: boolean }>) => Promise<void>;
   displayMode: ChatbotDisplayMode;
-  onToggleDisplayMode: () => void;
+  headerActions?: React.ReactNode;
   onCloseChat: () => void;
   children: React.ReactNode;
 };
@@ -33,7 +33,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   historyToggleRef,
   closeOnSuccess,
   displayMode,
-  onToggleDisplayMode,
+  headerActions,
   onCloseChat,
   children,
 }) => {
@@ -134,9 +134,8 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
             historyToggleRef={historyToggleRef}
             isDrawerOpen={isDrawerOpen}
             isHistoryEnabled={isHistoryEnabled}
-            displayMode={displayMode}
+            actions={headerActions}
             onToggleDrawer={toggleDrawer}
-            onToggleDisplayMode={onToggleDisplayMode}
             onClose={handleClose}
           />
           {children}

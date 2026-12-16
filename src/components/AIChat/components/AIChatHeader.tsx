@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import ChatbotHeader, {
   ChatbotHeaderActions,
   ChatbotHeaderCloseButton,
@@ -8,7 +7,6 @@ import ChatbotHeader, {
   ChatbotHeaderTitle,
 } from '@patternfly/chatbot/dist/dynamic/ChatbotHeader';
 import KonfluxLogo from '~/assets/konflux-logo.svg';
-import { AIChatDisplayModeButton } from '~/components/AIChat/components/AIChatDisplayModeButton';
 
 type AIChatHeaderProps = {
   onClose: () => void;
@@ -16,8 +14,7 @@ type AIChatHeaderProps = {
   isHistoryEnabled: boolean;
   onToggleDrawer: () => void;
   historyToggleRef?: React.Ref<HTMLButtonElement>;
-  displayMode: ChatbotDisplayMode;
-  onToggleDisplayMode: () => void;
+  actions?: React.ReactNode;
 };
 
 export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
@@ -26,8 +23,7 @@ export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
   isHistoryEnabled,
   onToggleDrawer,
   historyToggleRef,
-  displayMode,
-  onToggleDisplayMode,
+  actions,
 }) => (
   <ChatbotHeader>
     <ChatbotHeaderMain>
@@ -47,10 +43,7 @@ export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
       </ChatbotHeaderTitle>
     </ChatbotHeaderMain>
     <ChatbotHeaderActions>
-      <AIChatDisplayModeButton
-        isMaximized={displayMode === ChatbotDisplayMode.fullscreen}
-        onToggle={onToggleDisplayMode}
-      />
+      {actions}
       <ChatbotHeaderCloseButton onClick={onClose} />
     </ChatbotHeaderActions>
   </ChatbotHeader>
