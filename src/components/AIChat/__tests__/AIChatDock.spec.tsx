@@ -153,19 +153,16 @@ describe('AIChatDock', () => {
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
 
     await user.click(screen.getByRole('button', { name: 'Maximize' }));
 
     expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
-    expect(screen.getByRole('status')).toHaveTextContent('Chat maximized');
 
     await user.click(screen.getByRole('button', { name: 'Maximize' }));
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--visible');
-    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
   });
 
   it('returns to the floating panel after the toggle hides a maximized chat', async () => {
@@ -181,7 +178,6 @@ describe('AIChatDock', () => {
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
-    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
   });
 
   it('returns to the floating panel after the header close button hides a maximized chat', async () => {
@@ -194,6 +190,5 @@ describe('AIChatDock', () => {
 
     expect(getChatbot()).toHaveClass('pf-chatbot--default');
     expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
-    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
   });
 });

@@ -10,18 +10,30 @@ type AIChatDisplayModeButtonProps = {
 };
 
 /**
- * Reuses PatternFly Chatbot header action chrome (`pf-chatbot__menu` /
- * `pf-chatbot__button--toggle-menu`). Chatbot has no public display-mode
- * control; revisit if upstream adds one.
+ * Reuses PatternFly Chatbot header action chrome (`pf-chatbot__button--toggle-menu`).
+ * Chatbot has no public display-mode control; revisit if upstream adds one.
  */
 export const AIChatDisplayModeButton: React.FC<AIChatDisplayModeButtonProps> = ({
   isMaximized,
   onToggle,
 }) => {
   const label = isMaximized ? 'Minimize chat' : 'Maximize chat';
+  const [announcement, setAnnouncement] = React.useState('');
+  const isFirstRender = React.useRef(true);
+
+  React.useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    setAnnouncement(isMaximized ? 'Chat maximized' : 'Chat minimized');
+  }, [isMaximized]);
 
   return (
-    <div className="pf-chatbot__menu">
+    <>
+      <div className="pf-v6-u-screen-reader" role="status">
+        {announcement}
+      </div>
       <Tooltip content={label} position="bottom" aria="none">
         <AnalyticsButton
           className="pf-chatbot__button--toggle-menu"
@@ -37,6 +49,6 @@ export const AIChatDisplayModeButton: React.FC<AIChatDisplayModeButtonProps> = (
           }
         />
       </Tooltip>
-    </div>
+    </>
   );
 };

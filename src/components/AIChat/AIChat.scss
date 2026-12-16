@@ -31,16 +31,6 @@
     }
   }
 
-  .pf-chatbot__header .pf-chatbot__title {
-    overflow: visible;
-  }
-
-  // Keep history-open clicks on the dimmed chat from reaching Close / other controls.
-  .pf-chatbot__history .pf-chatbot__drawer-backdrop {
-    inset: 0;
-    pointer-events: auto;
-  }
-
   // PF positions jump buttons at 75% with !important; matching !important is required here.
   .pf-chatbot .pf-chatbot__jump {
     inset-inline-start: 50% !important;

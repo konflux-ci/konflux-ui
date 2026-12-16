@@ -5,7 +5,6 @@ import { AIChatFooter } from '~/components/AIChat/components/AIChatFooter';
 import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageList';
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
-import { KONFLUX_AI_DEFAULT_DISPLAY_MODE } from '~/components/AIChat/const';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
 import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
 import { Portal } from '~/shared/components/Portal';
@@ -17,25 +16,14 @@ import './AIChat.scss';
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
   const [isFullscreen, setIsFullscreen] = React.useState(false);
-  const [announcement, setAnnouncement] = React.useState('');
-  const displayMode = isFullscreen
-    ? ChatbotDisplayMode.fullscreen
-    : KONFLUX_AI_DEFAULT_DISPLAY_MODE;
+  const displayMode = isFullscreen ? ChatbotDisplayMode.fullscreen : ChatbotDisplayMode.default;
 
   const resetDisplayMode = React.useCallback(() => {
-    setIsFullscreen((wasFullscreen) => {
-      if (wasFullscreen) {
-        setAnnouncement('Chat minimized');
-      }
-      return false;
-    });
+    setIsFullscreen(false);
   }, []);
 
   const toggleDisplayMode = React.useCallback(() => {
-    setIsFullscreen((wasFullscreen) => {
-      setAnnouncement(wasFullscreen ? 'Chat minimized' : 'Chat maximized');
-      return !wasFullscreen;
-    });
+    setIsFullscreen((wasFullscreen) => !wasFullscreen);
   }, []);
 
   const session = useAIChatSession();
@@ -69,9 +57,6 @@ const AIChatDock: React.FC = () => {
     <Portal>
       <aside aria-label="AI Chat" className="ai-chat" data-test="ai-chat-dock">
         <AIChatToggle isVisible={isVisible} onToggle={handleToggle} />
-        <div className="pf-v6-u-screen-reader" role="status">
-          {announcement}
-        </div>
         <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
           <AIChatHistoryDrawer
             isHistoryEnabled={isHistoryEnabled}
