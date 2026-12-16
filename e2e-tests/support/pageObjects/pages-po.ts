@@ -133,6 +133,21 @@ export const issuesPagePO = {
   issuesTab: '[data-test="app-details__tabItem issues"]',
   serviceUnavailableState: '[data-test="service-unavailable-state"]',
   serviceUnavailableTitle: 'Service unavailable',
+  ecpPolicyWarningsCard: '[data-test="issues-policy-exception-card"]',
+  latestIssuesCardTitle: 'Latest issues',
+  issuesBySeverityCardTitle: 'Issues by severity',
+  issuesByStatusCardTitle: 'Issues by status',
+  conformaPolicyResultsCard: '[data-test="conforma-violations-card"]',
+  issuesList: '[data-test="issues-list"]',
+  issuesListToolbar: '[data-test="issues-list-toolbar"]',
+  issueNameFilter: '[aria-label="issue name filter"]',
+  statusFilterMenu: '[aria-label="Status filter menu"]',
+  noIssuesFoundTitle: 'No issues found',
+  filteredIssuesEmptyState: '[data-test="issues-list-view__all-filtered"]',
+  issueRow: '[data-test="issues-list-item"]',
+  rowKebabButton: '[data-test="kebab-button"]',
+  resolveAction: '[data-test="Resolve"] button',
+  clearAllFiltersButton: 'button:contains("Clear all filters")',
 };
 
 export const secretsPagePO = {
