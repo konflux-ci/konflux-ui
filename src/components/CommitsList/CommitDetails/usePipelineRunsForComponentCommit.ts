@@ -28,7 +28,7 @@ export const usePipelineRunsForComponentCommit = (
     () =>
       toPipelineRunK8sQueryPlan({
         style: 'konflux',
-        filters: [{ field: 'component', operator: 'in', values: [componentName] }],
+        filters: [{ field: 'component', operator: 'equals', value: componentName }],
       }),
     [componentName],
   );

@@ -5,6 +5,7 @@ import {
   buildPipelineRunListQueryPlan,
   getPipelineRunMetadata,
   inferPipelineRunMetadataStyle,
+  pipelineRunMatchesMetadataFilters,
   PipelineRunMetadataFilter,
   toPipelineRunK8sQueryPlan,
   toPipelineRunTektonResultsFilter,
@@ -151,6 +152,47 @@ describe('pipelinerun-metadata', () => {
       });
     });
 
+    it('should emit matchLabels for equals-filters on label bindings', () => {
+      const plan = toPipelineRunK8sQueryPlan({
+        style: 'konflux',
+        filters: [
+          { field: 'component', operator: 'equals', value: 'api' },
+          { field: 'pipelineType', operator: 'equals', value: 'build' },
+        ],
+      });
+      expect(plan).toEqual({
+        selectors: [
+          {
+            matchLabels: {
+              'build.konflux-ci.dev/component': 'api',
+              'pipelines.konflux-ci.dev/type': 'build',
+            },
+          },
+        ],
+        clientFilters: [],
+      });
+    });
+
+    it('should keep equals-filters on annotation bindings as client filters', () => {
+      const plan = toPipelineRunK8sQueryPlan({
+        style: 'konflux',
+        filters: [{ field: 'componentVersion', operator: 'equals', value: 'v1' }],
+      });
+      expect(plan.selectors).toEqual([]);
+      expect(plan.clientFilters).toEqual([
+        { field: 'componentVersion', operator: 'equals', value: 'v1' },
+      ]);
+    });
+
+    it('should treat an empty equals value as a no-op', () => {
+      const plan = toPipelineRunK8sQueryPlan({
+        style: 'konflux',
+        filters: [{ field: 'component', operator: 'equals', value: '' }],
+      });
+      expect(plan.selectors).toEqual([]);
+      expect(plan.clientFilters).toEqual([]);
+    });
+
     it('should use In expressions for multi-value in-filters', () => {
       const plan = toPipelineRunK8sQueryPlan({
         style: 'legacy',
@@ -213,6 +255,20 @@ describe('pipelinerun-metadata', () => {
       ]);
     });
 
+    it('should put equals-filters on per-style selectors for mixed queries', () => {
+      const plan = toPipelineRunK8sQueryPlan({
+        filters: [{ field: 'component', operator: 'equals', value: 'api' }],
+      });
+      expect(plan.selectors).toEqual([
+        { matchLabels: { 'build.konflux-ci.dev/component': 'api' } },
+        {
+          matchLabels: { [PipelineRunLabel.COMPONENT]: 'api' },
+          matchExpressions: [{ key: 'build.konflux-ci.dev/component', operator: 'DoesNotExist' }],
+        },
+      ]);
+      expect(plan.clientFilters).toEqual([]);
+    });
+
     it('should return an empty plan for empty filters and empty values', () => {
       expect(toPipelineRunK8sQueryPlan({ filters: [] })).toEqual({
         selectors: [],
@@ -255,6 +311,27 @@ describe('pipelinerun-metadata', () => {
       });
       expect(plan.cel).toBe(`data.metadata.labels["${PipelineRunLabel.PIPELINE_TYPE}"] == "build"`);
       expect(plan.cel).not.toContain('pipelines.konflux-ci.dev');
+    });
+
+    it('should emit EQ for equals-filters', () => {
+      const plan = toPipelineRunTektonResultsFilter({
+        style: 'konflux',
+        filters: [{ field: 'pipelineType', operator: 'equals', value: 'build' }],
+      });
+      expect(plan.cel).toBe('data.metadata.labels["pipelines.konflux-ci.dev/type"] == "build"');
+      expect(plan.cel).not.toContain('IN');
+    });
+
+    it('should emit OR-ed EQ for equals-filters on mixed queries', () => {
+      const plan = toPipelineRunTektonResultsFilter({
+        filters: [{ field: 'component', operator: 'equals', value: 'api' }],
+      });
+      expect(plan.cel).toBe(
+        `(data.metadata.labels["build.konflux-ci.dev/component"] == "api" || ` +
+          `(!data.metadata.labels.contains("build.konflux-ci.dev/component") && ` +
+          `data.metadata.labels["${PipelineRunLabel.COMPONENT}"] == "api"))`,
+      );
+      expect(plan.clientFilters).toEqual([]);
     });
 
     it('should use IN for multiple values', () => {
@@ -336,6 +413,17 @@ describe('pipelinerun-metadata', () => {
       expect(filtered).toEqual([runs[0]]);
     });
 
+    it('should apply equals-filters exactly', () => {
+      const runs = [
+        createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'api' } }),
+        createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'web' } }),
+      ];
+      const filtered = applyPipelineRunClientFilters(runs, [
+        { field: 'component', operator: 'equals', value: 'api' },
+      ]);
+      expect(filtered).toEqual([runs[0]]);
+    });
+
     it('should apply contains filters case-insensitively', () => {
       const runs = [createRun({ annotations: { 'build.konflux-ci.dev/version': 'v1.2.3' } })];
       const filtered = applyPipelineRunClientFilters(runs, [
@@ -385,6 +473,40 @@ describe('pipelinerun-metadata', () => {
         applyPipelineRunClientFilters(runs, [{ field: 'component', operator: 'in', values: [] }]),
       ).toEqual(runs);
       expect(applyPipelineRunClientFilters(runs, [])).toEqual(runs);
+    });
+
+    it('should treat an empty equals value as a no-op', () => {
+      const runs = [createRun({ labels: { [PipelineRunLabel.COMPONENT]: 'api' } }), createRun({})];
+      expect(
+        applyPipelineRunClientFilters(runs, [
+          { field: 'component', operator: 'equals', value: '' },
+        ]),
+      ).toEqual(runs);
+    });
+  });
+
+  describe('pipelineRunMatchesMetadataFilters', () => {
+    it('should apply equals-filters exactly', () => {
+      const run = createRun({ labels: { 'build.konflux-ci.dev/component': 'api' } });
+      expect(
+        pipelineRunMatchesMetadataFilters(run, [
+          { field: 'component', operator: 'equals', value: 'api' },
+        ]),
+      ).toBe(true);
+      expect(
+        pipelineRunMatchesMetadataFilters(run, [
+          { field: 'component', operator: 'equals', value: 'web' },
+        ]),
+      ).toBe(false);
+    });
+
+    it('should treat an empty equals value as a no-op', () => {
+      const run = createRun({ labels: { 'build.konflux-ci.dev/component': 'api' } });
+      expect(
+        pipelineRunMatchesMetadataFilters(run, [
+          { field: 'component', operator: 'equals', value: '' },
+        ]),
+      ).toBe(true);
     });
   });
 
