@@ -18,16 +18,7 @@ export const AIChatDisplayModeButton: React.FC<AIChatDisplayModeButtonProps> = (
   onToggle,
 }) => {
   const label = isMaximized ? 'Minimize chat' : 'Maximize chat';
-  const [announcement, setAnnouncement] = React.useState('');
-  const isFirstRender = React.useRef(true);
-
-  React.useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    setAnnouncement(isMaximized ? 'Chat maximized' : 'Chat minimized');
-  }, [isMaximized]);
+  const announcement = isMaximized ? 'Chat maximized' : 'Chat minimized';
 
   return (
     <>

@@ -11,7 +11,7 @@ describe('AIChatDisplayModeButton', () => {
 
     const button = screen.getByRole('button', { name: 'Maximize chat' });
     expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
     await user.click(button);
 
     expect(onToggle).toHaveBeenCalledTimes(1);
@@ -24,14 +24,15 @@ describe('AIChatDisplayModeButton', () => {
       'aria-pressed',
       'true',
     );
+    expect(screen.getByRole('status')).toHaveTextContent('Chat maximized');
   });
 
-  it('announces maximize and minimize when isMaximized changes', () => {
+  it('announces from isMaximized', () => {
     const { rerender } = render(
       <AIChatDisplayModeButton isMaximized={false} onToggle={jest.fn()} />,
     );
 
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.getByRole('status')).toHaveTextContent('Chat minimized');
 
     rerender(<AIChatDisplayModeButton isMaximized onToggle={jest.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent('Chat maximized');

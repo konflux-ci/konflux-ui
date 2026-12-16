@@ -17,27 +17,20 @@ const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const displayMode = isFullscreen ? ChatbotDisplayMode.fullscreen : ChatbotDisplayMode.default;
-
-  const resetDisplayMode = React.useCallback(() => {
-    setIsFullscreen(false);
-  }, []);
-
-  const toggleDisplayMode = React.useCallback(() => {
-    setIsFullscreen((wasFullscreen) => !wasFullscreen);
-  }, []);
-
   const session = useAIChatSession();
   const isHistoryEnabled = Boolean(session && !session.isInitializing && !session.initError);
   const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
     isHistoryEnabled && isVisible,
   );
 
-  const hideChat = React.useCallback(() => {
-    resetDisplayMode();
+  const toggleDisplayMode = () => setIsFullscreen((wasFullscreen) => !wasFullscreen);
+
+  const hideChat = () => {
+    setIsFullscreen(false);
     if (isVisible) {
       toggle();
     }
-  }, [isVisible, resetDisplayMode, toggle]);
+  };
 
   if (!session) return null;
 
