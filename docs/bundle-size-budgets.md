@@ -6,8 +6,8 @@ For the architectural rationale, see [ADR 0002 — Bundle-size enforcement polic
 
 ## How it works
 
-1. CI runs `yarn build` to produce the production webpack output in `dist/`.
-2. `yarn size-limit` measures each configured chunk against the limits in [`.size-limit.json`](../.size-limit.json).
+1. CI fetches the pull request or merge-queue base commit, then runs `yarn bundle-size:compare`.
+2. The command builds this checkout and the base commit in a separate git worktree. It measures both against the ceilings in [`.size-limit.json`](../.size-limit.json) and fails when total gzip growth is over 2 kB.
 3. Limits use **gzip-compressed** size, which reflects transfer cost more accurately than raw byte size.
 
 ## Budget thresholds
@@ -28,50 +28,22 @@ The `route-chunks` entry covers named route chunks (via `webpackChunkName`) and 
 
 ## Local verification
 
-Use Node.js 24. On Node.js 20, `yarn size-limit` exits before it measures anything.
-
-Commit or stash local changes before `git checkout origin/main`. That checkout replaces tracked files in the worktree.
-
-Compare two builds manually using a **clean `dist/`** for each side ( `dist/` is gitignored, so checking out `main` without deleting it reuses the previous branch’s artifacts and produces bogus deltas):
-
-Size Limit resolves `path` globs relative to the config file. Keep that file at the repository root so it measures this repo's `dist/`, not `/tmp/dist`.
+Use Node.js 24. The command exits on an older Node.js version.
 
 ```bash
-nvm use 24
-cp .size-limit.json /tmp/size-limit.pr.json
-git fetch origin main
-git show origin/main:.size-limit.json > /tmp/size-limit.base.json
-node .github/scripts/merge-size-limit-config.mjs /tmp/size-limit.base.json /tmp/size-limit.pr.json .size-limit.local.json
-
-# PR branch
-rm -rf dist
-yarn build
-yarn size-limit --config .size-limit.local.json --json > /tmp/pr-size-limit.json
-
-# Base branch (same machine). Keep .size-limit.local.json at the repo root.
-# Commit or stash first. This checkout replaces tracked files.
-git checkout origin/main
-yarn install --immutable
-rm -rf dist
-yarn build
-yarn size-limit --config .size-limit.local.json --json > /tmp/base-size-limit.json
-
-git checkout -
-node .github/scripts/compare-bundle-delta.mjs /tmp/base-size-limit.json /tmp/pr-size-limit.json \
-  --config .size-limit.local.json \
-  --base-config /tmp/size-limit.base.json \
-  --pr-config /tmp/size-limit.pr.json
+yarn bundle-size:compare
 ```
 
-To inspect what contributes to bundle size, reinstall and rebuild first. `git checkout -` restores the PR source, but `dist/` is still the base build and `node_modules` still matches the base lockfile.
+Install dependencies in this worktree first. The command fetches `origin/main`, builds that commit in a separate git worktree, merges the size-limit configs, measures both builds, and prints the comparison. It prints the PR comment only when the comparison fails. This checkout stays in place. Uncommitted changes in this worktree are included in the PR measurement.
+
+After the PR build, `dist/` in this worktree is that production build. Inspect it with:
 
 ```bash
-yarn install --immutable
-rm -rf dist
-yarn build
-yarn analyze          # source-map-explorer
-yarn analyze:webpack  # webpack-bundle-analyzer
+yarn analyze
+yarn analyze:webpack
 ```
+
+Pass `--base <ref>` to compare with a different commit. CI sets `BASE_SHA` to the fetched pull request or merge-queue base, and the command uses that commit.
 
 ## Exceptions
 

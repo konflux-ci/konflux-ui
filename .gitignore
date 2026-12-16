@@ -24,6 +24,7 @@ node_modules
 dist
 dist-ssr
 .size-limit.ci.json
+bundle-size-delta.json
 *.local
 *.local.*
 *.tsbuildinfo

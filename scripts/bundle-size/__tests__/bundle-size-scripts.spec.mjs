@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const compareScript = fileURLToPath(new URL('../compare-bundle-delta.mjs', import.meta.url));
 const formatScript = fileURLToPath(new URL('../format-size-limit-comment.mjs', import.meta.url));
+const summaryScript = fileURLToPath(new URL('../render-bundle-summary.mjs', import.meta.url));
 
 /** @param {string} script @param {string[]} args */
 function run(script, args) {
@@ -32,20 +33,36 @@ test('2048 bytes of total growth passes', () => {
   const pr = writeJson(dir, 'pr.json', [check('main', 3048)]);
   const result = run(compareScript, [base, pr, '--max-bytes', '2048']);
   assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /"passed": true/);
+  assert.doesNotMatch(result.stdout, /Bundle gzip comparison/);
 });
 
 test('2049 bytes of total growth fails', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bundle-size-'));
   const base = writeJson(dir, 'base.json', [check('main', 1000)]);
   const pr = writeJson(dir, 'pr.json', [check('main', 3049)]);
-  const result = run(compareScript, [base, pr, '--max-bytes', '2048']);
+  const output = join(dir, 'report.json');
+  const result = run(compareScript, [base, pr, '--max-bytes', '2048', '--output', output]);
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /exceeds max/);
+  assert.equal(result.stdout, '');
   assert.doesNotMatch(result.stderr, /exceeds max/);
+  const report = JSON.parse(readFileSync(output, 'utf8'));
+  assert.equal(report.passed, false);
+  assert.equal(report.overall.delta, 2049);
+  assert.equal(report.overall.reason, undefined);
+  const summary = join(dir, 'summary.md');
+  const rendered = spawnSync(process.execPath, [summaryScript, output], {
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+  });
+  assert.equal(rendered.status, 0, rendered.stderr);
+  assert.match(rendered.stdout, /exceeds max/);
+  assert.doesNotMatch(rendered.stderr, /exceeds max/);
   assert.match(
-    result.stdout,
+    rendered.stdout,
     /Bundle gzip size limit[\s\S]*\nFailed\ntotal growth [^\n]+exceeds max[^\n]*\n?$/,
   );
+  assert.match(readFileSync(summary, 'utf8'), /### Bundle size \(limit exceeded\)/);
 });
 
 test('a chunk over its absolute ceiling fails', () => {
@@ -54,9 +71,15 @@ test('a chunk over its absolute ceiling fails', () => {
   const pr = writeJson(dir, 'pr.json', [
     { name: 'main', size: 1000, passed: true, sizeLimit: 500 },
   ]);
-  const result = run(compareScript, [base, pr, '--max-bytes', '2048']);
+  const output = join(dir, 'report.json');
+  const result = run(compareScript, [base, pr, '--max-bytes', '2048', '--output', output]);
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /absolute ceiling exceeded/);
+  assert.doesNotMatch(result.stdout, /absolute ceiling exceeded/);
+  const report = JSON.parse(readFileSync(output, 'utf8'));
+  assert.deepEqual(report.absoluteFailures, [{ name: 'main', size: 1000, sizeLimit: 500 }]);
+  const rendered = run(summaryScript, [output]);
+  assert.equal(rendered.status, 0, rendered.stderr);
+  assert.match(rendered.stdout, /absolute ceiling exceeded/);
 });
 
 test('a chunk missing from one output fails', () => {
@@ -152,6 +175,30 @@ test('formatter describes growth that exceeded the limit', () => {
   assert.doesNotMatch(result.stdout, /comparison incomplete/);
 });
 
+test('formatter describes a ceiling-only failure', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bundle-size-'));
+  const report = writeJson(dir, 'report.json', {
+    maxBytes: 2048,
+    passed: false,
+    overall: {
+      baseSize: 1000,
+      prSize: 1000,
+      delta: 0,
+      passed: false,
+      reason: 'absolute ceiling exceeded: main 1 kB > 500 B',
+    },
+    chunks: [{ name: 'main', baseSize: 1000, prSize: 1000, delta: 0, sizeLimit: 500 }],
+    configFailures: [],
+    absoluteFailures: [{ name: 'main', size: 1000, sizeLimit: 500 }],
+  });
+  const result = run(formatScript, [report]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /### Bundle size ceiling exceeded/);
+  assert.match(result.stdout, /within \*\*2 kB\*\*/);
+  assert.doesNotMatch(result.stdout, /Bundle size growth limit exceeded/);
+  assert.doesNotMatch(result.stdout, /comparison incomplete/);
+});
+
 test('formatter describes an incomplete comparison', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bundle-size-'));
   const report = writeJson(dir, 'report.json', {
@@ -178,4 +225,36 @@ test('formatter describes an incomplete comparison', () => {
   assert.match(result.stdout, /missing on base/);
   assert.doesNotMatch(result.stdout, /Shrink the change/);
   assert.doesNotMatch(result.stdout, /growth limit exceeded/);
+});
+
+test('a failed comparison adds a comment', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bundle-size-'));
+  const base = writeJson(dir, 'base.json', [check('main', 1000)]);
+  const pr = writeJson(dir, 'pr.json', [check('main', 3049)]);
+  const output = join(dir, 'report.json');
+  const compared = run(compareScript, [base, pr, '--max-bytes', '2048', '--output', output]);
+  assert.equal(compared.status, 1);
+  const report = JSON.parse(readFileSync(output, 'utf8'));
+  assert.equal(report.passed, false);
+
+  const comment = run(formatScript, [output]);
+  assert.equal(comment.status, 0, comment.stderr);
+  assert.match(comment.stdout, /<!-- size-limit-budget -->/);
+  assert.match(comment.stdout, /Shrink the change or request a one-off exception with maintainers/);
+});
+
+test('a passing comparison prints no comment', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bundle-size-'));
+  const base = writeJson(dir, 'base.json', [check('main', 2000)]);
+  const pr = writeJson(dir, 'pr.json', [check('main', 1000)]);
+  const output = join(dir, 'report.json');
+  const compared = run(compareScript, [base, pr, '--max-bytes', '2048', '--output', output]);
+  assert.equal(compared.status, 0, compared.stderr);
+  const report = JSON.parse(readFileSync(output, 'utf8'));
+  assert.equal(report.passed, true);
+  assert.ok(report.overall.delta < 0);
+
+  const comment = run(formatScript, [output]);
+  assert.equal(comment.status, 0, comment.stderr);
+  assert.equal(comment.stdout, '');
 });

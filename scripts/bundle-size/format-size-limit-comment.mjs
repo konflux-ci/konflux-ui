@@ -1,48 +1,28 @@
 #!/usr/bin/env node
 /**
- * Reads bundle delta report JSON and prints a PR comment body (markdown).
- * Usage: node .github/scripts/format-size-limit-comment.mjs bundle-size-delta.json
+ * Reads bundle delta report JSON and prints a PR comment body (markdown)
+ * when the comparison failed. A passing report prints nothing.
+ * Usage: node scripts/bundle-size/format-size-limit-comment.mjs bundle-size-delta.json
  */
 
 import { readFileSync } from 'node:fs';
 
+import {
+  DEFAULT_MAX_BYTES,
+  formatBytes,
+  formatMaxGrowth,
+  formatSignedDelta,
+} from './format-size.mjs';
+
 const resultsPath = process.argv[2];
 if (!resultsPath) {
-  console.error('Usage: node format-size-limit-comment.mjs <bundle-size-delta.json>');
+  console.error(
+    'Usage: node scripts/bundle-size/format-size-limit-comment.mjs <bundle-size-delta.json>',
+  );
   process.exit(1);
 }
 
 const docsUrl = 'https://github.com/konflux-ci/konflux-ui/blob/main/docs/bundle-size-budgets.md';
-
-const DEFAULT_MAX_BYTES = 2048;
-
-/** @param {number} size */
-function formatBytes(size) {
-  const units = ['B', 'kB', 'MB', 'GB'];
-  const sign = size < 0 ? '-' : '';
-  let value = Math.abs(size);
-  let unitIndex = 0;
-  while (value >= 1000 && unitIndex < units.length - 1) {
-    value /= 1000;
-    unitIndex += 1;
-  }
-  const rounded = unitIndex === 0 ? String(Math.round(value)) : `${Math.round(value * 100) / 100}`;
-  return `${sign}${rounded} ${units[unitIndex]}`;
-}
-
-/** @param {number} maxBytes */
-function formatMaxGrowth(maxBytes) {
-  if (maxBytes === DEFAULT_MAX_BYTES) {
-    return '2 kB';
-  }
-  return formatBytes(maxBytes);
-}
-
-/** @param {number} deltaBytes */
-function formatSignedDelta(deltaBytes) {
-  const sign = deltaBytes >= 0 ? '+' : '';
-  return `${sign}${formatBytes(deltaBytes)}`;
-}
 
 const raw = readFileSync(resultsPath, 'utf8').trim();
 /** @type {{
@@ -50,6 +30,7 @@ const raw = readFileSync(resultsPath, 'utf8').trim();
  *   passed?: boolean;
  *   overall?: { baseSize: number; prSize: number; delta: number; passed?: boolean; reason?: string };
  *   chunks?: { name: string; baseSize: number | null; prSize: number | null; delta: number | null; sizeLimit?: number | null; reason?: string }[];
+ *   absoluteFailures?: { name?: string; size?: number; sizeLimit?: number | null }[];
  * }} */
 let report;
 try {
@@ -57,6 +38,10 @@ try {
 } catch {
   console.error('Expected bundle-size-delta JSON object');
   process.exit(1);
+}
+
+if (report.passed === true) {
+  process.exit(0);
 }
 
 const maxBytes = report.maxBytes ?? DEFAULT_MAX_BYTES;
@@ -70,6 +55,21 @@ const incomplete =
   missingChunks.length > 0 ||
   configFailures.length > 0 ||
   /cannot compute total|missing on base|missing on PR|removed or renamed|duplicated/.test(reason);
+/** @type {{ name?: string; size?: number; sizeLimit?: number | null }[]} */
+const absoluteFailures = Array.isArray(report.absoluteFailures) ? report.absoluteFailures : [];
+const growthExceeded = typeof overall?.delta === 'number' && overall.delta > maxBytes;
+const ceilingExceeded = absoluteFailures.length > 0;
+const budgetHeading = ceilingExceeded
+  ? growthExceeded
+    ? '### Bundle size budget exceeded'
+    : '### Bundle size ceiling exceeded'
+  : '### Bundle size growth limit exceeded';
+const budgetIntro =
+  ceilingExceeded && !growthExceeded
+    ? `A chunk is over its gzip ceiling. Total gzip growth is within **${formatMaxGrowth(maxBytes)}**.`
+    : ceilingExceeded
+      ? `A chunk is over its gzip ceiling, and total gzip size grew by more than **${formatMaxGrowth(maxBytes)}** compared to the PR base branch.`
+      : `Total gzip size across all measured chunks may grow by at most **${formatMaxGrowth(maxBytes)}** compared to the PR base branch.`;
 
 const measuredBreakdown = chunks
   .filter((chunk) => chunk.delta !== null)
@@ -137,9 +137,9 @@ const body = incomplete
     ].join('\n')
   : [
       '<!-- size-limit-budget -->',
-      '### Bundle size growth limit exceeded',
+      budgetHeading,
       '',
-      `Total gzip size across all measured chunks may grow by at most **${formatMaxGrowth(maxBytes)}** compared to the PR base branch.`,
+      budgetIntro,
       '',
       overallSection,
       '',

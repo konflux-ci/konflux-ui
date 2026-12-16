@@ -5,14 +5,16 @@
  * A limit set on the PR is kept; otherwise the base limit is kept.
  *
  * Usage:
- *   node merge-size-limit-config.mjs <base.json> <pr.json> <output.json>
+ *   node scripts/bundle-size/merge-size-limit-config.mjs <base.json> <pr.json> <output.json>
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const [basePath, prPath, outputPath] = process.argv.slice(2);
 if (!basePath || !prPath || !outputPath) {
-  console.error('Usage: node merge-size-limit-config.mjs <base.json> <pr.json> <output.json>');
+  console.error(
+    'Usage: node scripts/bundle-size/merge-size-limit-config.mjs <base.json> <pr.json> <output.json>',
+  );
   process.exit(2);
 }
 
