@@ -14,8 +14,8 @@ import {
   plrDurationColumn,
   plrStatusColumn,
   plrTestOutputColumn,
-  plrTypeColumn,
-  plrComponentColumn,
+  konfluxPlrTypeColumn,
+  konfluxPlrComponentColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 } from '~/components/PipelineRunsPage/PipelineRunsColumns';
@@ -45,8 +45,8 @@ const integrationTestColumns = [
   plrDurationColumn,
   plrStatusColumn,
   plrTestOutputColumn,
-  plrTypeColumn,
-  plrComponentColumn,
+  konfluxPlrTypeColumn,
+  konfluxPlrComponentColumn,
   plrTriggerReferenceColumn,
   plrActionsColumn,
 ];

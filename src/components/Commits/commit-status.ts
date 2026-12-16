@@ -15,6 +15,8 @@ export const getCommitStatusFromPipelineRuns = (pipelineRuns: PipelineRunKind[])
 
   const validStatuses = pipelineRuns
     .map((plr) => pipelineRunStatus(plr))
+    // Queued runs have not started; aggregate them as Pending.
+    .map((status) => (status === runStatus.Queued ? runStatus.Pending : status))
     .filter((status) => statuses.includes(status));
 
   if (validStatuses.length === 0) {

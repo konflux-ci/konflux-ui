@@ -51,14 +51,17 @@ jest.mock('~/shared/components/TableV2', () => ({
     emptyState,
     data,
     unfilteredData,
+    loadError,
   }: {
     children: React.ReactNode;
     loaded: boolean;
     emptyState?: React.ReactNode;
     data: unknown[];
     unfilteredData: unknown[];
+    loadError?: Error;
   }) => (
     <div data-test="table-container">
+      {loaded && loadError ? <div data-test="table-error">{loadError.message}</div> : null}
       {loaded && unfilteredData.length > 0 && data.length === 0 ? emptyState : null}
       {loaded && data.length > 0 ? children : null}
     </div>
@@ -188,5 +191,162 @@ describe('PipelineRunsPage', () => {
     expect(
       screen.getByText('Monitor pipeline runs across applications and components.'),
     ).toBeInTheDocument();
+  });
+
+  it('builds the selector from the semantic query', () => {
+    mockUseFilterState.mockReturnValue({
+      ...defaultFilterState,
+      filterValues: {
+        ...defaultFilterState.filterValues,
+        component: ['api'],
+        type: ['build'],
+      },
+      isFiltered: true,
+    } as unknown as ReturnType<typeof useFilterState>);
+    renderPage();
+    expect(mockUsePipelineRunsV2).toHaveBeenCalledWith(
+      'test-ns',
+      expect.objectContaining({
+        selector: {
+          matchLabels: {
+            'appstudio.openshift.io/component': 'api',
+            'pipelines.appstudio.openshift.io/type': 'build',
+          },
+          matchExpressions: [],
+        },
+      }),
+    );
+  });
+
+  it('keeps non-metadata expressions', () => {
+    mockUseFilterState.mockReturnValue({
+      ...defaultFilterState,
+      filterValues: {
+        ...defaultFilterState.filterValues,
+        app: ['my-app'],
+        prNumber: ['42'],
+      },
+      isFiltered: true,
+    } as unknown as ReturnType<typeof useFilterState>);
+    renderPage();
+    const selector = mockUsePipelineRunsV2.mock.calls[0][1]?.selector;
+    expect(selector?.matchExpressions).toEqual([
+      { key: 'appstudio.openshift.io/application', operator: 'In', values: ['my-app'] },
+      {
+        key: 'pipelinesascode.tekton.dev/pull-request',
+        operator: 'In',
+        values: ['42'],
+      },
+    ]);
+  });
+
+  it('passes the Tekton Results CEL filter', () => {
+    mockUseFilterState.mockReturnValue({
+      ...defaultFilterState,
+      filterValues: {
+        ...defaultFilterState.filterValues,
+        component: ['api'],
+      },
+      isFiltered: true,
+    } as unknown as ReturnType<typeof useFilterState>);
+    renderPage();
+    expect(mockUsePipelineRunsV2.mock.calls[0][1]?.filter).toContain(
+      'appstudio.openshift.io/component',
+    );
+  });
+
+  it('fetches the next page while filtered-empty with a client filter active', () => {
+    const getNextPage = jest.fn();
+    mockUsePipelineRunsV2.mockReturnValue([
+      [],
+      true,
+      undefined,
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+    mockUseFilterState.mockReturnValue({
+      ...defaultFilterState,
+      filterValues: {
+        ...defaultFilterState.filterValues,
+        component: ['api'],
+      },
+      clientFilterValues: { name: '', prNumber: '', searchField: '', status: ['Failed'] },
+      isFiltered: true,
+    } as unknown as ReturnType<typeof useFilterState>);
+    mockUseFilteredData.mockReturnValue({ filteredData: [] });
+    renderPage();
+    expect(getNextPage).toHaveBeenCalled();
+  });
+
+  it('does not fetch the next page while empty without client filters', () => {
+    const getNextPage = jest.fn();
+    mockUsePipelineRunsV2.mockReturnValue([
+      [],
+      true,
+      undefined,
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+    // a state useFilterState can actually produce: the api-mode component filter
+    // implies isFiltered === true while no client-side filter is active
+    mockUseFilterState.mockReturnValue({
+      ...defaultFilterState,
+      filterValues: {
+        ...defaultFilterState.filterValues,
+        component: ['api'],
+      },
+      isFiltered: true,
+    } as unknown as ReturnType<typeof useFilterState>);
+    mockUseFilteredData.mockReturnValue({ filteredData: [] });
+    renderPage();
+    expect(getNextPage).not.toHaveBeenCalled();
+  });
+
+  it('shows the error state when a page request fails during a scan', () => {
+    const getNextPage = jest.fn();
+    mockUsePipelineRunsV2.mockReturnValue([
+      [],
+      true,
+      new Error('page failed'),
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+    mockUseFilterState.mockReturnValue({
+      ...defaultFilterState,
+      filterValues: {
+        ...defaultFilterState.filterValues,
+        component: ['api'],
+      },
+      clientFilterValues: { name: '', prNumber: '', searchField: '', status: ['Failed'] },
+      isFiltered: true,
+    } as unknown as ReturnType<typeof useFilterState>);
+    mockUseFilteredData.mockReturnValue({ filteredData: [] });
+    renderPage();
+    expect(screen.getByTestId('table-error')).toHaveTextContent('page failed');
+    expect(getNextPage).not.toHaveBeenCalled();
+  });
+
+  it('shows loading instead of the filtered empty state while auto-fetching', () => {
+    const getNextPage = jest.fn();
+    mockUsePipelineRunsV2.mockReturnValue([
+      [{ metadata: { uid: 'uid-1', name: 'plr-1', labels: {} } }] as never[],
+      true,
+      undefined,
+      getNextPage,
+      { isFetchingNextPage: false, hasNextPage: true },
+    ]);
+    mockUseFilterState.mockReturnValue({
+      ...defaultFilterState,
+      filterValues: {
+        ...defaultFilterState.filterValues,
+        component: ['api'],
+      },
+      clientFilterValues: { name: '', prNumber: '', searchField: '', status: ['Failed'] },
+      isFiltered: true,
+    } as unknown as ReturnType<typeof useFilterState>);
+    mockUseFilteredData.mockReturnValue({ filteredData: [] });
+    renderPage();
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument();
+    expect(getNextPage).toHaveBeenCalled();
   });
 });
