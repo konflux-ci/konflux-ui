@@ -34,8 +34,11 @@ const mockPipelineRun = (overrides: Partial<PipelineRunKind> = {}): PipelineRunK
     metadata: {
       name: 'a-build',
       creationTimestamp: '2026-01-02T00:00:00Z',
-      labels: { [PipelineRunLabel.V2_COMPONENT_VERSION]: 'main' },
-      annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human' },
+      labels: {},
+      annotations: {
+        [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human',
+        'build.konflux-ci.dev/version': 'main',
+      },
       ...overrides.metadata,
     },
   }) as PipelineRunKind;
@@ -197,7 +200,7 @@ describe('useVersionOnboardingState', () => {
             labels: {},
             annotations: {
               [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human',
-              [PipelineRunLabel.V2_COMPONENT_VERSION]: 'main',
+              'build.konflux-ci.dev/version': 'main',
             },
           },
         }),
@@ -230,8 +233,11 @@ describe('useVersionOnboardingState', () => {
           metadata: {
             name: 'bot-build',
             creationTimestamp: '2026-01-02T00:00:00Z',
-            labels: { [PipelineRunLabel.V2_COMPONENT_VERSION]: 'main' },
-            annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'konflux-staging[bot]' },
+            labels: {},
+            annotations: {
+              [PipelineRunLabel.COMMIT_USER_LABEL]: 'konflux-staging[bot]',
+              'build.konflux-ci.dev/version': 'main',
+            },
           },
         }),
       ],
@@ -263,8 +269,11 @@ describe('useVersionOnboardingState', () => {
           metadata: {
             name: 'other-version-build',
             creationTimestamp: '2026-01-02T00:00:00Z',
-            labels: { [PipelineRunLabel.V2_COMPONENT_VERSION]: 'other-branch' },
-            annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human' },
+            labels: {},
+            annotations: {
+              [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human',
+              'build.konflux-ci.dev/version': 'other-branch',
+            },
           },
         }),
       ],

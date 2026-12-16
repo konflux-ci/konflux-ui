@@ -36,9 +36,11 @@ import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { PipelineRunKind } from '~/types';
 import { PIPELINE_RUN_TYPE_OPTIONS } from '~/utils/pipeline-run-filter-utils';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 
 const COLUMN_STATE_KEY = 'group-snapshot-pipeline-runs';
+const TABLE_META = { pipelineRunMetadataStyle: 'konflux' } as const;
 const columns: ColumnDefinition<PipelineRunKind>[] = [
   plrNameColumn,
   plrStartedColumn,
@@ -56,7 +58,8 @@ const filters = defineFilters<PipelineRunKind>()([
     ...plrTypeFilterConfig,
     // Both the separately fetched build and the snapshot's test runs must be filtered.
     mode: 'client',
-    filterFn: (run, types) => types.includes(run.metadata.labels?.[PipelineRunLabel.PIPELINE_TYPE]),
+    filterFn: (run: PipelineRunKind, types) =>
+      types.includes(getPipelineRunMetadata(run, 'pipelineType')),
   },
 ] as const);
 
@@ -145,6 +148,7 @@ const SnapshotPipelineRunsTabV2 = () => {
           getRowId={(run) => run.metadata.uid ?? run.metadata.name}
           aria-label="Pipeline runs"
           columnStateKey={COLUMN_STATE_KEY}
+          meta={TABLE_META}
           hasNextPage={hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
           fetchNextPage={getNextPage}

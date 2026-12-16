@@ -292,17 +292,32 @@ const mockPipelineRun = (overrides: Partial<PipelineRunKind> = {}): PipelineRunK
     metadata: {
       name: 'a-build',
       creationTimestamp: '2026-01-02T00:00:00Z',
-      labels: { [PipelineRunLabel.V2_COMPONENT_VERSION]: 'main' },
-      annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human' },
+      labels: {},
+      annotations: {
+        [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human',
+        'build.konflux-ci.dev/version': 'main',
+      },
       ...overrides.metadata,
     },
   }) as PipelineRunKind;
 
 describe('hasMergedPushBuildForVersion', () => {
-  it('returns true for a non-bot push build matching the version by label', () => {
+  it('returns true for a non-bot push build matching the version by annotation', () => {
     expect(
       hasMergedPushBuildForVersion([mockPipelineRun()], 'main', undefined, 'konflux-staging'),
     ).toBe(true);
+  });
+
+  it('does not match a run carrying the version only as a label', () => {
+    const plr = mockPipelineRun({
+      metadata: {
+        name: 'label-build',
+        creationTimestamp: '2026-01-02T00:00:00Z',
+        labels: { 'build.konflux-ci.dev/version': 'main' },
+        annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human' },
+      },
+    });
+    expect(hasMergedPushBuildForVersion([plr], 'main', undefined, 'konflux-staging')).toBe(false);
   });
 
   it('matches the version via annotation when there is no label', () => {
@@ -313,7 +328,7 @@ describe('hasMergedPushBuildForVersion', () => {
         labels: {},
         annotations: {
           [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human',
-          [PipelineRunLabel.V2_COMPONENT_VERSION]: 'main',
+          'build.konflux-ci.dev/version': 'main',
         },
       },
     });
@@ -325,8 +340,11 @@ describe('hasMergedPushBuildForVersion', () => {
       metadata: {
         name: 'bot-build',
         creationTimestamp: '2026-01-02T00:00:00Z',
-        labels: { [PipelineRunLabel.V2_COMPONENT_VERSION]: 'main' },
-        annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'konflux-staging[bot]' },
+        labels: {},
+        annotations: {
+          [PipelineRunLabel.COMMIT_USER_LABEL]: 'konflux-staging[bot]',
+          'build.konflux-ci.dev/version': 'main',
+        },
       },
     });
     expect(hasMergedPushBuildForVersion([plr], 'main', undefined, 'konflux-staging')).toBe(false);
@@ -337,8 +355,11 @@ describe('hasMergedPushBuildForVersion', () => {
       metadata: {
         name: 'other-build',
         creationTimestamp: '2026-01-02T00:00:00Z',
-        labels: { [PipelineRunLabel.V2_COMPONENT_VERSION]: 'other-branch' },
-        annotations: { [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human' },
+        labels: {},
+        annotations: {
+          [PipelineRunLabel.COMMIT_USER_LABEL]: 'a-human',
+          'build.konflux-ci.dev/version': 'other-branch',
+        },
       },
     });
     expect(hasMergedPushBuildForVersion([plr], 'main', undefined, 'konflux-staging')).toBe(false);

@@ -46,8 +46,11 @@ const group: ComponentGroupKind = {
   },
 };
 const componentExpressions = [
-  { key: PipelineRunLabel.COMPONENT, operator: 'In', values: ['my-component', 'other-component'] },
-  { key: PipelineRunLabel.COMPONENT_VERSION, operator: 'In', values: ['main', 'release'] },
+  {
+    key: 'build.konflux-ci.dev/component',
+    operator: 'In',
+    values: ['my-component', 'other-component'],
+  },
 ];
 const mockUsePipelineRuns = jest.mocked(usePipelineRunsV2);
 const mockParams = createUseParamsMock({ groupName: 'test-group' });
@@ -62,10 +65,10 @@ const runs: PipelineRunKind[] = [
       namespace: 'test-ns',
       uid: 'build-uid',
       labels: {
-        [PipelineRunLabel.COMPONENT]: 'my-component',
-        [PipelineRunLabel.COMPONENT_VERSION]: 'main',
-        [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.BUILD,
+        'build.konflux-ci.dev/component': 'my-component',
+        'pipelines.konflux-ci.dev/type': PipelineRunType.BUILD,
       },
+      annotations: { 'build.konflux-ci.dev/version': 'main' },
     },
     spec: {},
     status: {
@@ -82,10 +85,10 @@ const runs: PipelineRunKind[] = [
       uid: 'test-uid',
       labels: {
         [PipelineRunLabel.COMPONENT_GROUP]: 'test-group',
-        [PipelineRunLabel.COMPONENT]: 'other-component',
-        [PipelineRunLabel.COMPONENT_VERSION]: 'release',
-        [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.TEST,
+        'build.konflux-ci.dev/component': 'other-component',
+        'pipelines.konflux-ci.dev/type': PipelineRunType.TEST,
       },
+      annotations: { 'build.konflux-ci.dev/version': 'release' },
     },
     spec: {},
     status: {
@@ -131,6 +134,7 @@ describe('ComponentGroupPipelineRunsTab', () => {
         selector: {
           matchExpressions: componentExpressions,
         },
+        filter: expect.stringContaining('build.konflux-ci.dev/version'),
       }),
     );
     expect(screen.getByRole('grid', { name: 'Pipeline runs' })).toBeInTheDocument();
@@ -154,6 +158,16 @@ describe('ComponentGroupPipelineRunsTab', () => {
     }
   });
 
+  it('renders the real component name for konflux-only runs', () => {
+    // Regression guard: this tab queries with style 'konflux' (konflux-only
+    // runs), so its Table must declare that style in meta — otherwise
+    // plrComponentColumn (and plrTypeColumn) default to reading the legacy
+    // binding and render '-' for every row.
+    renderTab();
+    expect(screen.getByText('my-component')).toBeInTheDocument();
+    expect(screen.getByText('other-component')).toBeInTheDocument();
+  });
+
   it('does not fetch namespace-wide runs when the group is missing', () => {
     mockParams.mockReturnValue({});
     renderTab();
@@ -167,7 +181,7 @@ describe('ComponentGroupPipelineRunsTab', () => {
         ...runs[0].metadata,
         name: 'cross-pair',
         uid: 'cross-pair',
-        labels: { ...runs[0].metadata.labels, [PipelineRunLabel.COMPONENT_VERSION]: 'release' },
+        annotations: { 'build.konflux-ci.dev/version': 'release' },
       },
     };
     mockUsePipelineRuns.mockReturnValue([
@@ -214,17 +228,9 @@ describe('ComponentGroupPipelineRunsTab', () => {
     expect(screen.getByText('No pipeline runs')).toBeInTheDocument();
   });
 
-  it('keeps older pages reachable when all fetched runs fail exact-pair matching', async () => {
+  it('keeps the load-more button reachable when matches exist and more pages remain', async () => {
     const user = userEvent.setup();
     const fetchNextPage = jest.fn();
-    mockUseComponentGroup.mockReturnValue([
-      {
-        ...group,
-        spec: { components: [{ name: 'my-component', componentVersion: { name: 'release' } }] },
-      },
-      true,
-      undefined,
-    ]);
     mockUsePipelineRuns.mockReturnValue([
       runs,
       true,
@@ -233,7 +239,7 @@ describe('ComponentGroupPipelineRunsTab', () => {
       { hasNextPage: true, isFetchingNextPage: false },
     ]);
     renderTab();
-    expect(screen.queryByRole('link', { name: 'component-build' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'component-build' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Load more pipeline runs' }));
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
@@ -261,6 +267,70 @@ describe('ComponentGroupPipelineRunsTab', () => {
     );
   });
 
+  it('excludes runs of other versions', () => {
+    mockUsePipelineRuns.mockReturnValue([
+      [
+        {
+          ...runs[0],
+          metadata: {
+            ...runs[0].metadata,
+            name: 'wrong-version-run',
+            uid: 'wrong-version-uid',
+            annotations: { 'build.konflux-ci.dev/version': 'not-in-map' },
+          },
+        },
+      ],
+      true,
+      undefined,
+      jest.fn(),
+      { hasNextPage: false, isFetchingNextPage: false },
+    ]);
+    renderTab();
+    expect(screen.queryByRole('link', { name: 'wrong-version-run' })).not.toBeInTheDocument();
+  });
+
+  it('fetches the next page while the pair-filtered list is empty', () => {
+    const fetchNextPage = jest.fn();
+    mockUseComponentGroup.mockReturnValue([
+      {
+        ...group,
+        spec: { components: [{ name: 'my-component', componentVersion: { name: 'release' } }] },
+      },
+      true,
+      undefined,
+    ]);
+    mockUsePipelineRuns.mockReturnValue([
+      runs,
+      true,
+      undefined,
+      fetchNextPage,
+      { hasNextPage: true, isFetchingNextPage: false },
+    ]);
+    renderTab();
+    expect(fetchNextPage).toHaveBeenCalled();
+  });
+
+  it('shows loading while scanning for pair-matching runs', () => {
+    mockUseComponentGroup.mockReturnValue([
+      {
+        ...group,
+        spec: { components: [{ name: 'my-component', componentVersion: { name: 'release' } }] },
+      },
+      true,
+      undefined,
+    ]);
+    mockUsePipelineRuns.mockReturnValue([
+      runs,
+      true,
+      undefined,
+      jest.fn(),
+      { hasNextPage: true, isFetchingNextPage: false },
+    ]);
+    renderTab();
+    expect(screen.getByTestId('table-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('No pipeline runs')).not.toBeInTheDocument();
+  });
+
   it('shows the loading state', () => {
     mockUsePipelineRuns.mockReturnValue([
       [],
@@ -284,6 +354,28 @@ describe('ComponentGroupPipelineRunsTab', () => {
     ]);
     renderTab();
     expect(screen.getByText('Unable to load pipeline runs')).toBeInTheDocument();
+  });
+
+  it('shows API errors during a scan instead of looping fetches', () => {
+    const fetchNextPage = jest.fn();
+    mockUseComponentGroup.mockReturnValue([
+      {
+        ...group,
+        spec: { components: [{ name: 'my-component', componentVersion: { name: 'release' } }] },
+      },
+      true,
+      undefined,
+    ]);
+    mockUsePipelineRuns.mockReturnValue([
+      runs,
+      true,
+      { code: 500 },
+      fetchNextPage,
+      { hasNextPage: true, isFetchingNextPage: false },
+    ]);
+    renderTab();
+    expect(screen.getByText('Unable to load pipeline runs')).toBeInTheDocument();
+    expect(fetchNextPage).not.toHaveBeenCalled();
   });
 
   it('shows a group-specific empty state', () => {
@@ -328,9 +420,9 @@ describe('ComponentGroupPipelineRunsTab', () => {
         selector: {
           matchExpressions: [
             ...componentExpressions,
-            { key: PipelineRunLabel.PIPELINE_TYPE, operator: 'In', values: ['build'] },
             { key: PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL, operator: 'In', values: ['push'] },
           ],
+          matchLabels: { 'pipelines.konflux-ci.dev/type': 'build' },
         },
       }),
     );
