@@ -21,12 +21,6 @@ const AIChatDock: React.FC = () => {
 
   const toggleDisplayMode = () => setIsFullscreen((wasFullscreen) => !wasFullscreen);
 
-  const hideChat = () => {
-    if (isVisible) {
-      toggle();
-    }
-  };
-
   if (!session) return null;
 
   const handleToggle = () => {
@@ -53,7 +47,7 @@ const AIChatDock: React.FC = () => {
             headerActions={
               <AIChatDisplayModeButton isMaximized={isFullscreen} onToggle={toggleDisplayMode} />
             }
-            onCloseChat={hideChat}
+            onCloseChat={toggle}
           >
             <AIChatMessageList
               isInitializing={session.isInitializing}
