@@ -15,7 +15,13 @@ type NudgingSectionProps = {
 };
 
 const getRowId = (row: NudgeRelationship) =>
-  `${row.from.component}-${row.from.version ?? ''}/${row.to.component}-${row.to.version ?? ''}/${row.mode ?? ''}`;
+  JSON.stringify([
+    row.from.component,
+    row.from.version ?? '',
+    row.to.component,
+    row.to.version ?? '',
+    row.mode ?? '',
+  ]);
 
 const SECTION_COPY = {
   outgoing: {

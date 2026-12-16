@@ -14,11 +14,16 @@ export const getNudgingTableColumns = (
     accessorFn: (row) => (direction === 'outgoing' ? row.to.component : row.from.component),
     size: 1,
     nonHidable: true,
-    cell: (info) => (
-      <span data-test="nudging-component-name">
-        <ComponentLink namespace={namespace} name={info.getValue() as string} />
-      </span>
-    ),
+    cell: (info) => {
+      const row = info.row.original;
+      const componentName = info.getValue() as string;
+      const versionName = direction === 'outgoing' ? row.to.version : row.from.version;
+      return (
+        <span data-test="nudging-component-name">
+          <ComponentLink namespace={namespace} name={componentName} version={versionName} />
+        </span>
+      );
+    },
   },
   {
     id: 'mode',

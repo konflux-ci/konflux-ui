@@ -116,9 +116,9 @@ describe('ComponentVersionDetailsTab', () => {
 
     expect(screen.getByText('Nudging relationships')).toBeInTheDocument();
     expect(screen.getByTestId('nudges-section')).toBeInTheDocument();
-    expect(screen.getByText('backend')).toBeInTheDocument();
+    expect(screen.getByText('backend( stable)')).toBeInTheDocument();
     expect(screen.getByTestId('nudged-by-section')).toBeInTheDocument();
-    expect(screen.getByText('upstream')).toBeInTheDocument();
+    expect(screen.getByText('upstream( stable)')).toBeInTheDocument();
   });
 
   it('clears previous build data when navigating to a version without successful builds', () => {

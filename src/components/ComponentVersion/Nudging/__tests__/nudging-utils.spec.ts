@@ -8,11 +8,19 @@ describe('getOutgoingNudges', () => {
         from: { component: 'app1', version: 'stable' },
         to: { component: 'app2', version: 'stable' },
       },
+      {
+        from: { component: 'app1', version: 'stable' },
+        to: { component: 'app2', version: 'next' },
+      },
     ]);
   });
 
   it('returns an empty array when nothing matches', () => {
     expect(getOutgoingNudges(mockNudgeConfig, 'unknown-component', 'stable')).toEqual([]);
+  });
+
+  it('filters entries by the source version', () => {
+    expect(getOutgoingNudges(mockNudgeConfig, 'app1', 'next')).toEqual([]);
   });
 
   it('returns an empty array for a null NudgeConfig', () => {
@@ -26,6 +34,15 @@ describe('getIncomingNudges', () => {
       {
         from: { component: 'app1', version: 'stable' },
         to: { component: 'app2', version: 'stable' },
+      },
+    ]);
+  });
+
+  it('filters entries by the destination version', () => {
+    expect(getIncomingNudges(mockNudgeConfig, 'app2', 'next')).toEqual([
+      {
+        from: { component: 'app1', version: 'stable' },
+        to: { component: 'app2', version: 'next' },
       },
     ]);
   });

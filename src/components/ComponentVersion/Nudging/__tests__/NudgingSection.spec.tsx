@@ -32,12 +32,12 @@ describe('NudgingSection (outgoing)', () => {
       <NudgingSection component={component} direction="outgoing" versionName="stable" />,
     );
 
-    expect(screen.getByText('app2')).toBeInTheDocument();
-    expect(screen.getByText('immediate')).toBeInTheDocument();
-    expect(screen.getByText('Nudges (1)')).toBeInTheDocument();
-    expect(screen.getByText('-')).toBeInTheDocument();
-    expect(screen.getByTestId('nudging-mode')).toHaveClass('pf-m-filled');
-    expect(screen.getByTestId('nudging-mode')).not.toHaveClass('pf-m-blue');
+    expect(screen.getByText('app2( stable)')).toBeInTheDocument();
+    expect(screen.getAllByText('immediate')).toHaveLength(2);
+    expect(screen.getByText('Nudges (2)')).toBeInTheDocument();
+    expect(screen.getAllByText('-')).toHaveLength(2);
+    expect(screen.getAllByTestId('nudging-mode')[0]).toHaveClass('pf-m-filled');
+    expect(screen.getAllByTestId('nudging-mode')[0]).not.toHaveClass('pf-m-blue');
   });
 
   it('links the nudged component name to its details page', () => {
@@ -46,7 +46,7 @@ describe('NudgingSection (outgoing)', () => {
       <NudgingSection component={component} direction="outgoing" versionName="stable" />,
     );
 
-    expect(screen.getByRole('link', { name: 'app2' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'app2( stable)' })).toHaveAttribute(
       'href',
       '/ns/test-ns/components/app2',
     );
@@ -59,7 +59,7 @@ describe('NudgingSection (outgoing)', () => {
       <NudgingSection component={uiComponent} direction="outgoing" versionName="stable" />,
     );
 
-    expect(screen.getByText('app3')).toBeInTheDocument();
+    expect(screen.getByText('app3( stable)')).toBeInTheDocument();
     expect(screen.getByText('validated')).toBeInTheDocument();
     expect(screen.getByTestId('nudging-mode')).toHaveClass('pf-m-blue');
   });
@@ -136,11 +136,11 @@ describe('NudgingSection (outgoing)', () => {
       <NudgingSection component={component} direction="outgoing" versionName="stable" />,
     );
 
-    expect(screen.getByText('app2')).toBeVisible();
+    expect(screen.getByText('app2( stable)')).toBeVisible();
     await user.click(
       screen.getByTestId('nudges-section-toggle').querySelector('button') as HTMLElement,
     );
-    expect(screen.getByText('app2')).not.toBeVisible();
+    expect(screen.getByText('app2( stable)')).not.toBeVisible();
   });
 
   it('renders no add/remove/edit controls (read-only)', () => {
@@ -166,7 +166,7 @@ describe('NudgingSection (incoming)', () => {
       <NudgingSection component={component} direction="incoming" versionName="stable" />,
     );
 
-    expect(screen.getByText('app4')).toBeInTheDocument();
+    expect(screen.getByText('app4( stable)')).toBeInTheDocument();
     expect(screen.getByText('Nudged by (1)')).toBeInTheDocument();
   });
 });

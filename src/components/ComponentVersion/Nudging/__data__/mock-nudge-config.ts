@@ -11,6 +11,10 @@ export const mockNudgeConfig: NudgeConfigKind = {
         to: { component: 'app2', version: 'stable' },
       },
       {
+        from: { component: 'app1', version: 'stable' },
+        to: { component: 'app2', version: 'next' },
+      },
+      {
         from: { component: 'app2', version: 'stable' },
         to: { component: 'app3', version: 'stable' },
         mode: 'validated',
