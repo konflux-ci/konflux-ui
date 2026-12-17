@@ -24,7 +24,7 @@ export const statuses = [
 export const getCommitSha = (pipelineRun: PipelineRunKind) =>
   pipelineRun?.metadata.labels?.[PipelineRunLabel.COMMIT_LABEL] ||
   pipelineRun?.metadata.labels?.[PipelineRunLabel.TEST_SERVICE_COMMIT] ||
-  pipelineRun?.metadata.annotations?.[PipelineRunLabel.COMMIT_ANNOTATION] ||
+  getPipelineRunMetadata(pipelineRun, 'commitSha') ||
   pipelineRun?.metadata?.annotations?.[PipelineRunLabel.TEST_SERVICE_COMMIT];
 
 export const createCommitObjectFromPLR = (plr: PipelineRunKind, style?: MetadataStyle): Commit => {
@@ -32,7 +32,7 @@ export const createCommitObjectFromPLR = (plr: PipelineRunKind, style?: Metadata
     return null;
   }
   const commitSHA = getCommitSha(plr);
-  const commitBranch = plr.metadata.annotations?.[PipelineRunLabel.COMMIT_BRANCH_ANNOTATION] ?? '';
+  const commitBranch = getPipelineRunMetadata(plr, 'targetBranch') ?? '';
   const commitUser =
     plr.metadata.annotations?.[PipelineRunLabel.COMMIT_USER_LABEL] ||
     plr.metadata.labels?.[PipelineRunLabel.TEST_COMMIT_USER_LABEL] ||

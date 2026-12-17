@@ -109,8 +109,16 @@ export const commitShaFilter = (commitSha: string): string =>
   OR(
     EQ(`data.metadata.labels["${PipelineRunLabel.COMMIT_LABEL}"]`, commitSha),
     EQ(`data.metadata.labels["${PipelineRunLabel.TEST_SERVICE_COMMIT}"]`, commitSha),
-    EQ(`data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`, commitSha),
+    // The konflux commit annotation takes precedence; match the legacy annotation only without it
+    `(!("${pipelineRunMetadataSchema.commitSha.konflux.key}" in data.metadata.annotations) && ${EQ(
+      `data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`,
+      commitSha,
+    )})`,
     EQ(`data.metadata.annotations["${PipelineRunLabel.TEST_SERVICE_COMMIT}"]`, commitSha),
+    EQ(
+      `data.metadata.annotations["${pipelineRunMetadataSchema.commitSha.konflux.key}"]`,
+      commitSha,
+    ),
   );
 
 const CONTAINS = (field: string, value: string) => `${field}.contains("${value}")`;
@@ -122,7 +130,15 @@ export const commitSearchFilter = (searchTerm: string): string => {
   return OR(
     CONTAINS(`data.metadata.labels["${PipelineRunLabel.COMMIT_LABEL}"]`, term),
     CONTAINS(`data.metadata.labels["${PipelineRunLabel.TEST_SERVICE_COMMIT}"]`, term),
-    CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`, term),
+    // The konflux commit annotation takes precedence; match the legacy annotation only without it
+    `(!("${pipelineRunMetadataSchema.commitSha.konflux.key}" in data.metadata.annotations) && ${CONTAINS(
+      `data.metadata.annotations["${PipelineRunLabel.COMMIT_ANNOTATION}"]`,
+      term,
+    )})`,
+    CONTAINS(
+      `data.metadata.annotations["${pipelineRunMetadataSchema.commitSha.konflux.key}"]`,
+      term,
+    ),
     CONTAINS(`data.metadata.annotations["${PipelineRunLabel.COMMIT_SHA_TITLE_ANNOTATION}"]`, term),
     CONTAINS(`data.metadata.labels["${pipelineRunMetadataSchema.component.konflux.key}"]`, term),
     // The konflux component label takes precedence; match the legacy label only without it.

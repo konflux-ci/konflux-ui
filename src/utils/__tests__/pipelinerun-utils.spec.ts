@@ -71,6 +71,29 @@ describe('pipelinerun-utils', () => {
       expect(getSourceUrl(plr)).toBe('https://github.com/build/repo');
     });
 
+    it('should read the konflux repo annotation when the legacy one is absent', () => {
+      const plr = {
+        metadata: {
+          annotations: {
+            'build.konflux-ci.dev/repo': 'https://github.com/build/repo?b=2',
+          },
+        },
+      } as unknown as PipelineRunKind;
+      expect(getSourceUrl(plr)).toBe('https://github.com/build/repo');
+    });
+
+    it('should prefer the PAC annotation over the konflux repo annotation', () => {
+      const plr = {
+        metadata: {
+          annotations: {
+            [PipelineRunLabel.COMMIT_FULL_REPO_URL_ANNOTATION]: 'https://github.com/pac/repo?a=1',
+            'build.konflux-ci.dev/repo': 'https://github.com/build/repo?b=2',
+          },
+        },
+      } as unknown as PipelineRunKind;
+      expect(getSourceUrl(plr)).toBe('https://github.com/pac/repo');
+    });
+
     it('should return undefined when annotation is an invalid URL', () => {
       const plr = {
         metadata: {

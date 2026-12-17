@@ -4,7 +4,7 @@ import {
   pipelineWithCommits,
   mockCommits,
 } from '../../components/Commits/__data__/pipeline-with-commits';
-import { Commit } from '../../types';
+import { Commit, PipelineRunKind } from '../../types';
 import {
   createCommitObjectFromPLR,
   createRepoBranchURL,
@@ -389,6 +389,46 @@ describe('commit-utils', () => {
           repoOrg: 'a',
         } as Commit),
       ).toEqual(null);
+    });
+  });
+
+  describe('createCommitObjectFromPLR: renamed build annotations (KFLUXUI-1997)', () => {
+    const konfluxAnnotations = {
+      'build.konflux-ci.dev/commit_sha': 'commit999',
+      'build.konflux-ci.dev/target_branch': 'branch_k',
+      'build.konflux-ci.dev/repo': 'https://github.com/org/repo?rev=abc',
+    };
+    const konfluxOnlyRun = {
+      apiVersion: 'tekton.dev/v1',
+      kind: 'PipelineRun',
+      metadata: {
+        name: 'konflux-run',
+        creationTimestamp: '2022-06-20T12:47:24Z',
+        annotations: konfluxAnnotations,
+      },
+    } as unknown as PipelineRunKind;
+
+    it('should resolve sha, branch and repoURL from konflux-only annotations', () => {
+      const commit = createCommitObjectFromPLR(konfluxOnlyRun);
+      expect(commit).not.toBeNull();
+      expect(commit.sha).toBe('commit999');
+      expect(commit.branch).toBe('branch_k');
+      expect(commit.repoURL).toBe('https://github.com/org/repo');
+    });
+
+    it('should prefer the konflux commit_sha over the legacy one', () => {
+      const dualKeyedRun = {
+        ...konfluxOnlyRun,
+        metadata: {
+          ...konfluxOnlyRun.metadata,
+          annotations: {
+            ...konfluxAnnotations,
+            'build.appstudio.redhat.com/commit_sha': 'legacy_sha',
+          },
+        },
+      } as unknown as PipelineRunKind;
+      const commit = createCommitObjectFromPLR(dualKeyedRun);
+      expect(commit.sha).toBe('commit999');
     });
   });
 });
