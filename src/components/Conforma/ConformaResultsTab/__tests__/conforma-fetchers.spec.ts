@@ -347,14 +347,70 @@ describe('resolveConformaResultFromTaskRun', () => {
     expect(result).toEqual(mockConformaResult);
   });
 
-  it('throws when flag is OFF and tekton-results fails — kubearchive is never called', async () => {
-    jest.mocked(getTaskRunLog).mockRejectedValue(new Error('tekton-results down'));
+  it('falls back to the KubeArchive report when Tekton Results logs cannot be parsed', async () => {
+    const taskRun = createTaskRun('tr-1', 'pod-1');
+    jest.mocked(extractConformaResultsFromTaskRunLogs).mockImplementation(() => {
+      throw new Error('No valid Conforma report JSON found in logs');
+    });
+
+    const result = await resolveConformaResultFromTaskRun(NAMESPACE, taskRun, false);
+
+    expect(getTaskRunLog).toHaveBeenCalledWith('test-ns', 'uid-tr-1', 'pr-uid-1');
+    expect(commonFetchJSON).toHaveBeenCalledWith('/fake-url', {
+      pathPrefix: KUBEARCHIVE_PATH_PREFIX,
+    });
+    expect(result).toEqual(mockConformaResult);
+  });
+
+  it('falls back to KubeArchive when the Tekton Results log request fails', async () => {
+    jest.mocked(getTaskRunLog).mockRejectedValue(new Error('Gateway Timeout'));
 
     await expect(
       resolveConformaResultFromTaskRun(NAMESPACE, createTaskRun('tr-1', 'pod-1'), false),
-    ).rejects.toThrow('tekton-results down');
+    ).resolves.toEqual(mockConformaResult);
+
+    expect(commonFetchJSON).toHaveBeenCalledWith('/fake-url', {
+      pathPrefix: KUBEARCHIVE_PATH_PREFIX,
+    });
+  });
+
+  it('does not start a KubeArchive fallback after the request has been cancelled', async () => {
+    const controller = new AbortController();
+    controller.abort(new DOMException('Request aborted', 'AbortError'));
+    jest.mocked(getTaskRunLog).mockRejectedValue(controller.signal.reason);
+
+    await expect(
+      resolveConformaResultFromTaskRun(
+        NAMESPACE,
+        createTaskRun('tr-1', 'pod-1'),
+        false,
+        controller.signal,
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(commonFetchJSON).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a Tekton Results 404 against KubeArchive', async () => {
+    const notFound = Object.assign(new Error('Not Found'), { code: 404 });
+    jest.mocked(getTaskRunLog).mockRejectedValue(notFound);
+
+    await expect(
+      resolveConformaResultFromTaskRun(NAMESPACE, createTaskRun('tr-1', 'pod-1'), false),
+    ).rejects.toBe(notFound);
+
+    expect(commonFetchJSON).not.toHaveBeenCalled();
+  });
+
+  it('reports both source failures if the Tekton Results and KubeArchive requests fail', async () => {
+    jest.mocked(getTaskRunLog).mockRejectedValue(new Error('Gateway Timeout'));
+    jest.mocked(commonFetchJSON).mockRejectedValue(new Error('KubeArchive unavailable'));
+
+    await expect(
+      resolveConformaResultFromTaskRun(NAMESPACE, createTaskRun('tr-1', 'pod-1'), false),
+    ).rejects.toThrow(
+      'Tekton Results failed: Gateway Timeout; KubeArchive fallback failed: KubeArchive unavailable',
+    );
   });
 });
 

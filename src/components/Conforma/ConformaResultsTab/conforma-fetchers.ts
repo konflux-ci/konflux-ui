@@ -19,11 +19,13 @@ import { getPipelineRunFromTaskRunOwnerRef } from '~/utils/common-utils';
 import { getTaskRunLog, getTaskRuns } from '~/utils/tekton-results';
 import { buildConformaSecurityTaskRunSelector } from './conforma-taskrun-query';
 
+/** Fetches the newest archived security TaskRun; returns null when none exists. */
 export async function fetchLatestSecurityTaskRunForComponent(
   namespace: string,
   applicationName: string,
   componentName: string,
   isKubearchiveTaskRunsEnabled: boolean,
+  signal?: AbortSignal,
 ): Promise<TaskRunKind | null> {
   const selector = buildConformaSecurityTaskRunSelector(applicationName, componentName);
 
@@ -40,6 +42,7 @@ export async function fetchLatestSecurityTaskRunForComponent(
     const res = await k8sListResource<TaskRunKind>(
       withKubearchivePathPrefix<K8sResourceListOptions>({
         model: TaskRunModel,
+        ...(signal ? { fetchOptions: { requestInit: { signal } } } : {}),
         queryOptions: {
           ...(k8sQueryOptions || {}),
           queryParams: {
@@ -52,7 +55,10 @@ export async function fetchLatestSecurityTaskRunForComponent(
     return res?.items?.[0] ?? null;
   }
 
-  const [results] = await getTaskRuns(namespace, { selector, limit: 1 });
+  const options = { selector, limit: 1 };
+  const [results] = await (signal
+    ? getTaskRuns(namespace, options, undefined, undefined, signal)
+    : getTaskRuns(namespace, options));
   return results[0] ?? null;
 }
 
@@ -99,9 +105,11 @@ export const mapConformaResultData = (
   }, [] as ConformaResultRow[]);
 };
 
+/** Reads the report-json log from KubeArchive; rejects on transport or parsing errors. */
 export async function fetchConformaLogFromKubearchive(
   namespace: string,
   taskRun: TaskRunKind,
+  signal?: AbortSignal,
 ): Promise<ConformaResult> {
   const podName = taskRun.status?.podName;
   if (!podName) {
@@ -117,12 +125,15 @@ export async function fetchConformaLogFromKubearchive(
 
   return commonFetchJSON<ConformaResult>(getK8sResourceURL(PodModel, undefined, podLogOpts), {
     pathPrefix: KUBEARCHIVE_PATH_PREFIX,
+    ...(signal ? { signal } : {}),
   });
 }
 
+/** Reads and parses a Tekton Results report, forwarding cancellation to the request. */
 export async function fetchConformaLogFromTektonResults(
   _namespace: string,
   taskRun: TaskRunKind,
+  signal?: AbortSignal,
 ): Promise<ConformaResult> {
   const taskRunUid = taskRun.metadata?.uid;
   const taskRunNs = taskRun.metadata?.namespace;
@@ -132,19 +143,67 @@ export async function fetchConformaLogFromTektonResults(
     throw new Error('TaskRun missing uid/namespace or PipelineRun ownerRef');
   }
 
-  const logs = await getTaskRunLog(taskRunNs, taskRunUid, pipelineRunUid);
+  const logs = await getTaskRunLog(
+    taskRunNs,
+    taskRunUid,
+    pipelineRunUid,
+    ...(signal ? [signal] : []),
+  );
   return extractConformaResultsFromTaskRunLogs(logs);
 }
 
+/**
+ * Resolves a report from the configured source. When Tekton Results returns a transient error or
+ * an unparseable report and the TaskRun has a pod name, KubeArchive is tried as a fallback because
+ * it stores the report container directly. Client errors such as 404 are returned without a
+ * second request because early TaskRuns can legitimately have no log yet.
+ */
 export async function resolveConformaResultFromTaskRun(
   namespace: string,
   taskRun: TaskRunKind,
   isKubearchiveLogsEnabled: boolean,
+  signal?: AbortSignal,
 ): Promise<ConformaResult | undefined> {
   if (isKubearchiveLogsEnabled) {
-    return fetchConformaLogFromKubearchive(namespace, taskRun);
+    return fetchConformaLogFromKubearchive(namespace, taskRun, signal);
   }
-  return fetchConformaLogFromTektonResults(namespace, taskRun);
+
+  try {
+    return await fetchConformaLogFromTektonResults(namespace, taskRun, signal);
+  } catch (tektonError) {
+    const statusCode =
+      typeof tektonError === 'object' && tektonError !== null
+        ? 'code' in tektonError && typeof tektonError.code === 'number'
+          ? tektonError.code
+          : 'status' in tektonError && typeof tektonError.status === 'number'
+            ? tektonError.status
+            : undefined
+        : undefined;
+    const isNonRetryableClientError =
+      statusCode !== undefined &&
+      statusCode >= 400 &&
+      statusCode < 500 &&
+      statusCode !== 408 &&
+      statusCode !== 429;
+    if (
+      signal?.aborted ||
+      (tektonError instanceof Error && tektonError.name === 'AbortError') ||
+      isNonRetryableClientError
+    ) {
+      throw tektonError;
+    }
+    if (!taskRun.status?.podName) throw tektonError;
+
+    try {
+      return await fetchConformaLogFromKubearchive(namespace, taskRun, signal);
+    } catch (kubearchiveError) {
+      const getMessage = (error: unknown) =>
+        error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Tekton Results failed: ${getMessage(tektonError)}; KubeArchive fallback failed: ${getMessage(kubearchiveError)}`,
+      );
+    }
+  }
 }
 
 /**
