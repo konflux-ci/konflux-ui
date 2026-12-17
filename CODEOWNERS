@@ -1,2 +1,2 @@
-# This triggers the auto-assignment of 2 people from the team
-* @konflux-ci/konflux-ui-reviewers
+# Reviewers are assigned by .github/workflows/assign-reviewers.yml.
+# This file has no owners, so GitHub does not request reviewers from CODEOWNERS.

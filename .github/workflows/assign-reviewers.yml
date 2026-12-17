@@ -1,0 +1,44 @@
+name: Assign domain reviewers
+
+on:
+  workflow_run:
+    workflows: ["PR Check Prepare"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  assign:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve open pull request
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const sha = context.payload.workflow_run.head_sha;
+            const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: sha,
+            });
+            const pullRequest = pulls.find((pull) => pull.state === 'open' && !pull.draft);
+            if (!pullRequest) {
+              core.info(`No open non-draft pull request for ${sha}.`);
+              return;
+            }
+            core.setOutput('pr_number', String(pullRequest.number));
+
+      - name: Request reviewers by changed paths
+        if: steps.pr.outputs.pr_number != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+        run: node .github/scripts/assign-reviewers.mjs
