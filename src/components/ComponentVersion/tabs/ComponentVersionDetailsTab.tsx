@@ -38,8 +38,8 @@ const VersionOverview: React.FC<{ component: ComponentKind; version: ComponentVe
         <ComponentRegistryLogin />
       </DetailsSection>
       <DetailsSection title="Nudging relationships">
-        <NudgingSection component={component} direction="outgoing" />
-        <NudgingSection component={component} direction="incoming" />
+        <NudgingSection component={component} direction="outgoing" versionName={version.name} />
+        <NudgingSection component={component} direction="incoming" versionName={version.name} />
       </DetailsSection>
     </>
   );

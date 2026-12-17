@@ -6,9 +6,24 @@ export const mockNudgeConfig: NudgeConfigKind = {
   metadata: { name: 'nudge-config', namespace: 'test-ns' },
   spec: {
     nudges: [
-      { from: 'app1', to: 'app2' },
-      { from: 'app2', to: 'app3', mode: 'validated' },
-      { from: 'app4', to: 'app1', mode: 'immediate' },
+      {
+        from: { component: 'app1', version: 'stable' },
+        to: { component: 'app2', version: 'stable' },
+      },
+      {
+        from: { component: 'app1', version: 'stable' },
+        to: { component: 'app2', version: 'next' },
+      },
+      {
+        from: { component: 'app2', version: 'stable' },
+        to: { component: 'app3', version: 'stable' },
+        mode: 'validated',
+      },
+      {
+        from: { component: 'app4', version: 'stable' },
+        to: { component: 'app1', version: 'stable' },
+        mode: 'immediate',
+      },
     ],
   },
 };
