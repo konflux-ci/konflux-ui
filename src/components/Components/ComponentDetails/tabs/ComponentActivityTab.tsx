@@ -3,13 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Tab, Tabs, TabTitleText } from '@patternfly/react-core';
 import { FilterContextProvider } from '~/components/Filter/generic/FilterContext';
 import { FeatureFlagIndicator } from '~/feature-flags/FeatureFlagIndicator';
-import { PipelineRunLabel } from '../../../../consts/pipelinerun';
 import { useComponent } from '../../../../hooks/useComponents';
 import { COMPONENT_ACTIVITY_CHILD_TAB_PATH } from '../../../../routes/paths';
 import { RouterParams } from '../../../../routes/utils';
 import { useLocalStorage } from '../../../../shared/hooks/useLocalStorage';
 import { useNamespace } from '../../../../shared/providers/Namespace/useNamespaceInfo';
 import { PipelineRunKind } from '../../../../types';
+import { getPipelineRunMetadata } from '../../../../utils/pipelinerun-metadata';
 import PipelineRunsTab from '../../../Activity/PipelineRunsTab';
 import CommitsListView from '../../../Commits/CommitsListPage/CommitsListView';
 import { DetailsSection } from '../../../DetailsPage';
@@ -63,7 +63,7 @@ export const ComponentActivityTab: React.FC = () => {
   // We will not include any test pipelines that were run against the snapshot that contained the image.
   // If there is such a test pipeline directly run on the image itself, and not on the snapshot, then we want to include it
   const nonTestSnapShotFilter = (plr: PipelineRunKind) =>
-    plr.metadata.labels?.[PipelineRunLabel.PIPELINE_TYPE] !== 'test' ||
+    getPipelineRunMetadata(plr, 'pipelineType', 'legacy') !== 'test' ||
     !plr.spec.params?.find((p) => p.name === 'SNAPSHOT');
 
   return (

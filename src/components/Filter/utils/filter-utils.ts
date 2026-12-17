@@ -1,8 +1,8 @@
 import { TEXT_SEARCH_TYPES } from '~/consts/constants';
 import { textMatch } from '~/utils/text-filter-utils';
-import { PipelineRunLabel } from '../../../consts/pipelinerun';
 import { PipelineRunKind } from '../../../types';
 import { pipelineRunStatus } from '../../../utils/pipeline-utils';
+import { getPipelineRunMetadata } from '../../../utils/pipelinerun-metadata';
 
 export type FilterType = Record<string, string | string[] | boolean>;
 
@@ -20,11 +20,11 @@ export const filterPipelineRuns = (
 
   return pipelineRuns
     .filter((plr) => {
-      const runType = plr?.metadata.labels[PipelineRunLabel.PIPELINE_TYPE];
+      const runType = getPipelineRunMetadata(plr, 'pipelineType', 'legacy');
       return (
         (!name ||
           textMatch(plr.metadata.name, name) ||
-          textMatch(plr.metadata.labels?.[PipelineRunLabel.COMPONENT], name)) &&
+          textMatch(getPipelineRunMetadata(plr, 'component', 'legacy'), name)) &&
         (!status.length || status.includes(pipelineRunStatus(plr))) &&
         (!type.length || type.includes(runType))
       );

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
-import { PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
+import { PipelineRunType } from '~/consts/pipelinerun';
 import { usePipelineRunsForCommitV2 } from '~/hooks/usePipelineRunsForCommitV2';
 import { PIPELINE_RUNS_DETAILS_PATH } from '~/routes/paths';
 import { RouterParams } from '~/routes/utils';
@@ -39,7 +39,7 @@ export const CommitIntegrationTestsList: React.FC<CommitIntegrationTestsListProp
       const scenario = getPipelineRunMetadata(plr, 'scenario');
       const matchesScenario = scenario === integrationTestScenario;
       const matchesComponent = componentName
-        ? plr.metadata?.labels?.[PipelineRunLabel.COMPONENT] === componentName
+        ? getPipelineRunMetadata(plr, 'component', 'legacy') === componentName
         : true;
       return matchesScenario && matchesComponent;
     });

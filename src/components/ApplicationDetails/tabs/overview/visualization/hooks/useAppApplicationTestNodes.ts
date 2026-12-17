@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { PipelineRunLabel, runStatus } from '../../../../../../consts/pipelinerun';
+import { runStatus } from '../../../../../../consts/pipelinerun';
 import { useIntegrationTestScenarios } from '../../../../../../hooks/useIntegrationTestScenarios';
 import { useLatestIntegrationTestPipelines } from '../../../../../../hooks/useLatestIntegrationTestPipelines';
 import { IntegrationTestScenarioKind } from '../../../../../../types/coreBuildService';
 import { pipelineRunStatus } from '../../../../../../utils/pipeline-utils';
+import { getPipelineRunMetadata } from '../../../../../../utils/pipelinerun-metadata';
 import { WorkflowNodeModel, WorkflowNodeModelData, WorkflowNodeType } from '../types';
 import { emptyPipelineNode, resourceToPipelineNode } from '../utils/node-utils';
 import { updateParallelNodeWidths } from '../utils/visualization-utils';
@@ -43,9 +44,7 @@ export const useAppApplicationTestNodes = (
     const nodes = integrationTests?.length
       ? integrationTests.map((test) => {
           const testPipeline = testPipelines?.find(
-            (pipeline) =>
-              pipeline.metadata.labels[PipelineRunLabel.TEST_SERVICE_SCENARIO] ===
-              test.metadata.name,
+            (pipeline) => getPipelineRunMetadata(pipeline, 'scenario') === test.metadata.name,
           );
           return resourceToPipelineNode(
             test,

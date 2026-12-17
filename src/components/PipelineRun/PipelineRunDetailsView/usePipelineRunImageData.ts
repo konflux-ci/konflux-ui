@@ -10,6 +10,7 @@ import {
   getPipelineRunStatusResultForName,
   getPipelineRunStatusResults,
 } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata, MetadataStyle } from '~/utils/pipelinerun-metadata';
 
 const addProxyUrlParamValue = <T extends { name: string; value: string | string[] }>(
   items: T[] | undefined | null,
@@ -32,9 +33,30 @@ const addProxyUrlParamValue = <T extends { name: string; value: string | string[
   });
 };
 
-export const usePipelineRunImageData = (pipelineRun: PipelineRunKind, namespace: string) => {
+/**
+ * Resolves a PipelineRun's status results, spec params, and build image URL,
+ * swapping private-image references for the access-proxy URL when the
+ * component's image repository is private.
+ *
+ * @param pipelineRun - the run to read results, params, and the component
+ * binding from.
+ * @param namespace - the namespace to look up the component's image
+ * repository in.
+ * @param style - which Component model binding to read the component name
+ * from (`getPipelineRunMetadata`'s style param): pass the view's own style
+ * for a model-scoped page; omit it for a transition read (konflux preferred,
+ * legacy fallback) on a view shared across both models.
+ * @returns `{ results, params, imageUrl }` — the run's status results and
+ * spec params (private-image references patched to the access-proxy URL
+ * when applicable), and the build image URL for display.
+ */
+export const usePipelineRunImageData = (
+  pipelineRun: PipelineRunKind,
+  namespace: string,
+  style?: MetadataStyle,
+) => {
   const { isImageControllerEnabled } = useIsImageControllerEnabled();
-  const componentName = pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+  const componentName = getPipelineRunMetadata(pipelineRun, 'component', style);
   const [urlInfo, imageProxyLoaded, proxyError] = useImageProxy();
   const [imageRepository, imageRepoLoaded, imageRepoError] = useImageRepository(
     namespace,
