@@ -23,7 +23,7 @@ export const Header: React.FC = () => {
       <ToolbarContent>
         <ToolbarGroup align={{ default: 'alignEnd' }}>
           <ToolbarItem>
-            <Tooltip content="Experimental Features">
+            <Tooltip content="Experimental Features" position="bottom">
               <Button
                 icon={<FlaskIcon />}
                 variant="plain"
