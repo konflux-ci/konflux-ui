@@ -1,10 +1,10 @@
 import * as React from 'react';
+import type { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import ChatbotAlert from '@patternfly/chatbot/dist/dynamic/ChatbotAlert';
 import ChatbotConversationHistoryNav from '@patternfly/chatbot/dist/dynamic/ChatbotConversationHistoryNav';
 import { SearchInput } from '@patternfly/react-core';
 import { AIChatHeader } from '~/components/AIChat/components/AIChatHeader';
 import {
-  KONFLUX_AI_DISPLAY_MODE,
   KONFLUX_AI_ERROR_TITLE,
   KONFLUX_AI_HISTORY_SEARCH_PLACEHOLDER,
 } from '~/components/AIChat/const';
@@ -12,25 +12,31 @@ import { ConversationMenu } from './ConversationMenu';
 import { getHistoryEmptyState } from './history-items';
 import { useConversationList } from './useConversationList';
 import { useConversationNavigation } from './useConversationNavigation';
-import { useHistoryDrawer } from './useHistoryDrawer';
 import { useHistorySearch } from './useHistorySearch';
 
 type AIChatHistoryDrawerProps = {
   isHistoryEnabled: boolean;
-  isChatVisible: boolean;
+  isDrawerOpen: boolean;
+  setIsDrawerOpen: (isOpen: boolean) => void;
+  historyToggleRef: React.RefObject<HTMLButtonElement | null>;
+  closeOnSuccess: (command: Promise<{ ok: boolean }>) => Promise<void>;
+  displayMode: ChatbotDisplayMode;
+  onToggleDisplayMode: () => void;
   onCloseChat: () => void;
   children: React.ReactNode;
 };
 
 export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   isHistoryEnabled,
-  isChatVisible,
+  isDrawerOpen,
+  setIsDrawerOpen,
+  historyToggleRef,
+  closeOnSuccess,
+  displayMode,
+  onToggleDisplayMode,
   onCloseChat,
   children,
 }) => {
-  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
-    isHistoryEnabled && isChatVisible,
-  );
   const { records, isLoading, listError, refresh } = useConversationList();
   const navigation = useConversationNavigation();
   const search = useHistorySearch(records);
@@ -41,6 +47,14 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   }, [isDrawerOpen, refresh]);
 
   const toggleDrawer = () => setIsDrawerOpen(!isDrawerOpen);
+  const handleClose = () => {
+    if (isDrawerOpen) {
+      setIsDrawerOpen(false);
+      window.requestAnimationFrame(() => historyToggleRef.current?.focus());
+      return;
+    }
+    onCloseChat();
+  };
   const handleSaved = React.useCallback(async () => {
     await refresh();
     window.requestAnimationFrame(() => searchRef.current?.focus());
@@ -58,7 +72,7 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
   );
   return (
     <ChatbotConversationHistoryNav
-      displayMode={KONFLUX_AI_DISPLAY_MODE}
+      displayMode={displayMode}
       onDrawerToggle={toggleDrawer}
       isDrawerOpen={isDrawerOpen}
       setIsDrawerOpen={setIsDrawerOpen}
@@ -90,14 +104,16 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       searchToolbar={
         <>
           {navigation.commandError ? (
-            <ChatbotAlert
-              variant="danger"
-              title={KONFLUX_AI_ERROR_TITLE}
-              onClose={navigation.clearCommandError}
-              isInline
-            >
-              {navigation.commandError}
-            </ChatbotAlert>
+            <div className="pf-v6-u-mx-lg">
+              <ChatbotAlert
+                variant="danger"
+                title={KONFLUX_AI_ERROR_TITLE}
+                onClose={navigation.clearCommandError}
+                isInline
+              >
+                {navigation.commandError}
+              </ChatbotAlert>
+            </div>
           ) : null}
           <SearchInput
             ref={searchRef}
@@ -116,11 +132,13 @@ export const AIChatHistoryDrawer: React.FC<AIChatHistoryDrawerProps> = ({
       drawerContent={
         <>
           <AIChatHeader
-            historyToggleRef={toggleRef}
+            historyToggleRef={historyToggleRef}
             isDrawerOpen={isDrawerOpen}
             isHistoryEnabled={isHistoryEnabled}
+            displayMode={displayMode}
             onToggleDrawer={toggleDrawer}
-            onClose={onCloseChat}
+            onToggleDisplayMode={onToggleDisplayMode}
+            onClose={handleClose}
           />
           {children}
         </>

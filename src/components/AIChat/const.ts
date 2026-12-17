@@ -1,6 +1,6 @@
 import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 
-export const KONFLUX_AI_DISPLAY_MODE = ChatbotDisplayMode.default;
+export const KONFLUX_AI_DEFAULT_DISPLAY_MODE = ChatbotDisplayMode.default;
 
 export const KONFLUX_AI_FOOTNOTE = 'Always review AI-generated content before use.';
 
