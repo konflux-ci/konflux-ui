@@ -6,6 +6,7 @@ import {
 } from '~/consts/pipelinerun-metadata';
 import { PipelineRunKind } from '~/types';
 import { Selector } from '~/types/k8s';
+import { LOCATION_TO_METADATA_FIELD, readMetadataBinding, STYLES } from '~/utils/metadata-binding';
 import { textMatch } from '~/utils/text-filter-utils';
 import { AND, EQ, IN, OR, escapeCelString } from './tekton-results';
 
@@ -39,23 +40,15 @@ export type PipelineRunQuery = {
   style?: MetadataStyle; // omitted = mixed old/new
 };
 
-const STYLES: MetadataStyle[] = ['konflux', 'legacy']; // konflux first: new key wins
-
 export type PipelineRunK8sQueryPlan = {
   selectors: Selector[];
   clientFilters: PipelineRunMetadataFilter[];
 };
 
-const LOCATION_TO_METADATA_FIELD: Record<MetadataLocation, 'labels' | 'annotations'> = {
-  label: 'labels',
-  annotation: 'annotations',
-};
-
 const readBinding = (
   run: PipelineRunKind | undefined,
   binding: MetadataBinding,
-): string | undefined =>
-  run?.metadata?.[LOCATION_TO_METADATA_FIELD[binding.location]]?.[binding.key];
+): string | undefined => readMetadataBinding(run, binding);
 
 /**
  * Read a semantic field from a PipelineRun.

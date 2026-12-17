@@ -21,6 +21,7 @@ import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { usePipelineRunV2 } from '~/hooks/usePipelineRunsV2';
 import { useTaskRunV2 } from '~/hooks/useTaskRunsV2';
 import {
+  COMPONENT_DETAILS_PATH,
   COMPONENT_DETAILS_V2_PATH,
   NAMESPACE_PIPELINE_RUN_DETAILS_PATH,
   NAMESPACE_TASK_RUN_DETAILS_PATH,
@@ -32,6 +33,8 @@ import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import { calculateDuration, isTaskV1Beta1, taskName, taskRunStatus } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
+import { getTaskRunMetadata } from '~/utils/taskrun-metadata';
 
 const NamespaceTaskRunDetailsTab = () => {
   const { taskRunName, pipelineRunName } = useParams();
@@ -47,9 +50,15 @@ const NamespaceTaskRunDetailsTab = () => {
   if (error) return getErrorState(error, loaded, 'task run');
   if (!task) return getErrorState({ code: 404 }, true, 'task run');
   const params = { workspaceName: namespace, pipelineRunName, taskRunName };
-  const componentName =
-    task.metadata.labels?.[PipelineRunLabel.COMPONENT] ||
-    parent?.metadata.labels?.[PipelineRunLabel.COMPONENT];
+  const konfluxComponentName =
+    getTaskRunMetadata(task, 'component', 'konflux') ??
+    getPipelineRunMetadata(parent, 'component', 'konflux');
+  const legacyComponentName =
+    getTaskRunMetadata(task, 'component', 'legacy') ??
+    getPipelineRunMetadata(parent, 'component', 'legacy');
+  const legacyApplicationName =
+    task.metadata?.labels?.[PipelineRunLabel.APPLICATION] ??
+    parent?.metadata?.labels?.[PipelineRunLabel.APPLICATION];
   const status = taskRunStatus(task);
   const snippet = getTRLogSnippet(task);
   const results = isTaskV1Beta1(task) ? task.status?.taskResults : task.status?.results;
@@ -163,15 +172,29 @@ const NamespaceTaskRunDetailsTab = () => {
               <DescriptionListGroup>
                 <DescriptionListTerm>Component</DescriptionListTerm>
                 <DescriptionListDescription>
-                  {componentName ? (
+                  {konfluxComponentName ? (
                     <Link
                       to={COMPONENT_DETAILS_V2_PATH.createPath({
                         workspaceName: namespace,
-                        componentName,
+                        componentName: konfluxComponentName,
                       })}
                     >
-                      {componentName}
+                      {konfluxComponentName}
                     </Link>
+                  ) : legacyComponentName ? (
+                    legacyApplicationName ? (
+                      <Link
+                        to={COMPONENT_DETAILS_PATH.createPath({
+                          workspaceName: namespace,
+                          applicationName: legacyApplicationName,
+                          componentName: legacyComponentName,
+                        })}
+                      >
+                        {legacyComponentName}
+                      </Link>
+                    ) : (
+                      legacyComponentName
+                    )
                   ) : (
                     '-'
                   )}
