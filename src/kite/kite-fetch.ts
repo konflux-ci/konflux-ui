@@ -1,12 +1,16 @@
 import { commonFetchJSON, getQueryString } from '~/k8s';
-import { PLUGIN_KITE } from './const';
+import { KITE_FETCH_TIMEOUT_MS, PLUGIN_KITE } from './const';
 import { HealthResponse, Issue, IssueQuery, IssueResponse } from './issue-type';
 
 export const fetchKite = <T = IssueResponse | HealthResponse | Issue>(
   url: string,
   requestInit?: RequestInit,
 ): Promise<T> => {
-  return commonFetchJSON(`/api/v1/${url}`, { ...requestInit, pathPrefix: PLUGIN_KITE });
+  return commonFetchJSON(
+    `/api/v1/${url}`,
+    { ...requestInit, pathPrefix: PLUGIN_KITE },
+    KITE_FETCH_TIMEOUT_MS,
+  );
 };
 
 export const fetchHealth = (): Promise<HealthResponse> => {

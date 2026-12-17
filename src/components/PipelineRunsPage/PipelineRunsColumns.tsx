@@ -8,12 +8,7 @@ import { usePipelinerunActionsLazy } from '~/components/PipelineRun/PipelineRunL
 import { PipelineRunTestOutputResult } from '~/components/PipelineRun/PipelineRunListView/PipelineRunTestOutputResult';
 import { ScanStatus } from '~/components/PipelineRun/PipelineRunListView/ScanStatus';
 import { TriggerColumnData } from '~/components/trigger-column-data/trigger-column-data';
-import {
-  PipelineRunLabel,
-  PipelineRunType,
-  runStatus,
-  UNFINISHED_PLR_STATUSES,
-} from '~/consts/pipelinerun';
+import { PipelineRunLabel, PipelineRunType, UNFINISHED_PLR_STATUSES } from '~/consts/pipelinerun';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { usePipelineRunTestOutputResult } from '~/hooks/usePipelineRunTestOutputResult';
 import { useKarchScanResults, useScanResults } from '~/hooks/useScanResults';
@@ -28,7 +23,7 @@ import { getEventTypeLabel } from '~/utils/pipeline-run-filter-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
 import { getPipelineRunMetadata, type MetadataStyle } from '~/utils/pipelinerun-metadata';
-import { PLRStatus } from '~/utils/plr-status-config';
+import { isPreStartPipelineRunStatus, PLRStatus } from '~/utils/plr-status-config';
 import PipelineRunStatusCell from './PipelineRunStatus';
 
 const PipelineRunAttestation: React.FC<{ plr: PipelineRunKind }> = ({ plr }) => {
@@ -181,7 +176,7 @@ export const plrDurationColumn: ColumnDefinition<PipelineRunKind> = {
   cell: (info) => {
     const plr = info.row.original;
     const status = pipelineRunStatus(plr);
-    if (status === runStatus.Pending) {
+    if (isPreStartPipelineRunStatus(status)) {
       return <>-</>;
     }
     return (

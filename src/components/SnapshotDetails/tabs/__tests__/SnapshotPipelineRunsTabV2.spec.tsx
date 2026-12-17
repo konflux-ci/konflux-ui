@@ -40,6 +40,22 @@ jest.mock('~/components/PipelineRun/PipelineRunListView/pipelinerun-actions', ()
   ],
 }));
 
+// capture the props the tab passes to Table while delegating the real
+// rendering — used to assert the metadata-style table meta
+jest.mock('~/shared/components/TableV2', () => {
+  const actual = jest.requireActual('~/shared/components/TableV2');
+  const captured: { meta?: unknown }[] = [];
+  return {
+    ...actual,
+    Table: (props: { meta?: unknown }) => {
+      captured.push(props);
+      return <actual.Table {...props} />;
+    },
+    __capturedTableProps: captured,
+  };
+});
+const capturedTableProps = jest.requireMock('~/shared/components/TableV2').__capturedTableProps;
+
 describe('SnapshotPipelineRunsTabV2', () => {
   const params = createUseParamsMock({ groupName: 'my-group', snapshotName: 'my-snapshot' });
   mockUseNamespaceHook('test-ns');
@@ -226,6 +242,65 @@ describe('SnapshotPipelineRunsTabV2', () => {
     renderTab('?type=%5B%22test%22%5D');
     expect(screen.getByRole('link', { name: 'test-run' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'build-run' })).not.toBeInTheDocument();
+  });
+
+  it('declares the konflux metadata style for the shared columns', () => {
+    window.matchMedia = jest.fn().mockImplementation(() => ({
+      matches: true,
+      media: '',
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }));
+    const konfluxOnlyTest = {
+      ...build,
+      metadata: {
+        ...build.metadata,
+        name: 'konflux-only-test-run',
+        uid: 'konflux-only-test-uid',
+        creationTimestamp: '2026-10-01T12:00:00Z',
+        labels: { 'pipelines.konflux-ci.dev/type': PipelineRunType.TEST },
+      },
+    };
+    jest
+      .mocked(usePipelineRunsV2)
+      .mockReturnValue([
+        [konfluxOnlyTest],
+        true,
+        undefined,
+        undefined,
+        { hasNextPage: false, isFetchingNextPage: false },
+      ]);
+    jest.mocked(usePipelineRunV2).mockReturnValue([undefined, true, undefined]);
+    capturedTableProps.length = 0;
+    renderTab();
+    expect(screen.getByRole('link', { name: 'konflux-only-test-run' })).toBeInTheDocument();
+    expect(capturedTableProps[capturedTableProps.length - 1]?.meta).toEqual({
+      pipelineRunMetadataStyle: 'konflux',
+    });
+  });
+
+  it('keeps konflux-type-labelled runs in the client type filter', () => {
+    const konfluxBuild = {
+      ...build,
+      metadata: {
+        ...build.metadata,
+        name: 'konflux-build-run',
+        uid: 'konflux-build-uid',
+        labels: { 'pipelines.konflux-ci.dev/type': 'build' },
+      },
+    };
+    jest
+      .mocked(usePipelineRunsV2)
+      .mockReturnValue([
+        [testRun],
+        true,
+        undefined,
+        undefined,
+        { hasNextPage: false, isFetchingNextPage: false },
+      ]);
+    jest.mocked(usePipelineRunV2).mockReturnValue([konfluxBuild, true, undefined]);
+    renderTab('?type=%5B%22build%22%5D');
+    expect(screen.getByRole('link', { name: 'konflux-build-run' })).toBeInTheDocument();
   });
 
   it('applies status and name filters to both data sources', async () => {

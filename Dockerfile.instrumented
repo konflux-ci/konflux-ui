@@ -9,7 +9,7 @@
 # can be collected by Cypress tests using @cypress/code-coverage plugin.
 ##
 
-FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:2e6b49344a03a78985a656df895f6a56433f09bdd7f6c5a727eda61800a33a89 AS builder
+FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:aae2b0c5dde095a66a6183c519a79b0a78dead2a79f3af2f96ae3ab52ce50681 AS builder
 
 # Run as root in builder stage (final image uses non-root USER 1001)
 USER 0
@@ -41,7 +41,7 @@ COPY aliases.config.js aliases.config.js
 RUN yarn install --immutable
 RUN yarn build:instrumented
 
-FROM registry.access.redhat.com/ubi9/nginx-120@sha256:c9c1c8dec33e0174f7d31c1b3ac8b14d837e25fa9085a62ec2cd2d176b7944f7
+FROM registry.access.redhat.com/ubi9/nginx-120@sha256:a382b7c01144fe39f3f244a974dd52918355ee44117e465c1b6433f6e1cce359
 
 COPY --from=builder /opt/app-root/src/dist/* /opt/app-root/src/
 

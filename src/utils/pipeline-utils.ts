@@ -14,6 +14,7 @@ import {
   TektonResultsRun,
 } from '../types';
 import { GitOpsDeploymentHealthStatus } from '../types/gitops-deployment';
+import { PLRStatus } from './plr-status-config';
 import { isCVEScanResult, ScanResults } from './scan/scan-utils';
 
 export const COMPONENT_DESC =
@@ -296,12 +297,14 @@ export const taskRunStatus = (taskRun: TaskRunKind): runStatus => {
 };
 
 /**
- * @deprecated use `PLRStatus.registry.deriveStatus` from `~/utils/plr-status-config`
- * instead — the registry replicates this evaluation order and adds the
- * queued/skipped/stopping statuses.
+ * @deprecated Use `PLRStatus.registry.deriveStatus` from `~/utils/plr-status-config`
+ * instead. This wrapper will be removed after call sites migrate.
+ *
+ * Delegates to the registry so every surface shows the same status word (including
+ * `Queued`). Returns `Pending` when the run is missing.
  */
 export const pipelineRunStatus = (pipelineRun: PipelineRunKind): runStatus =>
-  conditionsRunStatus(pipelineRun?.status?.conditions, pipelineRun?.spec?.status);
+  pipelineRun ? PLRStatus.registry.deriveStatus(pipelineRun) : runStatus.Pending;
 
 export const pipelineRunStatusToGitOpsStatus = (status: string): GitOpsDeploymentHealthStatus => {
   switch (status) {

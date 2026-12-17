@@ -102,6 +102,43 @@ describe('IntegrationTestPipelineRunTabV2', () => {
     ]);
   });
 
+  it('renders the component and type for konflux-only runs', () => {
+    // group-scoped views serve new-model runs; without the konflux table
+    // meta the shared columns read the legacy bindings and render '-'
+    mockUsePipelineRuns.mockReturnValue([
+      [
+        ...runs,
+        {
+          apiVersion: 'tekton.dev/v1',
+          kind: 'PipelineRun',
+          metadata: {
+            name: 'konflux-only-run',
+            namespace: 'test-ns',
+            uid: 'konflux-uid',
+            labels: {
+              'build.konflux-ci.dev/component': 'konflux-component',
+              'pipelines.konflux-ci.dev/type': PipelineRunType.TEST,
+            },
+          },
+          spec: {},
+          status: {
+            pipelineSpec: { tasks: [] },
+            conditions: [{ type: 'Succeeded', status: 'True', reason: 'Succeeded' }],
+          },
+        } as PipelineRunKind,
+      ],
+      true,
+      undefined,
+      undefined,
+      { hasNextPage: false, isFetchingNextPage: false },
+    ]);
+
+    renderTab();
+
+    expect(screen.getByText('konflux-component')).toBeInTheDocument();
+    expect(screen.queryByText('konflux-only-run', { exact: false })).toBeInTheDocument();
+  });
+
   it('fetches only the current group and integration test and renders pipeline run columns', () => {
     renderTab();
     expect(mockUsePipelineRuns).toHaveBeenCalledWith(

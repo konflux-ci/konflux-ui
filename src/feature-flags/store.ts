@@ -166,7 +166,8 @@ export const FeatureFlagsStore = {
     // Persist for next boot
     conditionsLocalStorage.set(_conditions);
 
-    // Re-apply guards and notify only if flags changed
+    // Re-apply guards; always notify so condition hooks re-render even when no
+    // flag values changed (independent conditions like isKiteServiceEnabled).
     const next = applyGuards(compose(location.search), _conditions);
     let flagsChanged = false;
     for (const k of Object.keys(next) as FlagKey[]) {
@@ -177,8 +178,8 @@ export const FeatureFlagsStore = {
     }
     if (flagsChanged) {
       _state = next;
-      notify();
     }
+    notify();
   },
 
   set(key: FlagKey, value: boolean) {

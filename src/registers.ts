@@ -5,12 +5,13 @@ import { KonfluxInstanceEnvironments } from '~/types/konflux-public-info';
 import { registerCondition } from './feature-flags/conditions';
 import { checkIfImageControllerIsEnabled } from './image-controller/conditional-checks';
 import { checkIfKiteServiceIsEnabled } from './kite/conditional-checks';
+import { KITE_CONDITION_TTL_MS } from './kite/const';
 import { checkIfKubeArchiveIsEnabled } from './kubearchive/conditional-checks';
 import { checkIfKueueIsAvailable } from './kueue/conditional-checks';
 import { KUEUE_CONDITION_TTL_MS } from './kueue/const';
 
 registerCondition('isKubearchiveEnabled', checkIfKubeArchiveIsEnabled);
-registerCondition('isKiteServiceEnabled', checkIfKiteServiceIsEnabled);
+registerCondition('isKiteServiceEnabled', checkIfKiteServiceIsEnabled, KITE_CONDITION_TTL_MS);
 registerCondition('isImageControllerEnabled', checkIfImageControllerIsEnabled);
 registerCondition('isAnalyticsEnabled', checkIfAnalyticsIsEnabled);
 registerCondition(

@@ -16,9 +16,8 @@ import FilteredEmptyState from '../../../shared/components/empty-state/FilteredE
 import ColumnManagement from '../../../shared/components/table/ColumnManagement';
 import { useLocalStorage } from '../../../shared/hooks/useLocalStorage';
 import { PipelineRunKind } from '../../../types';
-import { statuses } from '../../../utils/commits-utils';
-import { pipelineRunStatus } from '../../../utils/pipeline-utils';
 import { pipelineRunTypes } from '../../../utils/pipelinerun-utils';
+import { PLRStatus } from '../../../utils/plr-status-config';
 import PipelineRunsFilterToolbar from '../../Filter/toolbars/PipelineRunsFilterToolbar';
 import {
   filterPipelineRuns,
@@ -68,8 +67,8 @@ const SnapshotPipelineRunsList: React.FC<React.PropsWithChildren<SnapshotPipelin
     () =>
       createFilterObj(
         snapshotPipelineRuns,
-        (plr) => pipelineRunStatus(plr),
-        statuses,
+        (plr) => PLRStatus.registry.deriveStatus(plr),
+        PLRStatus.registry.allStatuses,
         undefined,
         false,
         customFilter,
