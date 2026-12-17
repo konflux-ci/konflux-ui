@@ -81,17 +81,34 @@ async function main() {
   const { reviewers, matched } = reviewersForFiles(filenames);
   const pullRequest = await githubApi(`/repos/${owner}/${repo}/pulls/${prNumber}`);
   const author = pullRequest.user?.login?.toLowerCase();
+
+  // requested_reviewers: usernames already requested on this PR(eg from last push). Each entry's login is the username.
   const requestedUsers = new Set(
     (pullRequest.requested_reviewers ?? []).map((user) => user.login.toLowerCase()),
   );
+
+  // requested_teams: teams already requested on this PR(eg from last push). slug is the team name, without the org.
   const requestedTeams = new Set(
     (pullRequest.requested_teams ?? []).map((team) => team.slug.toLowerCase()),
   );
+  
+  // fallbackTeam is the slug from review-domains.json, for example konflux-ui-reviewers.
   const fallbackRequested = requestedTeams.has(fallbackTeam.toLowerCase());
+
+  // Case 1: domain usernames except the PR author. Empty means the author is the only
+  // domain reviewer, so no one else from the domain can be requested.
+  const eligibleReviewers = [...reviewers].filter((login) => login.toLowerCase() !== author);
+  // Case 2: case 1 minus usernames already in requested_reviewers. Empty means those
+  // reviewers were requested on an earlier push, not that the domain has no reviewers.
+  const reviewersToRequest = eligibleReviewers.filter(
+    (login) => !requestedUsers.has(login.toLowerCase()),
+  );
 
   console.log(`PR #${prNumber} files: ${filenames.length}`);
 
-  if (!matched) {
+  // Request the fallback team only for no domain match, or for case 1. Case 2 must not
+  // request the team again on top of reviewers who are already assigned.
+  if (!matched || eligibleReviewers.length === 0) {
     console.log(
       fallbackRequested
         ? `Fallback team already requested: ${fallbackTeam}`
@@ -100,6 +117,7 @@ async function main() {
     if (fallbackRequested) {
       return;
     }
+    // POST /requested_reviewers with team_reviewers asks GitHub to request that team.
     await githubApi(`/repos/${owner}/${repo}/pulls/${prNumber}/requested_reviewers`, {
       method: 'POST',
       body: JSON.stringify({ team_reviewers: [fallbackTeam] }),
@@ -107,14 +125,10 @@ async function main() {
     return;
   }
 
-  const reviewersToRequest = [...reviewers].filter((login) => {
-    const key = login.toLowerCase();
-    return key !== author && !requestedUsers.has(key);
-  });
-
   console.log(`Requesting reviewers: ${reviewersToRequest.join(', ') || 'none'}`);
 
   if (reviewersToRequest.length > 0) {
+    // reviewers is the list of GitHub usernames to request. This is not the requested_reviewers field above.
     await githubApi(`/repos/${owner}/${repo}/pulls/${prNumber}/requested_reviewers`, {
       method: 'POST',
       body: JSON.stringify({ reviewers: reviewersToRequest }),
@@ -123,6 +137,7 @@ async function main() {
 
   if (fallbackRequested) {
     console.log(`Removing fallback team: ${fallbackTeam}`);
+    // DELETE /requested_reviewers with team_reviewers removes that team from the PR.
     await githubApi(`/repos/${owner}/${repo}/pulls/${prNumber}/requested_reviewers`, {
       method: 'DELETE',
       body: JSON.stringify({ team_reviewers: [fallbackTeam] }),
