@@ -1,8 +1,7 @@
+import type { MetadataBinding, MetadataLocation, MetadataStyle } from './metadata-style';
 import { PipelineRunLabel } from './pipelinerun';
 
-export type MetadataStyle = 'legacy' | 'konflux';
-export type MetadataLocation = 'label' | 'annotation';
-export type MetadataBinding = { key: string; location: MetadataLocation };
+export type { MetadataBinding, MetadataLocation, MetadataStyle };
 
 /** Single source of truth for PipelineRun metadata bindings per style. */
 export const pipelineRunMetadataSchema = {

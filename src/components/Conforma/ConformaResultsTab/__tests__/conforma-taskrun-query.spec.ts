@@ -1,5 +1,6 @@
 import { PipelineRunLabel, PipelineRunType } from '~/consts/pipelinerun';
 import { CONFORMA_TASK, EC_TASK } from '~/consts/security';
+import { taskRunMetadataSchema } from '~/consts/taskrun-metadata';
 import { TektonResourceLabel } from '~/types/coreTekton';
 import { buildConformaSecurityTaskRunSelector } from '../conforma-taskrun-query';
 
@@ -9,7 +10,7 @@ describe('buildConformaSecurityTaskRunSelector', () => {
 
     expect(selector.matchLabels).not.toHaveProperty(PipelineRunLabel.APPLICATION);
     expect(selector.matchLabels).toEqual({
-      [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.TEST,
+      [taskRunMetadataSchema.pipelineType.legacy.key]: PipelineRunType.TEST,
     });
     expect(selector.matchExpressions).toEqual([
       {
@@ -26,8 +27,28 @@ describe('buildConformaSecurityTaskRunSelector', () => {
     expect(selector.matchLabels).toEqual(
       expect.objectContaining({
         [PipelineRunLabel.APPLICATION]: 'test-app',
-        [PipelineRunLabel.PIPELINE_TYPE]: PipelineRunType.TEST,
+        [taskRunMetadataSchema.pipelineType.legacy.key]: PipelineRunType.TEST,
       }),
     );
+  });
+
+  it('defaults to the legacy style when no style is given', () => {
+    const selector = buildConformaSecurityTaskRunSelector('test-app', 'test-component');
+
+    expect(selector.matchLabels).toEqual({
+      [PipelineRunLabel.APPLICATION]: 'test-app',
+      [taskRunMetadataSchema.component.legacy.key]: 'test-component',
+      [taskRunMetadataSchema.pipelineType.legacy.key]: PipelineRunType.TEST,
+    });
+  });
+
+  it('selects the konflux binding keys when style is "konflux"', () => {
+    const selector = buildConformaSecurityTaskRunSelector('test-app', 'test-component', 'konflux');
+
+    expect(selector.matchLabels).toEqual({
+      [PipelineRunLabel.APPLICATION]: 'test-app',
+      [taskRunMetadataSchema.component.konflux.key]: 'test-component',
+      [taskRunMetadataSchema.pipelineType.konflux.key]: PipelineRunType.TEST,
+    });
   });
 });

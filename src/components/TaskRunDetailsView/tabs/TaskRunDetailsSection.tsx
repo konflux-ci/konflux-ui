@@ -24,6 +24,7 @@ import { getTRLogSnippet } from '~/shared/components/pipeline-run-logs/logs/pipe
 import { TaskRunInfrastructureDiagnostic } from '~/shared/components/TaskRunInfrastructureDiagnostic';
 import { TaskRunKind, TektonResourceLabel } from '~/types';
 import { getTaskRunInfrastructureDiagnostic, taskName } from '~/utils/pipeline-utils';
+import { getTaskRunMetadata } from '~/utils/taskrun-metadata';
 
 type Props = {
   taskRun: TaskRunKind;
@@ -45,6 +46,7 @@ const TaskRunDetailsSection: React.FC<Props> = ({
   const applicationName =
     routeApplicationName ?? taskRun?.metadata?.labels?.[PipelineRunLabel.APPLICATION];
   const plrName = taskRun?.metadata?.labels?.[TektonResourceLabel.pipelinerun];
+  const legacyComponentName = getTaskRunMetadata(taskRun, 'component', 'legacy');
 
   return (
     <DescriptionList
@@ -145,19 +147,19 @@ const TaskRunDetailsSection: React.FC<Props> = ({
       <DescriptionListGroup>
         <DescriptionListTerm>Component</DescriptionListTerm>
         <DescriptionListDescription>
-          {taskRun.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
+          {legacyComponentName ? (
             applicationName ? (
               <Link
                 to={COMPONENT_DETAILS_PATH.createPath({
                   workspaceName: namespace,
                   applicationName,
-                  componentName: taskRun.metadata.labels?.[PipelineRunLabel.COMPONENT],
+                  componentName: legacyComponentName,
                 })}
               >
-                {taskRun.metadata.labels?.[PipelineRunLabel.COMPONENT]}
+                {legacyComponentName}
               </Link>
             ) : (
-              taskRun.metadata.labels?.[PipelineRunLabel.COMPONENT]
+              legacyComponentName
             )
           ) : (
             '-'

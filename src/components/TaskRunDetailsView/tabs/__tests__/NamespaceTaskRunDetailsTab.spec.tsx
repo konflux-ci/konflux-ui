@@ -22,7 +22,11 @@ describe('NamespaceTaskRunDetailsTab', () => {
     metadata: {
       name: 'compile',
       namespace: 'team',
-      labels: { [TektonResourceLabel.pipelinerun]: 'build', [PipelineRunLabel.COMPONENT]: 'api' },
+      labels: {
+        [TektonResourceLabel.pipelinerun]: 'build',
+        [PipelineRunLabel.COMPONENT]: 'api',
+        [PipelineRunLabel.APPLICATION]: 'test-app',
+      },
     },
     spec: { taskRef: { name: 'compile-task' }, params: [{ name: 'revision', value: 'main' }] },
     status: {
@@ -46,7 +50,7 @@ describe('NamespaceTaskRunDetailsTab', () => {
     );
     expect(screen.getByRole('link', { name: 'api' })).toHaveAttribute(
       'href',
-      '/ns/team/components/api',
+      '/ns/team/applications/test-app/components/api',
     );
     expect(screen.getByRole('link', { name: 'See logs' })).toHaveAttribute(
       'href',
@@ -56,6 +60,49 @@ describe('NamespaceTaskRunDetailsTab', () => {
     expect(screen.getByText('Compilation failed')).toBeInTheDocument();
     expect(screen.getByText('revision')).toBeInTheDocument();
     expect(screen.queryByText('Application')).not.toBeInTheDocument();
+  });
+
+  it('links the konflux component regardless of any application label', () => {
+    jest.mocked(useTaskRunV2).mockReturnValue([
+      {
+        ...task,
+        metadata: {
+          ...task.metadata,
+          labels: {
+            [TektonResourceLabel.pipelinerun]: 'build',
+            'build.konflux-ci.dev/component': 'api',
+            [PipelineRunLabel.APPLICATION]: 'test-app',
+          },
+        },
+      },
+      true,
+      undefined,
+    ]);
+    renderWithQueryClientAndRouter(<NamespaceTaskRunDetailsTab />);
+    expect(screen.getByRole('link', { name: 'api' })).toHaveAttribute(
+      'href',
+      '/ns/team/components/api',
+    );
+  });
+
+  it('renders the legacy component as plain text when no application name is resolvable', () => {
+    jest.mocked(useTaskRunV2).mockReturnValue([
+      {
+        ...task,
+        metadata: {
+          ...task.metadata,
+          labels: {
+            [TektonResourceLabel.pipelinerun]: 'build',
+            [PipelineRunLabel.COMPONENT]: 'api',
+          },
+        },
+      },
+      true,
+      undefined,
+    ]);
+    renderWithQueryClientAndRouter(<NamespaceTaskRunDetailsTab />);
+    expect(screen.getByText('api')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'api' })).not.toBeInTheDocument();
   });
 
   it('shows loading, failure and missing task states', () => {
