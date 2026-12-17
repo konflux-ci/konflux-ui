@@ -63,6 +63,17 @@ describe('LatestPushBuildSection', () => {
     jest.clearAllMocks();
   });
 
+  it('should query with the konflux metadata style', () => {
+    useLatestBuildMock.mockReturnValue([undefined, true, undefined]);
+    renderWithQueryClientAndRouter(<LatestPushBuildSection componentName={'my-component'} />);
+    expect(useLatestBuildMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'my-component',
+      undefined,
+      'konflux',
+    );
+  });
+
   it('should render a skeleton while loading', () => {
     useLatestBuildMock.mockReturnValue([undefined, false, undefined]);
     renderWithQueryClientAndRouter(<LatestPushBuildSection componentName={'my-component'} />);
@@ -137,7 +148,12 @@ describe('LatestPushBuildSection', () => {
   it('should pass component name to the hook', () => {
     useLatestBuildMock.mockReturnValue([undefined, true, undefined]);
     renderWithQueryClientAndRouter(<LatestPushBuildSection componentName={'my-component'} />);
-    expect(useLatestBuildMock).toHaveBeenCalledWith('test-ns', 'my-component', undefined);
+    expect(useLatestBuildMock).toHaveBeenCalledWith(
+      'test-ns',
+      'my-component',
+      undefined,
+      'konflux',
+    );
   });
 
   it('should pass version to the hook when provided', () => {
@@ -145,6 +161,11 @@ describe('LatestPushBuildSection', () => {
     renderWithQueryClientAndRouter(
       <LatestPushBuildSection componentName={'my-component'} version="ver-1.0" />,
     );
-    expect(useLatestBuildMock).toHaveBeenCalledWith('test-ns', 'my-component', 'ver-1.0');
+    expect(useLatestBuildMock).toHaveBeenCalledWith(
+      'test-ns',
+      'my-component',
+      'ver-1.0',
+      'konflux',
+    );
   });
 });

@@ -52,7 +52,7 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
 
   const queryPlan = React.useMemo(() => {
     const filters: PipelineRunMetadataFilter[] = [
-      { field: 'component', operator: 'in', values: [componentName] },
+      { field: 'component', operator: 'equals', value: componentName },
     ];
     if (versionRevision) {
       filters.push({

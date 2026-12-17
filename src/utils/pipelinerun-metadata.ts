@@ -13,19 +13,27 @@ export { pipelineRunMetadataSchema };
 export type { MetadataBinding, MetadataLocation, MetadataStyle };
 
 export type PipelineRunMetadataField = keyof typeof pipelineRunMetadataSchema;
-export type PipelineRunMetadataOperator = 'in' | 'contains';
+export type PipelineRunMetadataOperator = 'equals' | 'in' | 'contains';
 
 /**
  * A single metadata condition. `field` is constrained to the schema's keys
  * by TypeScript, so every consumer — query builders, filter configs, the
  * client-filter applier — can only reference fields the schema knows;
  * extending {@link pipelineRunMetadataSchema} extends the valid fields.
+ *
+ * `equals` carries exactly one value (`value: string`) and always compiles
+ * to an Equals selector / CEL `==` — use it when the condition is a single
+ * known value (route params, enum types). `in` and `contains` carry
+ * `values: string[]`.
  */
-export type PipelineRunMetadataFilter = {
-  field: PipelineRunMetadataField;
-  operator: PipelineRunMetadataOperator;
-  values: string[];
-};
+export type PipelineRunMetadataFilter =
+  | { field: PipelineRunMetadataField; operator: 'equals'; value: string }
+  | { field: PipelineRunMetadataField; operator: 'in' | 'contains'; values: string[] };
+
+/** Module-internal: whether a filter carries no value (a no-op). */
+const isFilterNoOp = (filter: PipelineRunMetadataFilter): boolean =>
+  filter.operator === 'equals' ? filter.value === '' : filter.values.length === 0;
+
 export type PipelineRunQuery = {
   filters: PipelineRunMetadataFilter[];
   style?: MetadataStyle; // omitted = mixed old/new
@@ -78,24 +86,37 @@ export const getPipelineRunMetadata = (
 
 /**
  * Infers the metadata style of a run from its own bindings (ADR 0001 §7).
- *
  * A last resort for consumers with no route context (the shared details-page
- * actions, the PLR details page): a run carrying any konflux binding is a
- * new-model run — including dual-keyed runs, where the new labelling wins.
- * Runs with no metadata bindings default to `'legacy'`, preserving the
- * pre-schema behavior of run-type/component reads.
+ * actions, the PLR details page, namespace-scoped views).
+ *
+ * Without `field`: a run carrying any konflux binding is a new-model run —
+ * including dual-keyed runs, where the new labelling wins. Runs with no
+ * metadata bindings default to `'legacy'`, preserving the pre-schema
+ * behavior of run-type/component reads.
+ *
+ * With `field` **field-scoped**: a transition run can carry a new key for
+ * one field and a legacy key for another (ADR 0001 §5), so a selector built
+ * for one field must follow that field's bindings, or it would use a key
+ * the run doesn't carry.
  */
-export const inferPipelineRunMetadataStyle = (run: PipelineRunKind | undefined): MetadataStyle => {
-  const hasStyle = (style: MetadataStyle) =>
-    Object.values(pipelineRunMetadataSchema).some((bindings) => {
-      // shared-domain fields (identical keys in both styles, e.g. the
-      // scenario label) cannot discriminate style — skip them
-      if (bindings.legacy && bindings.konflux && bindings.legacy.key === bindings.konflux.key) {
-        return false;
-      }
-      return !!bindings[style] && readBinding(run, bindings[style]) !== undefined;
-    });
-  return hasStyle('konflux') ? 'konflux' : 'legacy';
+export const inferPipelineRunMetadataStyle = (
+  run: PipelineRunKind | undefined,
+  field?: PipelineRunMetadataField,
+): MetadataStyle => {
+  const fields = field
+    ? [field]
+    : (Object.keys(pipelineRunMetadataSchema) as PipelineRunMetadataField[]);
+  const isKonflux = fields.some((f) => {
+    const bindings = pipelineRunMetadataSchema[f];
+    // shared-domain fields (identical keys in both styles, e.g. the
+    // scenario label) cannot discriminate style — skip them
+    if (bindings.legacy && bindings.konflux && bindings.legacy.key === bindings.konflux.key) {
+      return false;
+    }
+    const binding = bindings.konflux;
+    return !!binding && readBinding(run, binding) !== undefined;
+  });
+  return isKonflux ? 'konflux' : 'legacy';
 };
 
 /**
@@ -109,9 +130,14 @@ export const pipelineRunMatchesMetadataFilters = (
   filters: PipelineRunMetadataFilter[],
   style: MetadataStyle = 'konflux',
 ): boolean =>
-  filters.every((filter) =>
-    filter.values.includes(getPipelineRunMetadata(run, filter.field, style) ?? ''),
-  );
+  filters.every((filter) => {
+    const value = getPipelineRunMetadata(run, filter.field, style);
+    if (filter.operator === 'equals') {
+      // an empty value carries no condition, like an empty values array
+      return filter.value === '' || value === filter.value;
+    }
+    return filter.values.includes(value ?? '');
+  });
 
 /**
  * Translate a semantic query into what Kubernetes/KubeArchive label selectors
@@ -130,7 +156,7 @@ export const pipelineRunMatchesMetadataFilters = (
  */
 export const toPipelineRunK8sQueryPlan = (query: PipelineRunQuery): PipelineRunK8sQueryPlan => {
   // filters with no values are no-ops, mirroring expressionsToFilter
-  const filters = query.filters.filter((filter) => filter.values.length > 0);
+  const filters = query.filters.filter((filter) => !isFilterNoOp(filter));
   const clientFilters: PipelineRunMetadataFilter[] = [];
 
   if (query.style) {
@@ -138,7 +164,13 @@ export const toPipelineRunK8sQueryPlan = (query: PipelineRunQuery): PipelineRunK
     const matchExpressions: Selector['matchExpressions'] = [];
     for (const filter of filters) {
       const binding = pipelineRunMetadataSchema[filter.field][query.style];
-      if (filter.operator === 'in' && binding?.location === 'label') {
+      if (filter.operator === 'equals') {
+        if (binding?.location === 'label') {
+          matchLabels[binding.key] = filter.value;
+        } else {
+          clientFilters.push(filter);
+        }
+      } else if (filter.operator === 'in' && binding?.location === 'label') {
         if (filter.values.length === 1) {
           matchLabels[binding.key] = filter.values[0];
         } else {
@@ -160,38 +192,43 @@ export const toPipelineRunK8sQueryPlan = (query: PipelineRunQuery): PipelineRunK
 
   // mixed old/new: only one field may drive the per-style selectors (ADR 0001 §5)
   const selectorFilter = filters.find((filter) => {
-    if (filter.operator !== 'in') return false;
+    if (filter.operator === 'contains') return false;
     const bindings = pipelineRunMetadataSchema[filter.field];
     return bindings.legacy?.location === 'label' && bindings.konflux?.location === 'label';
   });
   if (!selectorFilter) return { selectors: [], clientFilters: filters };
 
   const { legacy, konflux } = pipelineRunMetadataSchema[selectorFilter.field];
+
+  const toStyleSelector = (binding: MetadataBinding): Selector => {
+    // the new key wins: exclude dual-labelled runs from the legacy query
+    const doesNotExist =
+      konflux?.location === 'label' && binding.key !== konflux.key
+        ? [{ key: konflux.key, operator: 'DoesNotExist' as const }]
+        : [];
+    if (selectorFilter.operator === 'equals') {
+      return {
+        matchLabels: { [binding.key]: selectorFilter.value },
+        ...(doesNotExist.length ? { matchExpressions: doesNotExist } : {}),
+      };
+    }
+    if (selectorFilter.values.length === 1) {
+      return {
+        matchLabels: { [binding.key]: selectorFilter.values[0] },
+        ...(doesNotExist.length ? { matchExpressions: doesNotExist } : {}),
+      };
+    }
+    return {
+      matchExpressions: [
+        ...doesNotExist,
+        { key: binding.key, operator: 'In', values: selectorFilter.values },
+      ],
+    };
+  };
+
   const selectors: Selector[] = [];
-  if (konflux) {
-    selectors.push(
-      selectorFilter.values.length === 1
-        ? { matchLabels: { [konflux.key]: selectorFilter.values[0] } }
-        : {
-            matchExpressions: [{ key: konflux.key, operator: 'In', values: selectorFilter.values }],
-          },
-    );
-  }
-  if (legacy) {
-    const matchExpressions = [
-      // the new key wins: exclude dual-labelled runs from the legacy query
-      ...(konflux?.location === 'label' ? [{ key: konflux.key, operator: 'DoesNotExist' }] : []),
-      ...(selectorFilter.values.length > 1
-        ? [{ key: legacy.key, operator: 'In', values: selectorFilter.values }]
-        : []),
-    ];
-    selectors.push({
-      ...(selectorFilter.values.length === 1
-        ? { matchLabels: { [legacy.key]: selectorFilter.values[0] } }
-        : {}),
-      ...(matchExpressions.length ? { matchExpressions } : {}),
-    });
-  }
+  if (konflux) selectors.push(toStyleSelector(konflux));
+  if (legacy) selectors.push(toStyleSelector(legacy));
   return { selectors, clientFilters: filters.filter((filter) => filter !== selectorFilter) };
 };
 
@@ -222,13 +259,13 @@ const toCelKeyAbsent = (binding: MetadataBinding) =>
 export const toPipelineRunTektonResultsFilter = (
   query: PipelineRunQuery,
 ): PipelineRunTektonResultsPlan => {
-  const filters = query.filters.filter((filter) => filter.values.length > 0);
+  const filters = query.filters.filter((filter) => !isFilterNoOp(filter));
   const clientFilters: PipelineRunMetadataFilter[] = [];
   const expressions: string[] = [];
 
   for (const filter of filters) {
     // contains is always client-side: CEL .contains() is case-sensitive (ADR 0001 §3)
-    if (filter.operator !== 'in') {
+    if (filter.operator === 'contains') {
       clientFilters.push(filter);
       continue;
     }
@@ -240,10 +277,14 @@ export const toPipelineRunTektonResultsFilter = (
       clientFilters.push(filter);
       continue;
     }
-    const values = filter.values.map(escapeCelString);
     const match = (binding: MetadataBinding) => {
       const field = toCelField(binding);
-      return values.length === 1 ? EQ(field, values[0]) : IN(field, values);
+      if (filter.operator === 'equals') {
+        return EQ(field, escapeCelString(filter.value));
+      }
+      return filter.values.length === 1
+        ? EQ(field, escapeCelString(filter.values[0]))
+        : IN(field, filter.values.map(escapeCelString));
     };
     const [preferred, ...fallbacks] = candidates;
     expressions.push(
@@ -282,12 +323,13 @@ export const applyPipelineRunClientFilters = (
   if (clientFilters.length === 0) return runs;
   return runs.filter((run) =>
     clientFilters.every((filter) => {
-      if (filter.values.length === 0) return true;
+      if (isFilterNoOp(filter)) return true;
       const value = getPipelineRunMetadata(run, filter.field, style);
+      if (filter.operator === 'equals') return value === filter.value;
       if (value === undefined) return false;
-      return filter.operator === 'in'
-        ? filter.values.includes(value)
-        : filter.values.some((term) => textMatch(value, term));
+      return filter.operator === 'contains'
+        ? filter.values.some((term) => textMatch(value, term))
+        : filter.values.includes(value);
     }),
   );
 };

@@ -117,6 +117,25 @@ describe('Component successful build', () => {
     );
   });
 
+  it('reads the version from the konflux annotation', () => {
+    const konfluxRun = {
+      ...run,
+      metadata: {
+        ...run.metadata,
+        labels: { ...run.metadata?.labels, [PipelineRunLabel.COMPONENT_VERSION]: 'legacy-version' },
+        annotations: {
+          ...run.metadata?.annotations,
+          'build.konflux-ci.dev/version': 'konflux-version',
+        },
+      },
+    };
+    renderWithQueryClientAndRouter(
+      <ComponentSuccessfulBuild component={component} pipelineRun={konfluxRun} loaded />,
+    );
+    expect(screen.getByText('konflux-version')).toBeInTheDocument();
+    expect(screen.queryByText('legacy-version')).not.toBeInTheDocument();
+  });
+
   it('supports Tekton v1beta1 results', () => {
     const legacyRun = {
       ...run,

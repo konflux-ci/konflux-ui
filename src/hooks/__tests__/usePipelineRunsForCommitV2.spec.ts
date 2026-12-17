@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react';
+import { PipelineRunType } from '~/consts/pipelinerun';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useKubearchiveListResourceQuery } from '~/kubearchive/hooks';
 import { mockUseNamespaceHook } from '~/unit-test-utils/mock-namespace';
@@ -153,6 +154,40 @@ describe('usePipelineRunsForCommitV2', () => {
         undefined,
         { hasNextPage: false, isFetchingNextPage: false },
       ]);
+    });
+
+    it('keeps a dual-keyed run matched against the legacy component names', () => {
+      const components = [{ metadata: { name: 'test-component' } }];
+      mockUseComponents.mockReturnValue([components, true]);
+      const dualKeyedRun = {
+        ...resultMock[0],
+        metadata: {
+          ...resultMock[0].metadata,
+          labels: {
+            ...resultMock[0].metadata.labels,
+            'build.konflux-ci.dev/component': 'konflux-component',
+          },
+        },
+      };
+
+      // @ts-expect-error - Mocking partial infinite query result for testing
+      mockUseKubearchiveListResourceQuery.mockReturnValue({
+        data: {
+          pages: [[dualKeyedRun]],
+          pageParams: [],
+        },
+        isLoading: false,
+        error: null,
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        fetchNextPage: undefined,
+      });
+
+      const { result } = renderHook(() =>
+        usePipelineRunsForCommitV2('test-ns', 'test-app', 'sample-sha'),
+      );
+
+      expect(result.current[0]).toEqual([dualKeyedRun]);
     });
 
     it('should not filter by components when filterByComponents is false', () => {
@@ -418,6 +453,108 @@ describe('usePipelineRunsForCommitV2', () => {
         undefined,
         { hasNextPage: false, isFetchingNextPage: false },
       ]);
+    });
+
+    it('builds the typed selector with the semantic pipeline type', () => {
+      mockUseComponents.mockReturnValue([[], true]);
+      mockUseK8sWatchResource.mockReturnValue({ data: null, isLoading: false, error: null });
+
+      renderHook(() =>
+        usePipelineRunsForCommitV2(
+          'test-ns',
+          'test-app',
+          'sample-sha',
+          undefined,
+          false,
+          PipelineRunType.BUILD,
+        ),
+      );
+
+      const selector = mockUseK8sWatchResource.mock.calls[0][0].selector;
+      expect(selector.matchLabels).toEqual({
+        'appstudio.openshift.io/application': 'test-app',
+        'pipelines.appstudio.openshift.io/type': PipelineRunType.BUILD,
+        'pipelinesascode.tekton.dev/sha': 'sample-sha',
+      });
+      expect(selector.matchExpressions).toBeUndefined();
+    });
+
+    it('keeps the untyped commit filter path', () => {
+      mockUseComponents.mockReturnValue([[], true]);
+      mockUseK8sWatchResource.mockReturnValue({ data: null, isLoading: false, error: null });
+
+      renderHook(() => usePipelineRunsForCommitV2('test-ns', 'test-app', 'sample-sha'));
+
+      const selector = mockUseK8sWatchResource.mock.calls[0][0].selector;
+      expect(selector.filterByCommit).toBe('sample-sha');
+      expect(selector.matchLabels).toEqual({
+        'appstudio.openshift.io/application': 'test-app',
+      });
+      expect(selector.matchExpressions).toBeUndefined();
+    });
+
+    it('uses konflux keys for the pipeline type', () => {
+      mockUseComponents.mockReturnValue([[], true]);
+      mockUseK8sWatchResource.mockReturnValue({ data: null, isLoading: false, error: null });
+
+      renderHook(() =>
+        usePipelineRunsForCommitV2(
+          'test-ns',
+          'test-app',
+          'sample-sha',
+          undefined,
+          false,
+          PipelineRunType.BUILD,
+          'konflux',
+        ),
+      );
+
+      const selector = mockUseK8sWatchResource.mock.calls[0][0].selector;
+      expect(selector.matchLabels).toEqual({
+        'appstudio.openshift.io/application': 'test-app',
+        'pipelines.konflux-ci.dev/type': PipelineRunType.BUILD,
+        'pipelinesascode.tekton.dev/sha': 'sample-sha',
+      });
+      expect(selector.matchExpressions).toBeUndefined();
+    });
+
+    it('matches konflux-labelled runs against konflux components when styled konflux', () => {
+      const konfluxRun = {
+        apiVersion: 'tekton.dev/v1',
+        kind: PipelineRunGroupVersionKind.kind,
+        metadata: {
+          name: 'konflux-run',
+          uid: 'uid-konflux',
+          creationTimestamp: '2023-04-11T19:36:25Z',
+          labels: {
+            'pipelinesascode.tekton.dev/sha': 'sample-sha',
+            'build.konflux-ci.dev/component': 'konflux-component',
+          },
+        },
+      };
+      mockUseComponents.mockReturnValue([[{ metadata: { name: 'konflux-component' } }], true]);
+
+      mockUseTRPipelineRuns.mockReturnValue([
+        [konfluxRun],
+        true,
+        null,
+        undefined,
+        { hasNextPage: false, isFetchingNextPage: false },
+      ]);
+
+      const { result } = renderHook(() =>
+        usePipelineRunsForCommitV2(
+          'test-ns',
+          'test-app',
+          'sample-sha',
+          undefined,
+          true,
+          undefined,
+          'konflux',
+        ),
+      );
+
+      expect(result.current[0]).toEqual([konfluxRun]);
     });
   });
 });
