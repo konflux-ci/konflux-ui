@@ -68,11 +68,11 @@ We welcome contributions of all kinds! Follow these steps to get started:
 
 > Tip: If your PR is still a work in progress and not ready for review, mark it as a draft to let others know that it's not ready for approval yet.
 
-8. Tag reviewers in your Pull Request:
+8. Reviewers are assigned automatically when the pull request is opened or updated:
 
-   - Please tag at least one or two active maintainers who are responsible for reviewing PRs.
-   - You can also tag the [konflux-ui team](https://github.com/orgs/konflux-ci/teams/konflux-ui) for broader visibility if needed.
-   - If you’re unsure who to tag, check recent contributors.
+   - The assign-reviewers workflow requests the GitHub usernames that own the changed areas. The area owners are listed in [review-domains.json](.github/review-domains.json).
+   - If no area matches, it requests the [konflux-ui-reviewers](https://github.com/orgs/konflux-ci/teams/konflux-ui-reviewers) team.
+   - You can still request additional reviewers when someone who was not assigned should look at the change.
    - The reviewer reviews the code, including `pr_check.sh` and Dockerfiles. Those files from the approved commit run with CI secrets. The workflow actions come from the default branch.
    - Contributors without write access do not run E2E until a reviewer with write access comments `/ok-to-test` followed by the full 40-character commit SHA. The SHA must be the pull request head. A newer commit is not approved by the old comment.
    - Authors who already have write access run E2E when they open or update the pull request.
