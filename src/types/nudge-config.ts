@@ -10,8 +10,20 @@ export type NudgeRelationship = {
   gatingGroup?: string;
 };
 
+export type NudgeConfigCondition = {
+  type: string;
+  status: 'True' | 'False';
+  reason: string;
+  message: string;
+};
+
+export type NudgeConfigStatus = {
+  conditions?: NudgeConfigCondition[];
+};
+
 export type NudgeConfigKind = K8sResourceCommon & {
   spec: {
     nudges?: NudgeRelationship[];
   };
+  status?: NudgeConfigStatus;
 };

@@ -1,12 +1,18 @@
 import * as React from 'react';
 import { ExpandableSection, EmptyState } from '@patternfly/react-core';
+import { useAllComponentsV2 } from '~/hooks/useComponentsV2';
 import { useNudgeConfig } from '~/hooks/useNudgeConfig';
 import { TableContainer, Table } from '~/shared/components/TableV2';
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { ComponentKind } from '~/types';
-import { getNudgingTableColumns } from './nudging-table-config';
-import { getIncomingNudges, getOutgoingNudges } from './nudging-utils';
+import { getNudgingTableColumns, type NudgingTableMeta } from './nudging-table-config';
+import {
+  getIncomingNudges,
+  getOutgoingNudges,
+  getStaleReferencesMessage,
+  parseMissingNudgeSides,
+} from './nudging-utils';
 
 type NudgingSectionProps = {
   component: ComponentKind;
@@ -31,6 +37,7 @@ const SECTION_COPY = {
 const NudgingSection: React.FC<NudgingSectionProps> = ({ component, direction }) => {
   const namespace = useNamespace();
   const [nudgeConfig, loaded, error] = useNudgeConfig(namespace);
+  const [components, componentsLoaded, componentsError] = useAllComponentsV2(namespace);
   const [expanded, setExpanded] = React.useState(true);
 
   const copy = SECTION_COPY[direction];
@@ -45,6 +52,15 @@ const NudgingSection: React.FC<NudgingSectionProps> = ({ component, direction })
     () => getNudgingTableColumns(direction, namespace),
     [direction, namespace],
   );
+  const tableMeta = React.useMemo<NudgingTableMeta>(() => {
+    // The Component list is newer than the status message, which updates on the next build.
+    if (componentsLoaded && !componentsError) {
+      return { components };
+    }
+    return {
+      missing: parseMissingNudgeSides(getStaleReferencesMessage(nudgeConfig), namespace),
+    };
+  }, [components, componentsError, componentsLoaded, namespace, nudgeConfig]);
 
   return (
     <div className="pf-v6-u-mt-md" data-test={copy.testId}>
@@ -72,6 +88,7 @@ const NudgingSection: React.FC<NudgingSectionProps> = ({ component, direction })
             <Table
               data={nudges}
               columns={columns}
+              meta={tableMeta}
               getRowId={(row) => `${row.from}/${row.to}/${row.mode ?? ''}`}
               aria-label={copy.title}
               data-test="nudging-table"

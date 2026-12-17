@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import ComponentVersionDetailsTab from '~/components/ComponentVersion/tabs/ComponentVersionDetailsTab';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
-import { useComponentV2 } from '~/hooks/useComponentsV2';
+import { useAllComponentsV2, useComponentV2 } from '~/hooks/useComponentsV2';
 import { useLatestSuccessfulBuildPipelineRunForComponentV2 } from '~/hooks/useLatestPushBuildPipeline';
 import { useNudgeConfig } from '~/hooks/useNudgeConfig';
 import { ComponentKind, NudgeConfigKind, PipelineRunKind } from '~/types';
@@ -12,7 +12,10 @@ import {
 } from '~/unit-test-utils';
 import { setupVirtualizerMock } from '~/unit-test-utils/mock-virtualizer';
 
-jest.mock('~/hooks/useComponentsV2', () => ({ useComponentV2: jest.fn() }));
+jest.mock('~/hooks/useComponentsV2', () => ({
+  useComponentV2: jest.fn(),
+  useAllComponentsV2: jest.fn(),
+}));
 jest.mock('~/hooks/useLatestPushBuildPipeline', () => ({
   useLatestSuccessfulBuildPipelineRunForComponentV2: jest.fn(),
 }));
@@ -72,6 +75,7 @@ describe('ComponentVersionDetailsTab', () => {
       .mocked(useLatestSuccessfulBuildPipelineRunForComponentV2)
       .mockReturnValue([run, true, undefined]);
     jest.mocked(useNudgeConfig).mockReturnValue([null, true, undefined]);
+    jest.mocked(useAllComponentsV2).mockReturnValue([[], false, undefined]);
   });
 
   it('shows version source and settings, and scopes builds by version name rather than Git revision', () => {
@@ -106,6 +110,15 @@ describe('ComponentVersionDetailsTab', () => {
       },
     } as NudgeConfigKind;
     jest.mocked(useNudgeConfig).mockReturnValue([nudgeConfig, true, undefined]);
+    jest.mocked(useAllComponentsV2).mockReturnValue([
+      [
+        { metadata: { name: 'frontend', namespace: 'test-ns' } },
+        { metadata: { name: 'backend', namespace: 'test-ns' } },
+        { metadata: { name: 'upstream', namespace: 'test-ns' } },
+      ] as ComponentKind[],
+      true,
+      undefined,
+    ]);
     renderWithQueryClientAndRouter(<ComponentVersionDetailsTab />);
 
     expect(screen.getByText('Nudging relationships')).toBeInTheDocument();
