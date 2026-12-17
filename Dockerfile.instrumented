@@ -9,7 +9,7 @@
 # can be collected by Cypress tests using @cypress/code-coverage plugin.
 ##
 
-FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:2e6b49344a03a78985a656df895f6a56433f09bdd7f6c5a727eda61800a33a89 AS builder
+FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:aae2b0c5dde095a66a6183c519a79b0a78dead2a79f3af2f96ae3ab52ce50681 AS builder
 
 # Run as root in builder stage (final image uses non-root USER 1001)
 USER 0
