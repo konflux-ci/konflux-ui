@@ -14,6 +14,7 @@ import {
   TASKRUN_DETAILS_PATH,
 } from '~/routes/paths';
 import { PipelineRunKind, TaskRunKind, TektonResourceLabel } from '~/types';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 
 export const getPipelineRunDetailsPath = (run: PipelineRunKind): string => {
   const applicationName = run.metadata.labels?.[PipelineRunLabel.APPLICATION];
@@ -93,7 +94,7 @@ export const getTaskRunDetailsPath = (
 export const getPipelineRunBreadcrumbs = (run: PipelineRunKind) => {
   const workspaceName = run.metadata.namespace;
   const groupName = run.metadata.labels?.[PipelineRunLabel.COMPONENT_GROUP];
-  const componentName = run.metadata.labels?.[PipelineRunLabel.COMPONENT];
+  const componentName = getPipelineRunMetadata(run, 'component');
   const parents = groupName
     ? [
         { name: 'Groups', path: GROUPS_PATH.createPath({ workspaceName }) },

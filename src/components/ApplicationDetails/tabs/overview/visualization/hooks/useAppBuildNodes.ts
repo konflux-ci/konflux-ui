@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { PipelineRunLabel, runStatus } from '../../../../../../consts/pipelinerun';
+import { runStatus } from '../../../../../../consts/pipelinerun';
 import { useComponents } from '../../../../../../hooks/useComponents';
 import { useLatestPushBuildPipelines } from '../../../../../../hooks/useLatestPushBuildPipelines';
 import { PipelineRunKind } from '../../../../../../types';
+import { getPipelineRunMetadata } from '../../../../../../utils/pipelinerun-metadata';
 import { WorkflowNodeModel, WorkflowNodeModelData, WorkflowNodeType } from '../types';
 import {
   emptyPipelineNode,
@@ -44,7 +45,7 @@ export const useAppBuildNodes = (
     }
     return components.reduce((acc, component) => {
       const latestBuild = buildPipelines.find(
-        (p) => p.metadata.labels?.[PipelineRunLabel.COMPONENT] === component.metadata.name,
+        (p) => getPipelineRunMetadata(p, 'component', 'legacy') === component.metadata.name,
       );
       if (latestBuild) {
         acc.push(latestBuild);
