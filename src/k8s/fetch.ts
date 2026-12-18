@@ -84,83 +84,76 @@ type ResourceReadArgs = [url: string, ...args: FetchOptionArgs];
 
 const defaultTimeout = 60_000;
 
-export const commonFetch = async (
-  ...[apiUrl, requestInit = {}, timeout = defaultTimeout]: ResourceReadArgs
-): Promise<Response> => {
-  const { pathPrefix, ...cleanRequestInit } = requestInit;
+const fetchWithDeadline = async <T>(
+  apiUrl: string,
+  requestInit: K8sRequestInit,
+  timeout: number,
+  read: (response: Response) => Promise<T>,
+): Promise<T> => {
+  const { pathPrefix, signal, ...cleanRequestInit } = requestInit;
 
-  const url = pathPrefix
-    ? `/api/k8s/${pathPrefix}${apiUrl}`
-    : `/api/k8s${apiUrl}`;
+  const url = pathPrefix ? `/api/k8s/${pathPrefix}${apiUrl}` : `/api/k8s${apiUrl}`;
 
-  if (timeout <= 0) {
-    return basicFetch(url, applyDefaults(cleanRequestInit, { method: 'GET' }));
-  }
-
-  // Abort the in-flight request on timeout so hung optional backends (e.g. kite)
-  // cannot hold proxy connections until worker_connections are exhausted.
-  const timeoutController = new AbortController();
-  const timeoutId = setTimeout(() => timeoutController.abort(), timeout);
-  const callerSignal = cleanRequestInit.signal;
-
-  const onCallerAbort = () => timeoutController.abort();
-  if (callerSignal) {
-    if (callerSignal.aborted) {
-      timeoutController.abort();
-    } else {
-      callerSignal.addEventListener('abort', onCallerAbort);
+  if (signal?.aborted) throw signal.reason ?? new DOMException('Request aborted', 'AbortError');
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  let onAbort: () => void;
+  const interrupted = new Promise<never>((_, reject) => {
+    const abort = (reason: unknown) => {
+      controller.abort(reason);
+      reject(reason);
+    };
+    onAbort = () => abort(signal.reason ?? new DOMException('Request aborted', 'AbortError'));
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (timeout > 0) {
+      timer = setTimeout(() => abort(new TimeoutError(url, timeout)), timeout);
     }
-  }
-
+  });
   try {
-    return await basicFetch(
-      url,
-      applyDefaults(
-        { ...cleanRequestInit, signal: timeoutController.signal },
-        { method: 'GET' },
-      ),
-    );
-  } catch (error) {
-    if (timeoutController.signal.aborted && !callerSignal?.aborted) {
-      throw new TimeoutError(url, timeout);
-    }
-    throw error;
+    return await Promise.race([
+      basicFetch(url, { ...cleanRequestInit, signal: controller.signal }).then(read),
+      interrupted,
+    ]);
   } finally {
-    clearTimeout(timeoutId);
-    callerSignal?.removeEventListener('abort', onCallerAbort);
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
   }
 };
 
+/** Fetches headers with cancellation and a deadline; use JSON/text variants for bounded body reads. */
+export const commonFetch = async (
+  ...[apiUrl, requestInit = {}, timeout = defaultTimeout]: ResourceReadArgs
+): Promise<Response> =>
+  fetchWithDeadline(apiUrl, requestInit, timeout, (response) => Promise.resolve(response));
+
+/** Fetches the entire text response within the deadline and aborts the network request on expiry. */
 export const commonFetchText = async (
   ...[url, requestInit = {}, timeout = defaultTimeout]: ResourceReadArgs
 ): Promise<string> => {
-  const response = await commonFetch(
+  return fetchWithDeadline(
     url,
     applyDefaults(requestInit, { headers: { Accept: 'application/json' } }),
     timeout,
+    async (response) => (await response.text()) ?? '',
   );
-
-  const responseText = await response.text();
-
-  return responseText ?? '';
 };
 
+/** Fetches and parses JSON within the deadline, forwarding cancellation and HTTP failures. */
 export const commonFetchJSON = async <TResult>(
   ...[url, requestInit = {}, timeout = defaultTimeout, isK8sAPIRequest = false]: ResourceReadArgs
 ): Promise<TResult> => {
-  const response = await commonFetch(
+  return fetchWithDeadline(
     url,
     applyDefaults(requestInit, { headers: { Accept: 'application/json' } }),
     timeout,
+    async (response) => {
+      const data = JSON.parse(await response.text()) as TResult;
+      if (isK8sAPIRequest && isK8sStatus(data) && data.status !== 'Success') {
+        throw new K8sStatusError(data);
+      }
+      return data;
+    },
   );
-  const responseText = await response.text();
-  const data = JSON.parse(responseText) as TResult;
-
-  if (isK8sAPIRequest && isK8sStatus(data) && data.status !== 'Success') {
-    throw new K8sStatusError(data);
-  }
-
-  return data;
 };
 
 const commonFetchJSONWithBody = <TResult>(
