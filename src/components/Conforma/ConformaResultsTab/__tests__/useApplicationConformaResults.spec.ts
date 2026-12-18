@@ -592,6 +592,7 @@ describe('useApplicationConformaResults', () => {
       'test-ns',
       expect.objectContaining({ metadata: expect.objectContaining({ name: 'tr-new' }) }),
       false,
+      expect.any(AbortSignal),
     );
     expect(result.current.componentStatuses[0].pipelineRunName).toBe('pr-new');
   });
@@ -707,6 +708,7 @@ describe('useApplicationConformaResults', () => {
       'test-ns',
       expect.objectContaining({ metadata: expect.objectContaining({ name: 'tr-beta' }) }),
       false,
+      expect.any(AbortSignal),
     );
   });
 
@@ -786,6 +788,8 @@ describe('useApplicationConformaResults', () => {
   });
 
   it('passes the Conforma security selector to useTaskRunsV2', () => {
+    setupTaskRunPipeline();
+
     renderHook(() => useApplicationConformaResults('test-app'), {
       wrapper: createWrapper(),
     });
@@ -807,7 +811,7 @@ describe('useApplicationConformaResults', () => {
           ],
         }),
       }),
-      { staleTime: Infinity },
+      expect.objectContaining({ retry: false, staleTime: Infinity }),
     );
   });
 
@@ -970,7 +974,7 @@ describe('useApplicationConformaResults', () => {
     );
   });
 
-  it('applies the batch-limit floor of 10 while components are still loading', () => {
+  it('defers the batch query while components are still loading', () => {
     mockUseComponents.mockReturnValue([[], false, undefined]);
     mockUseTaskRunsV2.mockReturnValue(createTaskRunsV2Return([], false));
 
@@ -979,11 +983,11 @@ describe('useApplicationConformaResults', () => {
     });
 
     expect(mockUseTaskRunsV2).toHaveBeenCalledWith(
-      'test-ns',
+      null,
       expect.objectContaining({
         limit: 10,
       }),
-      expect.objectContaining({ staleTime: Infinity }),
+      expect.objectContaining({ retry: false, staleTime: Infinity }),
     );
   });
 
@@ -1019,6 +1023,9 @@ describe('useApplicationConformaResults', () => {
         }),
         limit: 1,
       }),
+      undefined,
+      undefined,
+      expect.any(AbortSignal),
     );
 
     const compB = result.current.componentStatuses.find((c) => c.componentName === 'comp-b');
@@ -1053,6 +1060,13 @@ describe('useApplicationConformaResults', () => {
     await flushEffects();
 
     expect(mockK8sListResource).toHaveBeenCalled();
+    expect(mockK8sListResource).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fetchOptions: expect.objectContaining({
+          requestInit: expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        }),
+      }),
+    );
     expect(mockGetTaskRuns).not.toHaveBeenCalled();
 
     const compB = result.current.componentStatuses.find((c) => c.componentName === 'comp-b');
@@ -1127,6 +1141,9 @@ describe('useApplicationConformaResults', () => {
           matchLabels: expect.objectContaining({ 'appstudio.openshift.io/component': 'comp-b' }),
         }),
       }),
+      undefined,
+      undefined,
+      expect.any(AbortSignal),
     );
 
     const compA = result.current.componentStatuses.find((c) => c.componentName === 'comp-a');

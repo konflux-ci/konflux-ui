@@ -109,13 +109,13 @@ export type ApplicationConformaResults = {
   totalFailed: number;
   loaded: boolean;
   /**
-   * True while fill-in TaskRun queries or per-component log queries are still settling.
+   * True while batch discovery, fill-in TaskRun queries or per-component logs are still settling.
    * The tab can render progressive results while this is true.
    */
   settling: boolean;
-  /** Fatal errors that prevent the tab from loading (components or TaskRun list). */
+  /** Component-list failures, or TaskRun-list failures when no components are available for fallback. */
   error: unknown;
-  /** Non-fatal log fetch failures for one or more components; results may still be partial. */
+  /** Non-fatal discovery or log failures; successfully loaded reports remain available. */
   partialLogError?: unknown;
   refresh: ConformaRefreshState;
 };
