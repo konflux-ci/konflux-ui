@@ -19,11 +19,41 @@ jest.mock('~/components/AIChat/components/AIChatToggle', () => ({
 }));
 
 jest.mock('~/components/AIChat/components/AIChatPanel', () => ({
-  AIChatPanel: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  AIChatPanel: ({
+    children,
+    displayMode,
+    isVisible,
+  }: {
+    children: React.ReactNode;
+    displayMode: string;
+    isVisible: boolean;
+  }) => (
+    <div
+      className={`pf-chatbot pf-chatbot--${displayMode}${isVisible ? ' pf-chatbot--visible' : ' pf-chatbot--hidden'}`}
+    >
+      {children}
+    </div>
+  ),
 }));
 
 jest.mock('~/components/AIChat/history/AIChatHistoryDrawer', () => ({
-  AIChatHistoryDrawer: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  AIChatHistoryDrawer: ({
+    children,
+    headerActions,
+    onCloseChat,
+  }: {
+    children: React.ReactNode;
+    headerActions?: React.ReactNode;
+    onCloseChat: () => void;
+  }) => (
+    <>
+      {headerActions}
+      <button type="button" onClick={onCloseChat}>
+        Close chat
+      </button>
+      {children}
+    </>
+  ),
 }));
 
 jest.mock('~/components/AIChat/components/AIChatMessageList', () => ({
@@ -36,6 +66,8 @@ jest.mock('~/components/AIChat/components/AIChatFooter', () => ({
     return null;
   },
 }));
+
+const getChatbot = () => document.querySelector('.pf-chatbot');
 
 describe('AIChatDock', () => {
   const clearSendError = jest.fn();
@@ -101,5 +133,57 @@ describe('AIChatDock', () => {
     expect(mockAIChatFooter).toHaveBeenLastCalledWith(
       expect.objectContaining({ isSendDisabled: false }),
     );
+  });
+
+  it('toggles between the floating panel and fullscreen while the chat stays open', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+
+    await user.click(screen.getByRole('button', { name: 'Maximize chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+
+    await user.click(screen.getByRole('button', { name: 'Minimize chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--default');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+  });
+
+  it('keeps fullscreen when the toggle hides a maximized chat', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+    expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+    expect(getChatbot()).toHaveClass('pf-chatbot--visible');
+  });
+
+  it('keeps fullscreen after the header close button hides a maximized chat', async () => {
+    const user = userEvent.setup();
+    render(<AIChatDock />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }));
+    await user.click(screen.getByRole('button', { name: 'Maximize chat' }));
+    await user.click(screen.getByRole('button', { name: 'Close chat' }));
+
+    expect(getChatbot()).toHaveClass('pf-chatbot--fullscreen');
+    expect(getChatbot()).toHaveClass('pf-chatbot--hidden');
   });
 });
