@@ -11927,22 +11927,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"git-up@npm:^7.0.0":
-  version: 7.0.0
-  resolution: "git-up@npm:7.0.0"
+"git-up@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "git-up@npm:9.0.0"
   dependencies:
     is-ssh: "npm:^1.4.0"
-    parse-url: "npm:^8.1.0"
-  checksum: 10/003ef38424702ac4cbe6d2817ccfb5811251244c955a8011ca40298d12cf1fb6529529f074d5832b5221e193ec05f4742ecf7806e6c4f41a81a2f2cff65d6bf4
+    parse-url: "npm:^11.2.0"
+  checksum: 10/ac088979c81517918783bee2b523a3c31fe12ca0115dc84e7a38f969e2e0b9635a8f9ff08aaa2baa2b96fd125192547712aa19b5bb3a632e8df2faae61774042
   languageName: node
   linkType: hard
 
-"git-url-parse@npm:^15.0.0":
-  version: 15.0.0
-  resolution: "git-url-parse@npm:15.0.0"
+"git-url-parse@npm:^17.0.0":
+  version: 17.0.0
+  resolution: "git-url-parse@npm:17.0.0"
   dependencies:
-    git-up: "npm:^7.0.0"
-  checksum: 10/b6e54fc58bb4f4c9bfb1060ec93c3d1462880c6bec76926978e32b2bbfac3535001c87efd1ef0dca9cd9ee0ffdaacba2f50dc4f7032ba09ad92d93e9acc9936b
+    git-up: "npm:^9.0.0"
+  checksum: 10/aff5c01c0fbab9981416c6139cf92d27b642521061e1449d5b7999a624ec45124fa79a1a1d7f40f0d455ac6e79f95dee0c49b95cc688ffdf136402618440c142
   languageName: node
   linkType: hard
 
@@ -14858,7 +14858,7 @@ __metadata:
     file-saver: "npm:^2.0.5"
     fork-ts-checker-webpack-plugin: "npm:^9.0.2"
     formik: "npm:^2.4.6"
-    git-url-parse: "npm:^15.0.0"
+    git-url-parse: "npm:^17.0.0"
     html-webpack-plugin: "npm:^5.6.0"
     http-proxy: "npm:^1.18.1"
     husky: "npm:^9.0.11"
@@ -17215,12 +17215,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"parse-path@npm:^7.0.0":
-  version: 7.1.0
-  resolution: "parse-path@npm:7.1.0"
+"parse-path@npm:^7.1.0":
+  version: 7.1.2
+  resolution: "parse-path@npm:7.1.2"
   dependencies:
     protocols: "npm:^2.0.0"
-  checksum: 10/6da6c6803fa73bacfee98e694c6c95fa55caae632c765369e4fd917f1043ef71f35ecaae420ef0e39e933bd1f939c4bc1e01522b62145191cdbe72e58d37a8ab
+  checksum: 10/68441f063d099402fb42d9eeeeec4d8c8121e0e24fb5385c4b8d947d326d29451c4e30f4a04d7d0ff68187b26e4c1395623d4dacdef3ce946cedd4f26008ccde
   languageName: node
   linkType: hard
 
@@ -17231,12 +17231,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"parse-url@npm:^8.1.0":
-  version: 8.1.0
-  resolution: "parse-url@npm:8.1.0"
+"parse-url@npm:^11.2.0":
+  version: 11.2.0
+  resolution: "parse-url@npm:11.2.0"
   dependencies:
-    parse-path: "npm:^7.0.0"
-  checksum: 10/ceb51dc474568092a50d6d936036dfe438a87aa45bcf20947c8fcdf1544ee9c50255608abae604644e718e91e0b83cfbea4675e8b2fd90bc197432f6d9be263c
+    parse-path: "npm:^7.1.0"
+  checksum: 10/73bc7b7ddde3ec60e61c6c30054f3e8673be22f32c0586d60755b650ac6226cba492fadf19ea9c544c45c4b554c6143386541568451664029f30801f850ce0d9
   languageName: node
   linkType: hard
 
