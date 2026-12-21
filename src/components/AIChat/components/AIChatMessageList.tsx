@@ -11,6 +11,9 @@ import {
   KONFLUX_AI_WELCOME_DESCRIPTION,
   KONFLUX_AI_WELCOME_TITLE,
 } from '~/components/AIChat/const';
+import { AIChatConversationFeedback } from '~/components/AIChat/feedback/AIChatConversationFeedback';
+import { canShowConversationFeedback } from '~/components/AIChat/feedback/message-feedback';
+import { useConversationFeedback } from '~/components/AIChat/feedback/useConversationFeedback';
 import { stateMessagesToMessageProps } from '~/components/AIChat/message-utils';
 import { useScrollToBottom } from '~/shared/hooks/useScrollToBottom';
 
@@ -29,6 +32,7 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
 }) => {
   const stateMessages = useMessages();
   const isInProgress = useInProgress();
+  const { rating, setConversationRating } = useConversationFeedback('thumbs');
 
   const messages = React.useMemo(
     () => stateMessagesToMessageProps(stateMessages, isInProgress),
@@ -48,6 +52,8 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
 
   const scrollToBottomRef = useScrollToBottom(messages);
   const rehypePlugins = useChatMessageRehypePlugins();
+  const showConversationFeedback =
+    !isInProgress && canShowConversationFeedback(messages);
 
   return (
     <ChatbotContent>
@@ -71,6 +77,9 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
               </React.Fragment>
             ))
           : null}
+        {rehypePlugins && showConversationFeedback ? (
+          <AIChatConversationFeedback rating={rating} onRate={setConversationRating} />
+        ) : null}
       </MessageBox>
     </ChatbotContent>
   );
