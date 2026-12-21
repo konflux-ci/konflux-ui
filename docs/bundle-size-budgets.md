@@ -6,8 +6,8 @@ For the architectural rationale, see [ADR 0002 — Bundle-size enforcement polic
 
 ## How it works
 
-1. CI runs `yarn build` to produce the production webpack output in `dist/`.
-2. `yarn size-limit` measures each configured chunk against the limits in [`.size-limit.json`](../.size-limit.json).
+1. CI fetches the pull request or merge-queue base commit, then runs `yarn bundle-size:compare`.
+2. The command builds this checkout and the base commit in a separate git worktree. It measures both against the ceilings in [`.size-limit.json`](../.size-limit.json) and fails when total gzip growth is over 2 kB.
 3. Limits use **gzip-compressed** size, which reflects transfer cost more accurately than raw byte size.
 
 ## Budget thresholds
@@ -28,22 +28,26 @@ The `route-chunks` entry covers named route chunks (via `webpackChunkName`) and 
 
 ## Local verification
 
-```bash
-yarn build
-yarn size-limit
-```
-
-To inspect what contributes to bundle size manually:
+Use Node.js 24. The command exits on an older Node.js version.
 
 ```bash
-yarn analyze          # source-map-explorer
-yarn analyze:webpack  # webpack-bundle-analyzer
+yarn bundle-size:compare
 ```
 
-## Updating budgets
+Install dependencies in this worktree first. The command fetches `origin/main`, builds that commit in a separate git worktree, merges the size-limit configs, measures both builds, and prints the comparison. It prints the PR comment only when the comparison fails. This checkout stays in place. Uncommitted changes in this worktree are included in the PR measurement.
 
-When a chunk legitimately grows beyond its limit:
+After the PR build, `dist/` in this worktree is that production build. Inspect it with:
 
-1. Run `yarn build && yarn size-limit` locally to confirm the new size.
-2. Update the corresponding `limit` in `.size-limit.json`.
-3. Explain the size increase in the PR description.
+```bash
+yarn analyze
+yarn analyze:webpack
+```
+
+Pass `--base <ref>` to compare with a different commit. CI sets `BASE_SHA` to the fetched pull request or merge-queue base, and the command uses that commit.
+
+## Exceptions
+
+Both gates still run. Changing one does not turn off the other.
+
+- **Chunk ceiling:** raise that check's `limit` in `.size-limit.json` and explain the new size in the PR description. CI uses the PR's `limit` when it is set. Deleting `limit` does not remove the ceiling; the base limit is used instead. Removing or renaming a check fails the job.
+- **2 kB total growth:** shrink the change, or request a one-off exception with maintainers. Change `BUNDLE_MAX_GROWTH_BYTES` in [`.github/workflows/main.yaml`](../.github/workflows/main.yaml) in this PR so the waiver is visible in review.
