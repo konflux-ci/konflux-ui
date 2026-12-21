@@ -31,6 +31,7 @@ import {
   pipelineRunStatus,
   isPipelineV1Beta1,
 } from '../../../../utils/pipeline-utils';
+import { getPipelineRunMetadata } from '../../../../utils/pipelinerun-metadata';
 import RunParamsList from '../../../PipelineRun/PipelineRunDetailsView/tabs/RunParamsList';
 import RunResultsList from '../../../PipelineRun/PipelineRunDetailsView/tabs/RunResultsList';
 import ScanDescriptionListGroup from '../../../PipelineRun/PipelineRunDetailsView/tabs/ScanDescriptionListGroup';
@@ -72,6 +73,7 @@ const BuildSidePanel: React.FC<React.PropsWithChildren<PipelineSidePanelBodyProp
     : pipelineRun.status?.results;
 
   const specParams = pipelineRun?.spec?.params;
+  const legacyComponentName = getPipelineRunMetadata(pipelineRun, 'component', 'legacy');
 
   return (
     <>
@@ -147,19 +149,19 @@ const BuildSidePanel: React.FC<React.PropsWithChildren<PipelineSidePanelBodyProp
                 >
                   {workflowData.componentName}
                 </Link>
-              ) : pipelineRun.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
+              ) : legacyComponentName ? (
                 pipelineRun.metadata?.labels?.[PipelineRunLabel.APPLICATION] ? (
                   <Link
                     to={COMPONENT_DETAILS_PATH.createPath({
                       workspaceName: namespace,
                       applicationName: pipelineRun.metadata.labels[PipelineRunLabel.APPLICATION],
-                      componentName: pipelineRun.metadata.labels[PipelineRunLabel.COMPONENT],
+                      componentName: legacyComponentName,
                     })}
                   >
-                    {pipelineRun.metadata.labels[PipelineRunLabel.COMPONENT]}
+                    {legacyComponentName}
                   </Link>
                 ) : (
-                  pipelineRun.metadata.labels[PipelineRunLabel.COMPONENT]
+                  legacyComponentName
                 )
               ) : (
                 '-'

@@ -242,7 +242,7 @@ const ConformaResultsTabContent: React.FC = () => {
 /**
  * Top-level tab component. Provides URL-synced FilterContext so that search
  * and status filters survive navigation and can be bookmarked, following the
- * same pattern used by CommitsListViewV2 and PipelineRunsListViewV2.
+ * same pattern used by PipelineRunsListViewV2.
  */
 export const ConformaResultsTab: React.FC = () => (
   <FilterContextProvider

@@ -6,6 +6,7 @@ import { fetchResourceWithK8sAndKubeArchive } from '../kubearchive/resource-util
 import { PipelineRunModel, TaskRunModel } from '../models';
 import { PipelineRunKind } from '../types';
 import { K8sModelCommon, K8sResourceCommon } from '../types/k8s';
+import { getPipelineRunMetadata } from './pipelinerun-metadata';
 import { getPipelineRuns, getTaskRuns, createTektonResultQueryOptions, EQ } from './tekton-results';
 
 export const stripQueryStringParams = (url: string): string | undefined => {
@@ -24,8 +25,7 @@ export const getSourceUrl = (pipelineRun: PipelineRunKind): string | undefined =
     return undefined;
   }
 
-  const repoFromBuildServiceAnnotation =
-    pipelineRun.metadata?.annotations?.[PipelineRunLabel.BUILD_SERVICE_REPO_ANNOTATION];
+  const repoFromBuildServiceAnnotation = getPipelineRunMetadata(pipelineRun, 'repo');
   const repoFromPACAnnotation =
     pipelineRun.metadata?.annotations?.[PipelineRunLabel.COMMIT_FULL_REPO_URL_ANNOTATION];
 

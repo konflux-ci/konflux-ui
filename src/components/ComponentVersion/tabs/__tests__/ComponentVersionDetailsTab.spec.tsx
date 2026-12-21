@@ -100,8 +100,14 @@ describe('ComponentVersionDetailsTab', () => {
       kind: 'NudgeConfig',
       spec: {
         nudges: [
-          { from: 'frontend', to: 'backend' },
-          { from: 'upstream', to: 'frontend' },
+          {
+            from: { component: 'frontend', version: 'stable' },
+            to: { component: 'backend', version: 'stable' },
+          },
+          {
+            from: { component: 'upstream', version: 'stable' },
+            to: { component: 'frontend', version: 'stable' },
+          },
         ],
       },
     } as NudgeConfigKind;
@@ -110,9 +116,9 @@ describe('ComponentVersionDetailsTab', () => {
 
     expect(screen.getByText('Nudging relationships')).toBeInTheDocument();
     expect(screen.getByTestId('nudges-section')).toBeInTheDocument();
-    expect(screen.getByText('backend')).toBeInTheDocument();
+    expect(screen.getByText('backend( stable)')).toBeInTheDocument();
     expect(screen.getByTestId('nudged-by-section')).toBeInTheDocument();
-    expect(screen.getByText('upstream')).toBeInTheDocument();
+    expect(screen.getByText('upstream( stable)')).toBeInTheDocument();
   });
 
   it('clears previous build data when navigating to a version without successful builds', () => {

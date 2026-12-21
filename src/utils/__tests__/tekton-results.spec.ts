@@ -18,6 +18,7 @@ import {
   getTaskRunLog,
   nameFilter,
   commitSearchFilter,
+  commitShaFilter,
   selectorToFilter,
 } from '../tekton-results';
 import { createK8sUtilMock } from '../test-utils';
@@ -310,6 +311,17 @@ describe('tekton-results', () => {
         expect(result).toContain(
           'data.metadata.annotations["build.appstudio.redhat.com/commit_sha"].contains("abc123")',
         );
+        expect(result).toContain(
+          'data.metadata.annotations["build.konflux-ci.dev/commit_sha"].contains("abc123")',
+        );
+      });
+
+      it('should match the legacy commit_sha only when the konflux annotation is absent', () => {
+        const result = commitSearchFilter('abc123');
+        expect(result).toContain(
+          '(!("build.konflux-ci.dev/commit_sha" in data.metadata.annotations) && ' +
+            'data.metadata.annotations["build.appstudio.redhat.com/commit_sha"].contains("abc123"))',
+        );
       });
 
       it('should search across commit title annotation', () => {
@@ -363,6 +375,30 @@ describe('tekton-results', () => {
       it('should produce OR filter across all fields', () => {
         const result = commitSearchFilter('test');
         expect(result).toMatch(/\|\|/);
+      });
+    });
+
+    describe('commitShaFilter', () => {
+      it('should match the konflux commit_sha annotation', () => {
+        const result = commitShaFilter('abc123');
+        expect(result).toContain(
+          'data.metadata.annotations["build.konflux-ci.dev/commit_sha"] == "abc123"',
+        );
+      });
+
+      it('should keep the legacy commit_sha annotation branch', () => {
+        const result = commitShaFilter('abc123');
+        expect(result).toContain(
+          'data.metadata.annotations["build.appstudio.redhat.com/commit_sha"] == "abc123"',
+        );
+      });
+
+      it('should match the legacy commit_sha only when the konflux annotation is absent', () => {
+        const result = commitShaFilter('abc123');
+        expect(result).toContain(
+          '(!("build.konflux-ci.dev/commit_sha" in data.metadata.annotations) && ' +
+            'data.metadata.annotations["build.appstudio.redhat.com/commit_sha"] == "abc123")',
+        );
       });
     });
 

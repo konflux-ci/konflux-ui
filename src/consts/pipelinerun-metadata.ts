@@ -22,4 +22,16 @@ export const pipelineRunMetadataSchema = {
     legacy: { key: PipelineRunLabel.TEST_SERVICE_SCENARIO, location: 'label' },
     konflux: { key: PipelineRunLabel.TEST_SERVICE_SCENARIO, location: 'label' },
   },
+  commitSha: {
+    legacy: { key: PipelineRunLabel.COMMIT_ANNOTATION, location: 'annotation' },
+    konflux: { key: 'build.konflux-ci.dev/commit_sha', location: 'annotation' },
+  },
+  targetBranch: {
+    legacy: { key: PipelineRunLabel.COMMIT_BRANCH_ANNOTATION, location: 'annotation' },
+    konflux: { key: 'build.konflux-ci.dev/target_branch', location: 'annotation' },
+  },
+  repo: {
+    legacy: { key: PipelineRunLabel.BUILD_SERVICE_REPO_ANNOTATION, location: 'annotation' },
+    konflux: { key: 'build.konflux-ci.dev/repo', location: 'annotation' },
+  },
 } as const satisfies Record<string, Partial<Record<MetadataStyle, MetadataBinding>>>;

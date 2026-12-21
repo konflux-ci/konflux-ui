@@ -69,6 +69,10 @@
     padding: var(--pf-t--global--spacer--sm);
   }
 
+  &__container > .pf-v6-c-banner {
+    text-wrap: wrap;
+  }
+
   &__content {
     min-height: 0;
     flex: 1;

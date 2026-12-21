@@ -109,7 +109,7 @@ const useRerunBase = (pipelineRun: PipelineRunKind): RerunBase => {
 
   const snapShotLabel = pipelineRun?.metadata?.labels?.[PipelineRunLabel.SNAPSHOT];
   const [snapshot, , snapshotError] = useSnapshot(namespace, snapShotLabel);
-  const scenario = pipelineRun?.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
+  const scenario = getPipelineRunMetadata(pipelineRun, 'scenario');
 
   const eventType = pipelineRun?.metadata?.labels?.[
     PipelineRunLabel.COMMIT_EVENT_TYPE_LABEL
@@ -184,9 +184,9 @@ const useLegacyRerunAction = (
   const [canPatchComponent] = useAccessReviewForModel(ComponentModel, 'patch');
   const [component, componentLoaded, componentError] = useComponent(
     base.namespace,
-    pipelineRun?.metadata?.labels?.[PipelineRunLabel.COMPONENT],
+    getPipelineRunMetadata(pipelineRun, 'component', 'legacy'),
   );
-  const runType = pipelineRun?.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE];
+  const runType = getPipelineRunMetadata(pipelineRun, 'pipelineType', 'legacy');
 
   switch (runType) {
     case PipelineRunType.BUILD: {
@@ -385,7 +385,7 @@ export const useRerunActionLazy = (pipelineRun: PipelineRunKind): LazyActionHook
   const labels = pipelineRun?.metadata?.labels ?? {};
   const style = inferPipelineRunMetadataStyle(pipelineRun);
   const runType = getPipelineRunMetadata(pipelineRun, 'pipelineType');
-  const scenario = labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
+  const scenario = getPipelineRunMetadata(pipelineRun, 'scenario');
   const componentName = getPipelineRunMetadata(pipelineRun, 'component', style);
   const version = getPipelineRunMetadata(pipelineRun, 'componentVersion', style);
   const snapshotName = labels?.[PipelineRunLabel.SNAPSHOT];

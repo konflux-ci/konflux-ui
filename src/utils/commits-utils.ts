@@ -24,7 +24,7 @@ export const statuses = [
 export const getCommitSha = (pipelineRun: PipelineRunKind) =>
   pipelineRun?.metadata.labels?.[PipelineRunLabel.COMMIT_LABEL] ||
   pipelineRun?.metadata.labels?.[PipelineRunLabel.TEST_SERVICE_COMMIT] ||
-  pipelineRun?.metadata.annotations?.[PipelineRunLabel.COMMIT_ANNOTATION] ||
+  getPipelineRunMetadata(pipelineRun, 'commitSha') ||
   pipelineRun?.metadata?.annotations?.[PipelineRunLabel.TEST_SERVICE_COMMIT];
 
 export const createCommitObjectFromPLR = (plr: PipelineRunKind, style?: MetadataStyle): Commit => {
@@ -32,16 +32,14 @@ export const createCommitObjectFromPLR = (plr: PipelineRunKind, style?: Metadata
     return null;
   }
   const commitSHA = getCommitSha(plr);
-  const commitBranch = plr.metadata.annotations?.[PipelineRunLabel.COMMIT_BRANCH_ANNOTATION] ?? '';
+  const commitBranch = getPipelineRunMetadata(plr, 'targetBranch') ?? '';
   const commitUser =
     plr.metadata.annotations?.[PipelineRunLabel.COMMIT_USER_LABEL] ||
     plr.metadata.labels?.[PipelineRunLabel.TEST_COMMIT_USER_LABEL] ||
     plr.metadata.annotations?.[PipelineRunLabel.TEST_COMMIT_USER_LABEL];
   const creationTime = plr.metadata.creationTimestamp;
   const application = plr.metadata.labels?.[PipelineRunLabel.APPLICATION];
-  const component = style
-    ? (getPipelineRunMetadata(plr, 'component', style) ?? '')
-    : (plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '');
+  const component = getPipelineRunMetadata(plr, 'component', style ?? 'legacy') ?? '';
   const repoName =
     plr.metadata.labels?.[PipelineRunLabel.COMMIT_REPO_URL_LABEL] ||
     plr.metadata.labels?.[PipelineRunLabel.TEST_REPOSITORY_NAME] ||
@@ -104,9 +102,7 @@ const updateCommitObject = (
 ): Commit => {
   const newCommit = commit;
   const creationTime = plr.metadata.creationTimestamp;
-  const component = style
-    ? (getPipelineRunMetadata(plr, 'component', style) ?? '')
-    : (plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '');
+  const component = getPipelineRunMetadata(plr, 'component', style ?? 'legacy') ?? '';
 
   if (new Date(newCommit.creationTime).getTime() > new Date(creationTime).getTime()) {
     newCommit.creationTime = creationTime;

@@ -230,7 +230,29 @@ describe('Environment Configuration Tests', () => {
   });
 
   describe('Check Issues page', () => {
-    it('Navigate to Issues page from the sidebar', () => {
+    const clearIssueFilters = () => {
+      cy.get(issuesPagePO.issuesListToolbar).then(($toolbar) => {
+        const $clearButton = $toolbar.find(issuesPagePO.clearAllFiltersButton);
+        if ($clearButton.length) {
+          $clearButton.click();
+        }
+      });
+    };
+
+    const navigateToIssuesList = () => {
+      cy.get(issuesPagePO.issuesTab).should('exist').click();
+      Common.waitForLoad();
+      clearIssueFilters();
+    };
+
+    const waitForIssuesListState = (rowSelector: string) =>
+      cy.get(issuesPagePO.issuesList).should(($issuesList) => {
+        const hasRows = $issuesList.find(rowSelector).length > 0;
+        const hasEmptyState = $issuesList.find(issuesPagePO.issuesEmptyState).length > 0;
+        expect(hasRows || hasEmptyState, 'Issues rows or empty state to render').to.be.true;
+      });
+
+    it('Checks the Issues dashboard', () => {
       Common.navigateTo(NavItem.issues);
       Common.waitForLoad();
 
@@ -238,6 +260,48 @@ describe('Environment Configuration Tests', () => {
         cy.get(issuesPagePO.page).contains(issuesPagePO.pageDescription).should('exist');
         cy.get(issuesPagePO.overviewTab).should('exist');
         cy.get(issuesPagePO.issuesTab).should('exist');
+
+        // Verify that all Overview tab cards render.
+        cy.get(issuesPagePO.ecpPolicyWarningsCard).should('exist');
+        cy.contains(issuesPagePO.latestIssuesCardTitle).should('exist');
+        cy.contains(issuesPagePO.issuesBySeverityCardTitle).should('exist');
+        cy.contains(issuesPagePO.issuesByStatusCardTitle).should('exist');
+        cy.get(issuesPagePO.conformaPolicyResultsCard).should('exist');
+
+        // Verify that the Issues list renders and can be filtered by a name that has no match.
+        navigateToIssuesList();
+
+        cy.get(issuesPagePO.issueNameFilter).should('be.visible');
+        waitForIssuesListState(issuesPagePO.issueRow).then(($issuesList) => {
+          const $issueRows = $issuesList.find(issuesPagePO.issueRow);
+          if (!$issueRows.length) {
+            cy.get(issuesPagePO.page).contains(issuesPagePO.noIssuesFoundTitle).should('exist');
+            return;
+          }
+
+          cy.get(issuesPagePO.issueNameFilter).clear().type('e2e-no-matching-issue-name');
+          cy.get(issuesPagePO.filteredIssuesEmptyState).should('be.visible');
+          cy.get(issuesPagePO.issueNameFilter).clear();
+          cy.get(issuesPagePO.issueRow).should('have.length.greaterThan', 0);
+        });
+
+        // Verify that the Resolve action is disabled for a resolved issue, when one is available.
+        cy.get(issuesPagePO.statusFilterMenu).should('be.visible').click();
+        cy.contains('[role="menuitem"]', 'RESOLVED').should('be.visible').click();
+        cy.location('search').should('include', 'status=').and('include', 'RESOLVED');
+
+        waitForIssuesListState(issuesPagePO.resolvedIssueRow).then(($issuesList) => {
+          const $issueRows = $issuesList.find(issuesPagePO.resolvedIssueRow);
+          if (!$issueRows.length) {
+            return;
+          }
+
+          cy.wrap($issueRows.first())
+            .find(issuesPagePO.rowKebabButton)
+            .click({ force: true })
+            .should('have.attr', 'aria-expanded', 'true');
+          cy.get(issuesPagePO.resolveAction).should('have.attr', 'aria-disabled', 'true');
+        });
       } else {
         cy.get(issuesPagePO.serviceUnavailableState).should('exist');
         cy.contains(issuesPagePO.serviceUnavailableTitle).should('exist');

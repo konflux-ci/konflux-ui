@@ -3,7 +3,9 @@ import { PipelineRunLabel, PipelineRunType } from '../consts/pipelinerun';
 import { PipelineRunKind } from '../types';
 import {
   buildPipelineRunListQueryPlan,
+  getPipelineRunMetadata,
   MetadataStyle,
+  pipelineRunMetadataSchema,
   PipelineRunQuery,
 } from '../utils/pipelinerun-metadata';
 import { useComponents } from './useComponents';
@@ -49,7 +51,7 @@ export const useLatestIntegrationTestPipelines = (
         matchLabels: { [PipelineRunLabel.APPLICATION]: applicationName },
         matchExpressions: [
           {
-            key: PipelineRunLabel.TEST_SERVICE_SCENARIO,
+            key: pipelineRunMetadataSchema.scenario.legacy.key,
             operator: 'In',
             values: neededNames,
           },
@@ -66,11 +68,9 @@ export const useLatestIntegrationTestPipelines = (
       return;
     }
 
-    const testRuns = neededNames.reduce((acc, integrationTestName) => {
+    const testRuns = neededNames.reduce<PipelineRunKind[]>((acc, integrationTestName) => {
       const testRun = pipelineRuns.find(
-        (pipeline) =>
-          pipeline.metadata?.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO] ===
-          integrationTestName,
+        (pipeline) => getPipelineRunMetadata(pipeline, 'scenario') === integrationTestName,
       );
       if (testRun) {
         acc.push(testRun);
@@ -78,9 +78,7 @@ export const useLatestIntegrationTestPipelines = (
       return acc;
     }, []);
 
-    const newNames = testRuns.map(
-      (testRun) => testRun.metadata.labels[PipelineRunLabel.TEST_SERVICE_SCENARIO],
-    );
+    const newNames = testRuns.map((testRun) => getPipelineRunMetadata(testRun, 'scenario'));
 
     if (!newNames.length) {
       if (neededNames.length) {

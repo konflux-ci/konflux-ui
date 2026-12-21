@@ -23,7 +23,7 @@ export const pipelineRunMatchesCommitSearch = (
   return (
     fieldContainsTerm(labels[PipelineRunLabel.COMMIT_LABEL]) ||
     fieldContainsTerm(labels[PipelineRunLabel.TEST_SERVICE_COMMIT]) ||
-    fieldContainsTerm(annotations[PipelineRunLabel.COMMIT_ANNOTATION]) ||
+    fieldContainsTerm(getPipelineRunMetadata(plr, 'commitSha')) ||
     fieldContainsTerm(annotations[PipelineRunLabel.COMMIT_SHA_TITLE_ANNOTATION]) ||
     fieldContainsTerm(getPipelineRunMetadata(plr, 'component')) ||
     (typeof labels[PipelineRunLabel.PULL_REQUEST_NUMBER_LABEL] === 'string' &&
