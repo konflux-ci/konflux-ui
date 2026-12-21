@@ -256,7 +256,7 @@ export const PipelineRunsPage: React.FC = () => {
   return (
     <PageLayout
       title={pageTitle}
-      description="Monitor pipeline runs across applications and components. Test"
+      description="Monitor pipeline runs across applications and components."
       customActions={
         <FilterToolbar configs={TopFilter}>
           <SavedViewActions
