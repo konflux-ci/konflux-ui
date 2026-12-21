@@ -12,7 +12,7 @@ import {
   NON_HIDABLE_PIPELINE_RUN_COLUMNS,
   PipelineRunColumnKeys,
 } from '../../../../consts/pipeline';
-import { PipelineRunLabel, PipelineRunType } from '../../../../consts/pipelinerun';
+import { PipelineRunType } from '../../../../consts/pipelinerun';
 import { usePLRVulnerabilities } from '../../../../hooks/useScanResults';
 import { RouterParams } from '../../../../routes/utils';
 import { Table } from '../../../../shared';
@@ -21,6 +21,7 @@ import ColumnManagement from '../../../../shared/components/table/ColumnManageme
 import { useLocalStorage } from '../../../../shared/hooks/useLocalStorage';
 import { useNamespace } from '../../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../../types';
+import { getPipelineRunMetadata } from '../../../../utils/pipelinerun-metadata';
 import { pipelineRunTypes } from '../../../../utils/pipelinerun-utils';
 import { PLRStatus } from '../../../../utils/plr-status-config';
 import PipelineRunsFilterToolbar from '../../../Filter/toolbars/PipelineRunsFilterToolbar';
@@ -112,7 +113,7 @@ const CommitsPipelineRunTab: React.FC = () => {
     () =>
       createFilterObj(
         pipelineRuns,
-        (plr) => plr?.metadata.labels[PipelineRunLabel.PIPELINE_TYPE],
+        (plr) => getPipelineRunMetadata(plr, 'pipelineType', 'legacy'),
         pipelineRunTypes,
       ),
     [pipelineRuns],

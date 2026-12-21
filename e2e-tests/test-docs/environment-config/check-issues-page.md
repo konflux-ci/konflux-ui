@@ -24,11 +24,17 @@ cluster where the Issues backend isn't supported.
 
 ## Test Cases
 
-### ✅ `Navigate to Issues page from the sidebar`
+### ✅ `Checks the Issues dashboard`
 
 - **Status:** Active
-- **Purpose:** Verify the Issues page is reachable and renders the environment-appropriate
-  state — populated content on a remote cluster, or a clear "unavailable" message locally.
+- **Purpose:** Verify the populated stage Issues dashboard, list filtering, and resolved-issue action behavior — populated content on a remote cluster, or a clear "unavailable" message locally.
 - **Key assertions:**
-  - Remote cluster: page description + both tabs are present.
+  - Remote cluster:
+    - ECP Policy Warnings, Latest issues, Issues by severity, Issues by status, and
+      Conforma policy results cards render.
+    - The issue name filter is visible.
+    - With issues present, a nonexistent name produces the filtered empty state;
+      with no issues, the no-data state renders.
+    - With a resolved issue available, filtering by `RESOLVED` shows that row's
+      Resolve action with `aria-disabled="true"`.
   - Local cluster: service-unavailable state + title are present instead.

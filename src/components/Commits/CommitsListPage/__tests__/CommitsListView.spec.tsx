@@ -1,7 +1,7 @@
 import { Table, Thead, Tr, Th, Tbody } from '@patternfly/react-table';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { FilterContextProvider } from '~/components/Filter/generic/FilterContext';
-import { PipelineRunLabel, PipelineRunType, runStatus } from '~/consts/pipelinerun';
+import { PipelineRunType, runStatus } from '~/consts/pipelinerun';
 import {
   mockUseSearchParamBatch,
   resetMockSearchParams,
@@ -13,6 +13,7 @@ import { PipelineRunKind } from '../../../../types';
 import { mockUseNamespaceHook } from '../../../../unit-test-utils/mock-namespace';
 import { getCommitsFromPLRs } from '../../../../utils/commits-utils';
 import { pipelineRunMatchesCommitSearch } from '../../../../utils/pipeline-run-commit-search';
+import { getPipelineRunMetadata } from '../../../../utils/pipelinerun-metadata';
 import { createUseApplicationMock, renderWithQueryClient } from '../../../../utils/test-utils';
 import { pipelineWithCommits } from '../../__data__/pipeline-with-commits';
 import { MockComponents } from '../../CommitDetails/visualization/__data__/MockCommitWorkflowData';
@@ -98,14 +99,12 @@ const CommitsList = () => (
 
 const defaultPipelineRunsForView = pipelineWithCommits
   .slice(0, 4)
-  .filter(
-    (plr) => plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD,
-  );
+  .filter((plr) => getPipelineRunMetadata(plr, 'pipelineType', 'legacy') === PipelineRunType.BUILD);
 
 // Represents the full set the backend can return when a search term is provided,
 // including historical pipeline runs not in the initial page (pipelineWithCommits[4+]).
 const allBuildPipelineRunsForSearch = pipelineWithCommits.filter(
-  (plr) => plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD,
+  (plr) => getPipelineRunMetadata(plr, 'pipelineType', 'legacy') === PipelineRunType.BUILD,
 );
 
 describe('CommitsListView', () => {
@@ -278,7 +277,7 @@ describe('CommitsListView', () => {
         const raw = options?.commitSearchTerm;
         const term = typeof raw === 'string' ? raw.trim() : '';
         const buildPlrs = [pipelineWithCommits[0], failedPlr].filter(
-          (plr) => plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD,
+          (plr) => getPipelineRunMetadata(plr, 'pipelineType', 'legacy') === PipelineRunType.BUILD,
         );
         const plrs = term
           ? buildPlrs.filter((plr) => pipelineRunMatchesCommitSearch(plr, term))
