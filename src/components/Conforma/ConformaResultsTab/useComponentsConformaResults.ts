@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { PipelineRunLabel } from '~/consts/pipelinerun';
 import { useIsOnFeatureFlag } from '~/feature-flags/hooks';
 import { useTaskRunsV2 } from '~/hooks/useTaskRunsV2';
 import { logger } from '~/monitoring/logger';
@@ -8,6 +7,7 @@ import type { TaskRunKind } from '~/types';
 import type { ComponentKind } from '~/types/component';
 import type { ComponentConformaResult, ConformaRefreshState } from '~/types/conforma';
 import { TektonResourceLabel } from '~/types/coreTekton';
+import { getTaskRunMetadata } from '~/utils/taskrun-metadata';
 import {
   fetchLatestSecurityTaskRunForComponent,
   filterInvalidImageConformaRows,
@@ -120,7 +120,7 @@ export const useComponentsConformaResults = (
   const latestPerComponent = React.useMemo((): Map<string, TaskRunKind> => {
     const newestByComp = new Map<string, TaskRunKind>();
     for (const tr of securityTaskRuns ?? []) {
-      const comp = tr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+      const comp = getTaskRunMetadata(tr, 'component', 'legacy');
       const trName = tr.metadata?.name;
       if (!comp || !trName) continue;
       newestByComp.set(comp, pickNewest(newestByComp.get(comp), tr));
@@ -200,7 +200,7 @@ export const useComponentsConformaResults = (
     if (fillInTaskRuns.length === 0) return latestPerComponent;
     const merged = new Map(latestPerComponent);
     for (const tr of fillInTaskRuns) {
-      const comp = tr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+      const comp = getTaskRunMetadata(tr, 'component', 'legacy');
       if (!comp) continue;
       merged.set(comp, pickNewest(merged.get(comp), tr));
     }
@@ -212,7 +212,11 @@ export const useComponentsConformaResults = (
     [mergedLatestPerComponent],
   );
 
-  const { logData, allSettled: logsSettled, aggregatedLogError } = useQueries({
+  const {
+    logData,
+    allSettled: logsSettled,
+    aggregatedLogError,
+  } = useQueries({
     queries: latestTaskRuns.map((tr) => ({
       queryKey: ['conforma-log', namespace, tr.metadata?.uid, isKubearchiveLogsEnabled] as const,
       queryFn: () => resolveConformaResultFromTaskRun(namespace, tr, isKubearchiveLogsEnabled),
@@ -238,7 +242,7 @@ export const useComponentsConformaResults = (
   const conformaByComponent = React.useMemo((): Map<string, ComponentConformaData> => {
     const map = new Map<string, ComponentConformaData>();
     latestTaskRuns.forEach((tr, idx) => {
-      const comp = tr.metadata?.labels?.[PipelineRunLabel.COMPONENT];
+      const comp = getTaskRunMetadata(tr, 'component', 'legacy');
       if (!comp) return;
       const data = logData[idx];
       if (!data) return;
