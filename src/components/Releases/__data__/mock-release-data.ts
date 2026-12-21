@@ -4,6 +4,8 @@ export const mockReleases = [
     kind: 'Release',
     metadata: {
       name: 'test-release',
+      namespace: 'test-ns',
+      uid: 'test-release-uid',
       creationTimestamp: '2023-02-01T10:30:00Z',
       labels: {
         'appstudio.openshift.io/application': 'test-app',
@@ -29,6 +31,8 @@ export const mockReleases = [
     kind: 'Release',
     metadata: {
       name: 'test-release-2',
+      namespace: 'test-ns',
+      uid: 'test-release-2-uid',
       creationTimestamp: '2023-03-01T10:30:00Z',
     },
     spec: {
@@ -50,6 +54,8 @@ export const mockReleases = [
     kind: 'Release',
     metadata: {
       name: 'test-release-3',
+      namespace: 'test-ns',
+      uid: 'test-release-3-uid',
       creationTimestamp: '2023-01-01T10:30:00Z',
     },
     spec: {
