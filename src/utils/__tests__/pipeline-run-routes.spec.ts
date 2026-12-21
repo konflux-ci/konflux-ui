@@ -99,6 +99,15 @@ describe('pipeline run navigation', () => {
     ]);
   });
 
+  it('uses the konflux component label for breadcrumbs', () => {
+    expect(getPipelineRunBreadcrumbs(run({ 'build.konflux-ci.dev/component': 'api' }))).toEqual([
+      { name: 'Components', path: '/ns/team/components' },
+      { name: 'api', path: '/ns/team/components/api' },
+      { name: 'Pipeline runs', path: '/ns/team/components/api/activity/pipelineruns' },
+      { name: 'build-1', path: '/ns/team/pipelineruns/build-1' },
+    ]);
+  });
+
   it.each([
     undefined,
     {},

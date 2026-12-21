@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { usePipelineRunsForCommitV2 } from '~/hooks/usePipelineRunsForCommitV2';
 import { useNamespace } from '~/shared/providers/Namespace';
-import { PipelineRunLabel, PipelineRunType, runStatus } from '../../../../consts/pipelinerun';
+import { PipelineRunType, runStatus } from '../../../../consts/pipelinerun';
 import { useComponents } from '../../../../hooks/useComponents';
 import { useIntegrationTestScenarios } from '../../../../hooks/useIntegrationTestScenarios';
 import { Commit, ComponentKind, PipelineRunKind } from '../../../../types';
 import { pipelineRunStatus } from '../../../../utils/pipeline-utils';
+import { getPipelineRunMetadata } from '../../../../utils/pipelinerun-metadata';
 import { DEFAULT_NODE_HEIGHT } from '../../../topology/const';
 import { getLabelWidth } from '../../../topology/utils';
 import {
@@ -107,7 +108,9 @@ export const useCommitWorkflowData = (
 
   const commitComponents = React.useMemo(
     () =>
-      buildPipelines.map((bp) => bp.metadata.labels[PipelineRunLabel.COMPONENT]).filter((n) => n),
+      buildPipelines
+        .map((bp) => getPipelineRunMetadata(bp, 'component', 'legacy'))
+        .filter((n) => n),
     [buildPipelines],
   );
 
@@ -142,7 +145,7 @@ export const useCommitWorkflowData = (
 
       const latestBuildPipeline: PipelineRunKind = getLatestResource(
         buildPipelines.filter(
-          (bp: PipelineRunKind) => bp.metadata?.labels[PipelineRunLabel.COMPONENT] === compName,
+          (bp: PipelineRunKind) => getPipelineRunMetadata(bp, 'component', 'legacy') === compName,
         ),
       );
 
@@ -166,7 +169,7 @@ export const useCommitWorkflowData = (
       nodes.push(buildNode);
 
       const integrationTestPipelines = testPipelines.filter(
-        (tp) => tp.metadata?.labels[PipelineRunLabel.COMPONENT] === compName,
+        (tp) => getPipelineRunMetadata(tp, 'component', 'legacy') === compName,
       );
 
       const appTestNodes: CommitWorkflowNodeModel[] = integrationTests.length
@@ -174,9 +177,7 @@ export const useCommitWorkflowData = (
             const testName = test.metadata.name;
             const matchedTest = getLatestResource(
               integrationTestPipelines.filter(
-                (tp) =>
-                  tp.metadata.labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO] ===
-                  test.metadata.name,
+                (tp) => getPipelineRunMetadata(tp, 'scenario') === test.metadata.name,
               ),
             );
 

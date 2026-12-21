@@ -52,6 +52,11 @@ const IntegrationTestSidePanel: React.FC<
   const integrationTestPipeline = workflowData.resource as PipelineRunKind;
   const integrationTestScenario =
     getPipelineRunMetadata(integrationTestPipeline, 'scenario') ?? workflowNode.getLabel();
+  const legacyComponentName = getPipelineRunMetadata(
+    integrationTestPipeline,
+    'component',
+    'legacy',
+  );
   const [taskRuns, taskRunsLoaded, taskRunsError] = useTaskRunsForPipelineRuns(
     namespace,
     integrationTestPipeline?.metadata.name,
@@ -153,21 +158,20 @@ const IntegrationTestSidePanel: React.FC<
                 >
                   {workflowData.componentName}
                 </Link>
-              ) : integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
+              ) : legacyComponentName ? (
                 integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.APPLICATION] ? (
                   <Link
                     to={COMPONENT_DETAILS_PATH.createPath({
                       applicationName:
                         integrationTestPipeline.metadata.labels[PipelineRunLabel.APPLICATION],
-                      componentName:
-                        integrationTestPipeline.metadata.labels[PipelineRunLabel.COMPONENT],
+                      componentName: legacyComponentName,
                       workspaceName: namespace,
                     })}
                   >
-                    {integrationTestPipeline.metadata.labels[PipelineRunLabel.COMPONENT]}
+                    {legacyComponentName}
                   </Link>
                 ) : (
-                  integrationTestPipeline?.metadata.labels[PipelineRunLabel.COMPONENT]
+                  legacyComponentName
                 )
               ) : (
                 '-'
@@ -181,9 +185,7 @@ const IntegrationTestSidePanel: React.FC<
             />
           ) : (
             <CommitIntegrationTestsList
-              componentName={
-                integrationTestPipeline?.metadata?.labels?.[PipelineRunLabel.COMPONENT]
-              }
+              componentName={legacyComponentName}
               integrationTestScenario={integrationTestScenario}
             />
           )}

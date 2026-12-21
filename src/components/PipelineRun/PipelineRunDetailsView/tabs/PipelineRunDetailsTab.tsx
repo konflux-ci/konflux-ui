@@ -41,6 +41,7 @@ import { getPLRLogSnippet } from '~/shared/components/pipeline-run-logs/logs/pip
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { getCommitSha, getCommitShortName } from '~/utils/commits-utils';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { getSourceUrl } from '~/utils/pipelinerun-utils';
 import { PLRStatus } from '~/utils/plr-status-config';
 import RelatedPipelineRuns from '../RelatedPipelineRuns';
@@ -74,7 +75,7 @@ const PipelineRunDetailsTab: React.FC = () => {
     results: patchedResultsForProxy,
     params: patchedSpecParamsForProxy,
     imageUrl: displayImageUrl,
-  } = usePipelineRunImageData(pipelineRun, namespace);
+  } = usePipelineRunImageData(pipelineRun, namespace, 'legacy');
 
   if (!(loaded && taskRunsLoaded)) {
     return (
@@ -95,7 +96,8 @@ const PipelineRunDetailsTab: React.FC = () => {
 
   const sourceUrl = getSourceUrl(pipelineRun);
   const pipelineStatus = !error ? PLRStatus.registry.deriveStatus(pipelineRun) : null;
-  const integrationTestName = pipelineRun.metadata.labels[PipelineRunLabel.TEST_SERVICE_SCENARIO];
+  const integrationTestName = getPipelineRunMetadata(pipelineRun, 'scenario', 'legacy');
+  const componentName = getPipelineRunMetadata(pipelineRun, 'component', 'legacy');
   const snapshot =
     pipelineRun.metadata?.annotations?.[PipelineRunLabel.SNAPSHOT] ||
     pipelineRun.metadata?.labels?.[PipelineRunLabel.SNAPSHOT];
@@ -316,20 +318,20 @@ const PipelineRunDetailsTab: React.FC = () => {
                 <DescriptionListGroup>
                   <DescriptionListTerm>Component</DescriptionListTerm>
                   <DescriptionListDescription>
-                    {pipelineRun.metadata?.labels?.[PipelineRunLabel.COMPONENT] ? (
+                    {componentName ? (
                       pipelineRun.metadata?.labels?.[PipelineRunLabel.APPLICATION] ? (
                         <Link
                           to={COMPONENT_DETAILS_PATH.createPath({
                             workspaceName: plrNamespace,
                             applicationName:
                               pipelineRun.metadata.labels[PipelineRunLabel.APPLICATION],
-                            componentName: pipelineRun.metadata.labels[PipelineRunLabel.COMPONENT],
+                            componentName,
                           })}
                         >
-                          {pipelineRun.metadata.labels[PipelineRunLabel.COMPONENT]}
+                          {componentName}
                         </Link>
                       ) : (
-                        pipelineRun.metadata.labels[PipelineRunLabel.COMPONENT]
+                        componentName
                       )
                     ) : (
                       '-'

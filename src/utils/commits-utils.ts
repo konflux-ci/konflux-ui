@@ -39,9 +39,7 @@ export const createCommitObjectFromPLR = (plr: PipelineRunKind, style?: Metadata
     plr.metadata.annotations?.[PipelineRunLabel.TEST_COMMIT_USER_LABEL];
   const creationTime = plr.metadata.creationTimestamp;
   const application = plr.metadata.labels?.[PipelineRunLabel.APPLICATION];
-  const component = style
-    ? (getPipelineRunMetadata(plr, 'component', style) ?? '')
-    : (plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '');
+  const component = getPipelineRunMetadata(plr, 'component', style ?? 'legacy') ?? '';
   const repoName =
     plr.metadata.labels?.[PipelineRunLabel.COMMIT_REPO_URL_LABEL] ||
     plr.metadata.labels?.[PipelineRunLabel.TEST_REPOSITORY_NAME] ||
@@ -104,9 +102,7 @@ const updateCommitObject = (
 ): Commit => {
   const newCommit = commit;
   const creationTime = plr.metadata.creationTimestamp;
-  const component = style
-    ? (getPipelineRunMetadata(plr, 'component', style) ?? '')
-    : (plr.metadata.labels?.[PipelineRunLabel.COMPONENT] ?? '');
+  const component = getPipelineRunMetadata(plr, 'component', style ?? 'legacy') ?? '';
 
   if (new Date(newCommit.creationTime).getTime() > new Date(creationTime).getTime()) {
     newCommit.creationTime = creationTime;

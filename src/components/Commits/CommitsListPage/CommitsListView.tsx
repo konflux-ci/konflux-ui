@@ -24,6 +24,7 @@ import FilteredEmptyState from '../../../shared/components/empty-state/FilteredE
 import { useNamespace } from '../../../shared/providers/Namespace';
 import { Commit, PipelineRunKind } from '../../../types';
 import { getCommitsFromPLRs, getCommitSha, statuses } from '../../../utils/commits-utils';
+import { getPipelineRunMetadata } from '../../../utils/pipelinerun-metadata';
 import { getCommitStatusFromPipelineRuns } from '../commit-status';
 import { CommitsEmptyState } from '../CommitsEmptyState';
 import {
@@ -69,8 +70,7 @@ const getSortCommitFunction = (
 };
 
 /**
- * @deprecated
- * Replaced by CommitsListViewV2 with new component model
+ * Application/commit list view for the legacy component model.
  */
 const CommitsListView: React.FC<React.PropsWithChildren<CommitsListViewProps>> = ({
   applicationName,
@@ -127,7 +127,7 @@ const CommitsListView: React.FC<React.PropsWithChildren<CommitsListViewProps>> =
   const buildPipelineRuns = React.useMemo(() => {
     return (
       pipelineRuns?.filter(
-        (plr) => plr.metadata?.labels?.[PipelineRunLabel.PIPELINE_TYPE] === PipelineRunType.BUILD,
+        (plr) => getPipelineRunMetadata(plr, 'pipelineType', 'legacy') === PipelineRunType.BUILD,
       ) || []
     );
   }, [pipelineRuns]);
@@ -142,7 +142,7 @@ const CommitsListView: React.FC<React.PropsWithChildren<CommitsListViewProps>> =
   const allPipelineRunsFilteredByComponents = React.useMemo(
     () =>
       pipelineRuns?.filter((plr) =>
-        componentNames.includes(plr.metadata?.labels?.[PipelineRunLabel.COMPONENT]),
+        componentNames.includes(getPipelineRunMetadata(plr, 'component', 'legacy')),
       ),
     [componentNames, pipelineRuns],
   );

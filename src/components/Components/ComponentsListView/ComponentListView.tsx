@@ -19,11 +19,11 @@ import { createFilterObj } from '~/components/Filter/utils/filter-utils';
 import ListLayout from '~/shared/components/list-layout/ListLayout';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { pipelineRunStatus } from '~/utils/pipeline-utils';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { PLRStatus } from '~/utils/plr-status-config';
 import { textMatch } from '~/utils/text-filter-utils';
 import emptyStateImgUrl from '../../../assets/Components.svg';
 import pipelineImg from '../../../assets/Pipeline.svg';
-import { PipelineRunLabel } from '../../../consts/pipelinerun';
 import { useComponents } from '../../../hooks/useComponents';
 import { useLatestPushBuildPipelines } from '../../../hooks/useLatestPushBuildPipelines';
 import { PACState } from '../../../hooks/usePACState';
@@ -92,7 +92,7 @@ const ComponentListView: React.FC<React.PropsWithChildren<ComponentListViewProps
     return components.map((c) => ({
       ...c,
       latestBuildPipelineRun: pipelineRuns?.find(
-        (plr) => plr.metadata?.labels?.[PipelineRunLabel.COMPONENT] === c.metadata.name,
+        (plr) => getPipelineRunMetadata(plr, 'component', 'legacy') === c.metadata.name,
       ),
     }));
   }, [components, componentsError, componentsLoaded, pipelineRuns]);

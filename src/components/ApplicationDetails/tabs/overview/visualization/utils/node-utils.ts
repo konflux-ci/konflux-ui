@@ -5,7 +5,7 @@ import {
   INTEGRATION_TEST_DETAILS_PATH,
   PIPELINERUN_LIST_PATH,
 } from '@routes/paths';
-import { PipelineRunLabel, runStatus } from '../../../../../../consts/pipelinerun';
+import { runStatus } from '../../../../../../consts/pipelinerun';
 import { ComponentKind, PipelineRunKind } from '../../../../../../types';
 import { GitOpsDeploymentHealthStatus } from '../../../../../../types/gitops-deployment';
 import { K8sResourceCommon } from '../../../../../../types/k8s';
@@ -19,6 +19,7 @@ import {
   STATIC_ENV_DESC,
   TESTS_DESC,
 } from '../../../../../../utils/pipeline-utils';
+import { getPipelineRunMetadata } from '../../../../../../utils/pipelinerun-metadata';
 import { DEFAULT_NODE_HEIGHT } from '../../../../../topology/const';
 import { NodeType } from '../const';
 import { WorkflowNodeModel, WorkflowNodeModelData, WorkflowNodeType } from '../types';
@@ -167,7 +168,7 @@ export const getRunStatusComponent = (
   pipelineRuns: PipelineRunKind[],
 ): runStatus => {
   const latestPipelineRun = pipelineRuns
-    .filter((pr) => pr.metadata.labels?.[PipelineRunLabel.COMPONENT] === component.metadata.name)
+    .filter((pr) => getPipelineRunMetadata(pr, 'component', 'legacy') === component.metadata.name)
     .sort(
       (a, b) =>
         new Date(b.metadata.creationTimestamp).getTime() -
@@ -278,7 +279,7 @@ export const getBuildNodeForComponent = (
   latestBuilds: PipelineRunKind[],
 ): WorkflowNodeModel<WorkflowNodeModelData> => {
   const latestBuild = latestBuilds.find(
-    (build) => component.metadata.name === build.metadata.labels?.[PipelineRunLabel.COMPONENT],
+    (build) => component.metadata.name === getPipelineRunMetadata(build, 'component', 'legacy'),
   );
   if (latestBuild) {
     return resourceToPipelineNode(

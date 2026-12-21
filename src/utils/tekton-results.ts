@@ -143,7 +143,7 @@ export const commitSearchFilter = (searchTerm: string): string => {
     CONTAINS(`data.metadata.labels["${pipelineRunMetadataSchema.component.konflux.key}"]`, term),
     // The konflux component label takes precedence; match the legacy label only without it.
     `(!("${pipelineRunMetadataSchema.component.konflux.key}" in data.metadata.labels) && ${CONTAINS(
-      `data.metadata.labels["${PipelineRunLabel.COMPONENT}"]`,
+      `data.metadata.labels["${pipelineRunMetadataSchema.component.legacy.key}"]`,
       term,
     )})`,
     CONTAINS(
