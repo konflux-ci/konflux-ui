@@ -52,7 +52,7 @@ const prSlackLink = (number) =>
   `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pull/${number}|#${number}>`;
 
 /** Leading indent for per-person lines (NBSP — Slack strips regular spaces). */
-const PERSON_LINE_INDENT = '\u00A0\u00A0\u00A0\u00A0';
+const LINE_INDENT = '\u00A0\u00A0\u00A0\u00A0';
 
 /**
  * Groups items by `author`, sorts PRs by number, people by count desc then name.
@@ -88,7 +88,7 @@ const formatPerPersonSection = (emoji, name, prs) => {
   for (const { author, prs: personPRs } of groupPRsByPerson(prs)) {
     const links = personPRs.map((p) => prSlackLink(p.number)).join(', ');
     const countSuffix = personPRs.length > 1 ? ` (${personPRs.length})` : '';
-    section += `${PERSON_LINE_INDENT}• *${author}*${countSuffix}: ${links}\n`;
+    section += `${LINE_INDENT}• *${author}*${countSuffix}: ${links}\n`;
   }
   return `${section}\n`;
 };
@@ -185,14 +185,16 @@ const runPrReport = async () => {
 
     let message = `:bar_chart: *Konflux-UI PR Report — ${today}*\n\n*Open ${prLabel(reportableOpenCount)}:* ${reportableOpenCount} (<${openPRsUrl}|View all>, <${selfPRsUrl}|View my PRs>)\n\n`;
 
+    message += `:github-1: *Needs Review:*\n`;
+
     if (openOneToTwoWeeks.length) {
       const openOneWeekUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:${openOneWeekCreatedStart}..${oneWeekAgo}`;
-      message += `:warning: *Open (> 1 week):* ${openOneToTwoWeeks.length} ${prLabel(openOneToTwoWeeks.length)} (<${openOneWeekUrl}|see all>)\n`;
+      message += `${LINE_INDENT}• *Open > 1 week:* ${openOneToTwoWeeks.length} ${prLabel(openOneToTwoWeeks.length)} (<${openOneWeekUrl}|see all>) :warning:\n`;
     }
 
     if (needsReview.length) {
       const needsReviewFilterUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+-review:approved+created:${needsReviewCreatedStart}..${twoWeeksAgo}`;
-      message += `:rotating_light: *Needs Review (> 2 weeks):* ${needsReview.length} ${prLabel(needsReview.length)} (<${needsReviewFilterUrl}|see all>)\n`;
+      message += `${LINE_INDENT}• *Open > 2 weeks:* ${needsReview.length} ${prLabel(needsReview.length)} (<${needsReviewFilterUrl}|see all>) :alert-siren:\n`;
     }
 
     if (stalePRs.length) {
