@@ -128,6 +128,26 @@ describe('PipelineRunDetailsTab', () => {
     mockUseImageRepository.mockReturnValue([mockPublicImageRepository, true, null]);
   });
 
+  it('looks up the image repository by the legacy component label, not the konflux one', () => {
+    const dualKeyedRun = {
+      ...mockPipelineRun,
+      metadata: {
+        ...mockPipelineRun.metadata,
+        labels: {
+          ...mockPipelineRun.metadata?.labels,
+          [PipelineRunLabel.COMPONENT]: 'legacy-component',
+          'build.konflux-ci.dev/component': 'konflux-component',
+        },
+      },
+    } as PipelineRunKind;
+    mockUsePipelineRunV2.mockReturnValue(mockPipelineRunStates.loaded(dualKeyedRun));
+    mockUseTaskRunsForPipelineRuns.mockReturnValue(mockTaskRunsStates.loaded([]));
+
+    renderWithQueryClientAndRouter(<PipelineRunDetailsTab />);
+
+    expect(mockUseImageRepository).toHaveBeenCalledWith('test-namespace', 'legacy-component', null);
+  });
+
   it('should render spinner when loading pipeline run', () => {
     mockUsePipelineRunV2.mockReturnValue(mockPipelineRunStates.loading());
     mockUseTaskRunsForPipelineRuns.mockReturnValue(mockTaskRunsStates.loaded([]));

@@ -19,6 +19,7 @@ import ColumnManagement from '../../../shared/components/table/ColumnManagement'
 import { useLocalStorage } from '../../../shared/hooks/useLocalStorage';
 import { useNamespace } from '../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../types';
+import { getPipelineRunMetadata } from '../../../utils/pipelinerun-metadata';
 import { pipelineRunTypes } from '../../../utils/pipelinerun-utils';
 import { PLRStatus } from '../../../utils/plr-status-config';
 import PipelineRunsFilterToolbar from '../../Filter/toolbars/PipelineRunsFilterToolbar';
@@ -121,7 +122,7 @@ const PipelineRunsListView: React.FC<React.PropsWithChildren<PipelineRunsListVie
     () =>
       createFilterObj(
         sortedPipelineRuns,
-        (plr) => plr?.metadata.labels[PipelineRunLabel.PIPELINE_TYPE],
+        (plr) => getPipelineRunMetadata(plr, 'pipelineType', 'legacy'),
         pipelineRunTypes,
         pipelineRunTypes.reduce(
           (acc, pipelineRunType) => {
