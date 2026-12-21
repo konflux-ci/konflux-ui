@@ -82,7 +82,7 @@ const ApplicationListView: React.FC<React.PropsWithChildren<unknown>> = () => {
     <>
       <PageLayout
         title="Applications"
-        description="An application is 1 or more components running together for building and releasing."
+        description="An application is 1 or more components running together for building and releasing. TEST"
       >
         <PageSection hasBodyWrapper={false} isFilled>
           {!applications || applications.length === 0 ? (

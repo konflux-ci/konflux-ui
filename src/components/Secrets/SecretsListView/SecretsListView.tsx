@@ -54,7 +54,7 @@ const SecretsListView: React.FC = () => {
   const emptyState = (
     <AppEmptyState
       emptyStateImg={secretEmptyStateIcon}
-      title="Easily manage your build and deployment secrets"
+      title="Easily manage your build and deployment secrets test"
       data-test="secrets-empty-state"
     >
       <EmptyStateBody>
