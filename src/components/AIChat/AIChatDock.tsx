@@ -1,5 +1,7 @@
 import * as React from 'react';
+import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { useAIChatSession } from '~/components/AIChat/AIChatSessionContext';
+import { AIChatDisplayModeButton } from '~/components/AIChat/components/AIChatDisplayModeButton';
 import { AIChatFooter } from '~/components/AIChat/components/AIChatFooter';
 import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageList';
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
@@ -13,7 +15,11 @@ import './AIChat.scss';
 
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const displayMode = isFullscreen ? ChatbotDisplayMode.fullscreen : ChatbotDisplayMode.default;
   const session = useAIChatSession();
+
+  const toggleDisplayMode = () => setIsFullscreen((wasFullscreen) => !wasFullscreen);
 
   if (!session) return null;
 
@@ -27,23 +33,21 @@ const AIChatDock: React.FC = () => {
     toggle();
   };
 
-  const hideChat = () => {
-    if (isVisible) {
-      toggle();
-    }
-  };
-
   const isHistoryEnabled = !session.isInitializing && !session.initError;
 
   return (
     <Portal>
       <aside aria-label="AI Chat" className="ai-chat" data-test="ai-chat-dock">
         <AIChatToggle isVisible={isVisible} onToggle={handleToggle} />
-        <AIChatPanel isVisible={isVisible}>
+        <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
           <AIChatHistoryDrawer
             isHistoryEnabled={isHistoryEnabled}
             isChatVisible={isVisible}
-            onCloseChat={hideChat}
+            displayMode={displayMode}
+            headerActions={
+              <AIChatDisplayModeButton isMaximized={isFullscreen} onToggle={toggleDisplayMode} />
+            }
+            onCloseChat={toggle}
           >
             <AIChatMessageList
               isInitializing={session.isInitializing}

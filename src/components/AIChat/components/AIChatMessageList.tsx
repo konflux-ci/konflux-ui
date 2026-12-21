@@ -52,7 +52,12 @@ export const AIChatMessageList: React.FC<AIChatMessageListProps> = ({
   return (
     <ChatbotContent>
       {chatError ? (
-        <ChatbotAlert variant="danger" title={KONFLUX_AI_ERROR_TITLE} isInline>
+        <ChatbotAlert
+          className="pf-v6-u-mx-lg"
+          variant="danger"
+          title={KONFLUX_AI_ERROR_TITLE}
+          isInline
+        >
           {chatError}
         </ChatbotAlert>
       ) : null}
