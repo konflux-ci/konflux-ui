@@ -79,9 +79,16 @@ export const ConformaViolationsCard: React.FC = () => {
   // arrives, preventing a transient "0 warnings" header.
   const hasWarnings = !hasViolations && totalWarnings > 0;
   const allPassed =
-    loaded && !settling && applications.length > 0 && !hasViolations && !hasWarnings && !hasError;
+    loaded &&
+    !settling &&
+    applications.length > 0 &&
+    !hasViolations &&
+    !hasWarnings &&
+    !hasError &&
+    !partialError;
   const noData = loaded && !settling && applications.length === 0 && !hasError;
-  const showSkeleton = !loaded || (settling && totalViolations === 0 && totalWarnings === 0);
+  const showSkeleton =
+    !hasError && (!loaded || (settling && totalViolations === 0 && totalWarnings === 0));
 
   return (
     <Card data-test="conforma-violations-card">

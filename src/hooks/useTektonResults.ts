@@ -76,6 +76,7 @@ export const useTRTaskRunLog = (
   const pipelineRunUid = getPipelineRunFromTaskRunOwnerRef(taskRun)?.uid;
   React.useEffect(() => {
     let disposed = false;
+    setResult([null, false, undefined]);
     if (namespace && taskRunUid) {
       void (async () => {
         try {
