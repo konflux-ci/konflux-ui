@@ -1,7 +1,9 @@
 import { PipelineRunLabel } from '~/consts/pipelinerun';
+import { createTestQueryClient } from '~/unit-test-utils';
 import {
   AND,
   createTektonResultsUrl,
+  createTaskRunTektonResultsQueryOptions,
   DataType,
   decodeValue,
   decodeValueJson,
@@ -25,6 +27,37 @@ import { createK8sUtilMock } from '../test-utils';
 
 const commonFetchJSONMock = createK8sUtilMock('commonFetchJSON');
 const commonFetchTextMock = createK8sUtilMock('commonFetchText');
+
+it('does not reuse one namespace or batch size for another Tekton query', async () => {
+  const client = createTestQueryClient();
+  commonFetchJSONMock.mockImplementation((url: string) =>
+    Promise.resolve({
+      records: [
+        {
+          data: {
+            value: btoa(
+              JSON.stringify({
+                metadata: { name: url.includes('/first/') ? 'first-run' : 'second-run' },
+              }),
+            ),
+          },
+        },
+      ],
+    }),
+  );
+  const first = await client.fetchInfiniteQuery(
+    createTaskRunTektonResultsQueryOptions('first', { limit: 10 }),
+  );
+  const second = await client.fetchInfiniteQuery(
+    createTaskRunTektonResultsQueryOptions('second', { limit: 10 }),
+  );
+  expect(first.pages[0].data[0].metadata.name).toBe('first-run');
+  expect(second.pages[0].data[0].metadata.name).toBe('second-run');
+  commonFetchJSONMock.mockClear();
+  await client.fetchInfiniteQuery(createTaskRunTektonResultsQueryOptions('second', { limit: 183 }));
+  expect(commonFetchJSONMock).toHaveBeenCalledTimes(1);
+  client.clear();
+});
 const sampleOptions: TektonResultsOptions = {
   filter: 'count > 1',
   selector: {
@@ -745,10 +778,16 @@ describe('tekton-results', () => {
     });
 
     it('should throw error 404 if record not found', async () => {
-      commonFetchTextMock.mockClear().mockRejectedValue(mockEmptyRecordsList);
+      commonFetchTextMock.mockClear().mockRejectedValue({ code: 404 });
       await expect(getTaskRunLog('test-ns', 'sample-task-run', 'test')).rejects.toEqual({
         code: 404,
       });
+    });
+
+    it('preserves a gateway timeout instead of reporting a missing log', async () => {
+      const error = { code: 504, message: 'Gateway Timeout' };
+      commonFetchTextMock.mockRejectedValue(error);
+      await expect(getTaskRunLog('test-ns', 'sample-task-run', 'test')).rejects.toBe(error);
     });
   });
 

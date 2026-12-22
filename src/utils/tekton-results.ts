@@ -54,10 +54,6 @@ export type TektonResultsOptions = {
   filter?: string;
 };
 
-const throw404 = () => {
-  throw { code: 404 };
-};
-
 // decoding result base64
 export const decodeValue = (value: string) => atob(value);
 export const decodeValueJson = (value: string) => (value ? JSON.parse(decodeValue(value)) : null);
@@ -318,6 +314,7 @@ export const createTektonResultsUrl = (
     ),
   }).toString()}`;
 
+/** Fetches decoded archive records; optional signal cancels the HTTP request. */
 export const getFilteredRecord = async <R extends K8sResourceCommon>(
   namespace: string,
   dataTypes: DataType[],
@@ -325,6 +322,7 @@ export const getFilteredRecord = async <R extends K8sResourceCommon>(
   options?: TektonResultsOptions,
   nextPageToken?: string,
   cacheKey?: string,
+  signal?: AbortSignal,
 ): Promise<[R[], RecordsList, boolean?]> => {
   const url = createTektonResultsUrl(namespace, dataTypes, filter, options, nextPageToken);
 
@@ -347,7 +345,7 @@ export const getFilteredRecord = async <R extends K8sResourceCommon>(
   InFlightStore[cacheKey] = true;
   const value = await (async (): Promise<[R[], RecordsList]> => {
     try {
-      let list: RecordsList = await commonFetchJSON(url);
+      let list: RecordsList = await commonFetchJSON(url, ...(signal ? [{ signal }] : []));
       if (options?.limit >= 0) {
         list = {
           nextPageToken: null,
@@ -383,6 +381,7 @@ const getFilteredPipelineRuns = async (
   options?: TektonResultsOptions,
   nextPageToken?: string,
   cacheKey?: string,
+  signal?: AbortSignal,
 ): Promise<[PipelineRunKindV1Beta1[], RecordsList]> => {
   const [originalPipelineRuns, list] = await getFilteredRecord<PipelineRunKindV1Beta1>(
     namespace,
@@ -391,6 +390,7 @@ const getFilteredPipelineRuns = async (
     options,
     nextPageToken,
     cacheKey,
+    signal,
   );
 
   const filteredPipelineRuns = filterOutStaleRunningPipelineRunsFromArchive(
@@ -406,6 +406,7 @@ const getFilteredTaskRuns = (
   options?: TektonResultsOptions,
   nextPageToken?: string,
   cacheKey?: string,
+  signal?: AbortSignal,
 ) =>
   getFilteredRecord<TaskRunKindV1Beta1>(
     namespace,
@@ -414,30 +415,42 @@ const getFilteredTaskRuns = (
     options,
     nextPageToken,
     cacheKey,
+    signal,
   );
 
+/** Fetches archived PipelineRuns, optionally cancelling the HTTP request with signal. */
 export const getPipelineRuns = (
   namespace: string,
   options?: TektonResultsOptions,
   nextPageToken?: string,
   // supply a cacheKey only if the PipelineRun is complete and response will never change in the future
   cacheKey?: string,
-) => getFilteredPipelineRuns(namespace, '', options, nextPageToken, cacheKey);
+  signal?: AbortSignal,
+) => getFilteredPipelineRuns(namespace, '', options, nextPageToken, cacheKey, signal);
 
+/** Fetches archived TaskRuns, optionally cancelling the HTTP request with signal. */
 export const getTaskRuns = (
   namespace: string,
   options?: TektonResultsOptions,
   nextPageToken?: string,
   // supply a cacheKey only if the TaskRun is complete and response will never change in the future
   cacheKey?: string,
-) => getFilteredTaskRuns(namespace, '', options, nextPageToken, cacheKey);
+  signal?: AbortSignal,
+) => getFilteredTaskRuns(namespace, '', options, nextPageToken, cacheKey, signal);
 
 // const getLog = (workspace: string, taskRunPath: string) =>
 //   commonFetchText(`${getTRUrlPrefix(workspace)}/${taskRunPath.replace('/records/', '/logs/')}`);
 
-export const getTaskRunLog = (namespace: string, taskRunID: string, pid: string): Promise<string> =>
-  commonFetchText(`${URL_PREFIX}/${namespace}/results/${pid}/logs/${taskRunID}`).catch(() =>
-    throw404(),
+/** Reads an archived TaskRun log, preserving HTTP errors and cancellation reasons. */
+export const getTaskRunLog = (
+  namespace: string,
+  taskRunID: string,
+  pid: string,
+  signal?: AbortSignal,
+): Promise<string> =>
+  commonFetchText(
+    `${URL_PREFIX}/${namespace}/results/${pid}/logs/${taskRunID}`,
+    ...(signal ? [{ signal }] : []),
   );
 
 export const createTektonResultsQueryKeys = (
@@ -457,9 +470,13 @@ export const createTektonResultsQueryKeys = (
 export const createTektonResultQueryOptions = curry(
   (fetchFn, model: K8sModelCommon, namespace: string, options: TektonResultsOptions) => {
     return {
-      queryKey: createTektonResultsQueryKeys(model, options?.selector, options?.filter),
-      queryFn: async ({ pageParam }) => {
-        const trData = await fetchFn(namespace, options, pageParam as string);
+      queryKey: [
+        ...createTektonResultsQueryKeys(model, options?.selector, options?.filter),
+        namespace,
+        { limit: options?.limit, pageSize: options?.pageSize },
+      ],
+      queryFn: async ({ pageParam, signal }) => {
+        const trData = await fetchFn(namespace, options, pageParam as string, undefined, signal);
         return { data: trData[0], nextPage: trData[1].nextPageToken || trData[1].next_page_token };
       },
       enabled: !!namespace,
