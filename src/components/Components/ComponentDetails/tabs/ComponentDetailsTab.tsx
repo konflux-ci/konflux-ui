@@ -1,16 +1,12 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
-import { Button, ButtonVariant } from '@patternfly/react-core';
+import ComponentNudgesDependencies from '~/components/ComponentRelation/details-page/ComponentNudgesDependencies';
+import { DetailsSection } from '~/components/DetailsPage';
 import { LEARN_MORE_ABOUT_LOGIN_IMAGE_REPO } from '~/consts/documentation';
+import { useComponent } from '~/hooks/useComponents';
+import { RouterParams } from '~/routes/utils';
 import ExternalLink from '~/shared/components/links/ExternalLink';
-import { useComponent } from '../../../../hooks/useComponents';
-import { RouterParams } from '../../../../routes/utils';
-import { useNamespace } from '../../../../shared/providers/Namespace/useNamespaceInfo';
-import { TrackEvents, useTrackEvent } from '../../../../utils/analytics';
-import ComponentNudgesDependencies from '../../../ComponentRelation/details-page/ComponentNudgesDependencies';
-import { createCustomizeComponentPipelineModalLauncher } from '../../../CustomizedPipeline/CustomizePipelinesModal';
-import { DetailsSection } from '../../../DetailsPage';
-import { useModalLauncher } from '../../../modal/ModalProvider';
+import { useNamespace } from '~/shared/providers/Namespace';
 import ComponentBuildSettings from './ComponentBuildSettings';
 import ComponentDetails from './ComponentDetails';
 import ComponentLatestBuild from './ComponentLatestBuild';
@@ -19,24 +15,7 @@ import ComponentRegistryLogin from './ComponentRegistryLogin';
 const ComponentDetailsTab: React.FC = () => {
   const namespace = useNamespace();
   const { componentName } = useParams<RouterParams>();
-  const track = useTrackEvent();
-  const showModal = useModalLauncher();
   const [component] = useComponent(namespace, componentName, true);
-  const customizePipeline = () => {
-    track(TrackEvents.ButtonClicked, {
-      link_name: 'manage-build-pipeline',
-      link_location: 'component-list-label',
-      component_name: component.metadata.name,
-      app_name: component.spec.application,
-      namespace,
-    });
-    showModal(
-      createCustomizeComponentPipelineModalLauncher(
-        component.metadata.name,
-        component.metadata.namespace,
-      ),
-    );
-  };
 
   return (
     <div className="component-details">
@@ -51,14 +30,7 @@ const ComponentDetailsTab: React.FC = () => {
       </DetailsSection>
       <DetailsSection
         title="Build settings"
-        description={
-          <span>
-            Define how to build images from this component.{` `}
-            <Button variant={ButtonVariant.link} isInline onClick={customizePipeline}>
-              Edit build pipeline plan
-            </Button>
-          </span>
-        }
+        description={<span>Define how to build images from this component.</span>}
       >
         <ComponentBuildSettings component={component} />
         <ComponentNudgesDependencies component={component} />
