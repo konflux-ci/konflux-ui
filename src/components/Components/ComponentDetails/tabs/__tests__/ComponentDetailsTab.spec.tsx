@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { fireEvent, screen } from '@testing-library/dom';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { mockPublicImageRepository } from '~/__data__/image-repository-data';
 import { useModalLauncher } from '~/components/modal/ModalProvider';
 import { useComponent } from '~/hooks/useComponents';
@@ -117,11 +118,25 @@ describe('ComponentDetailTab', () => {
     expect(screen.queryByTestId('build-container-image-test')).toBeNull();
   });
 
-  it('should allow the user to edit the pipeline build plan', () => {
+  it('should allow the user to edit the pipeline build plan from the state label', async () => {
+    const user = userEvent.setup();
     renderWithQueryClientAndRouter(<ComponentDetailsTab />);
     const buildPipeline = screen.getByTestId('edit-build-pipeline');
-    const editButton = buildPipeline.getElementsByClassName('pf-v6-c-label__content')[0];
-    fireEvent.click(editButton);
+    await user.click(buildPipeline.getElementsByClassName('pf-v6-c-label__content')[0]);
+    expect(showModalMock).toHaveBeenCalled();
+  });
+
+  it('should render the edit build pipeline plan action in the build settings section', async () => {
+    const user = userEvent.setup();
+    renderWithQueryClientAndRouter(<ComponentDetailsTab />);
+    expect(screen.getByText('Define how to build images from this component.')).toBeInTheDocument();
+
+    const buildPipeline = screen.getByTestId('edit-build-pipeline');
+    const editButton = within(buildPipeline).getByRole('button', {
+      name: 'Edit build pipeline plan',
+    });
+
+    await user.click(editButton);
     expect(showModalMock).toHaveBeenCalled();
   });
 
