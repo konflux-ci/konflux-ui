@@ -52,7 +52,50 @@ describe('TaskRunDetails', () => {
       }
     });
 
-    it.each([undefined, 'Task failed'])('omits the diagnostic for message %s', (value) => {
+    it.each([
+      {
+        name: 'timeout',
+        value:
+          'TaskRun failed to finish within "1m30s". Last observed Pod warning: FailedMount: secret "missing" not found',
+        prefix: 'TaskRun failed to finish within "1m30s".',
+      },
+      {
+        name: 'synthetic cancellation (real output not yet captured)',
+        value:
+          'TaskRun was cancelled. Last observed Pod warning: FailedMount: secret "missing" not found',
+        prefix: 'TaskRun was cancelled.',
+      },
+    ])('shows only the warning suffix for $name failures', ({ value, prefix }) => {
+      renderWithQueryClientAndRouter(
+        <TaskRunDetails
+          status={runStatus.Failed}
+          taskRun={{
+            ...taskRun,
+            status: {
+              ...taskRun.status,
+              conditions: [{ type: 'Succeeded', status: 'False', message: value }],
+            },
+          }}
+        />,
+      );
+
+      const group = screen.getByText('Infrastructure diagnostic').closest('dt').parentElement;
+      expect(within(group).getByText(message).textContent).toBe(message);
+      expect(group).not.toHaveTextContent(prefix);
+    });
+
+    it.each([
+      { name: 'a missing message', value: undefined },
+      { name: 'a generic failure', value: 'Task failed' },
+      {
+        name: 'a timeout without the warning marker',
+        value: 'TaskRun failed to finish within "1m30s".',
+      },
+      {
+        name: 'a synthetic cancellation without the warning marker',
+        value: 'TaskRun was cancelled.',
+      },
+    ])('omits the diagnostic for $name', ({ value }) => {
       renderWithQueryClientAndRouter(
         <TaskRunDetails
           status={runStatus.Failed}
