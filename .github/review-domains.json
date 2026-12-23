@@ -1,0 +1,146 @@
+{
+  "fallbackTeam": "konflux-ci/konflux-ui-reviewers",
+  "domains": [
+    {
+      "id": "pipeline-execution",
+      "team": "ui-pipeline-execution",
+      "reviewers": ["rrosatti", "marcin-michal", "sahil143"],
+      "patterns": [
+        "^src/components/PipelineRun/",
+        "^src/components/TaskRunDetailsView/",
+        "^src/components/LogViewer/",
+        "^src/shared/components/virtualized-log-viewer/",
+        "^src/routes/page-routes/pipeline(-runs-page)?\\.tsx$",
+        "^src/routes/page-routes/taskrun\\.tsx$",
+        "^src/utils/(pipeline-run-|pipelinerun-|pipeline-utils|pipeline-actions|plr-status|pipelinerun-metadata|tekton-results)"
+      ]
+    },
+    {
+      "id": "snapshots-integration-tests",
+      "team": "ui-snapshots-integration-tests",
+      "reviewers": ["milantaky", "StanislavJochman"],
+      "patterns": [
+        "^src/components/Snapshots/",
+        "^src/components/SnapshotDetails/",
+        "^src/components/IntegrationTests/",
+        "^src/routes/page-routes/snapshots\\.tsx$",
+        "^src/routes/page-routes/integration-test\\.tsx$",
+        "^src/(hooks/useSnapshots|models/snapshot|consts/snapshots)"
+      ]
+    },
+    {
+      "id": "release-lifecycle",
+      "team": "ui-release-lifecycle",
+      "reviewers": ["janaki29", "abhinandan13jan"],
+      "patterns": [
+        "^src/components/ReleaseService/",
+        "^src/components/Releases/",
+        "^src/components/ReleaseMonitor/",
+        "^src/routes/page-routes/release(-service|-monitor)?\\.tsx$",
+        "^src/utils/release-utils"
+      ]
+    },
+    {
+      "id": "components-import-flow",
+      "team": "ui-components-import-flow",
+      "reviewers": ["marcin-michal", "abhinandan13jan", "janaki29"],
+      "patterns": [
+        "^src/components/Components/",
+        "^src/components/ComponentsPage/",
+        "^src/components/ImportForm/",
+        "^src/components/ComponentRelation/",
+        "^src/components/CustomizedPipeline/",
+        "^src/routes/page-routes/components(-page)?\\.tsx$",
+        "^src/routes/page-routes/component-(version|commits|group)\\.tsx$"
+      ]
+    },
+    {
+      "id": "secrets",
+      "team": "ui-secrets",
+      "reviewers": ["milantaky", "JoaoPedroPP", "StanislavJochman"],
+      "patterns": [
+        "^src/components/Secrets/",
+        "^src/routes/page-routes/secrets\\.tsx$"
+      ]
+    },
+    {
+      "id": "user-access",
+      "team": "ui-user-access",
+      "reviewers": ["janaki29", "abhinandan13jan", "milantaky"],
+      "patterns": [
+        "^src/components/UserAccess/",
+        "^src/routes/page-routes/user-access\\.tsx$"
+      ]
+    },
+    {
+      "id": "issues",
+      "team": "ui-issues",
+      "reviewers": ["JoaoPedroPP", "abhinandan13jan"],
+      "patterns": [
+        "^src/components/Issues/",
+        "^src/routes/page-routes/issues\\.tsx$"
+      ]
+    },
+    {
+      "id": "shared-infra",
+      "team": "ui-shared-infra",
+      "reviewers": ["rrosatti", "sahil143", "JoaoPedroPP"],
+      "patterns": [
+        "^\\.github/",
+        "^src/shared/",
+        "^src/analytics/",
+        "^src/monitoring/",
+        "^src/feature-flags/",
+        "^webpack\\.",
+        "^jest\\.config",
+        "^tsconfig"
+      ]
+    },
+    {
+      "id": "aichatbot",
+      "team": "ui-aichatbot",
+      "reviewers": ["StanislavJochman", "sahil143"],
+      "patterns": ["^src/components/AIChat/"]
+    },
+    {
+      "id": "e2e",
+      "team": "e2e",
+      "reviewers": ["Katka92", "psturc"],
+      "patterns": ["^(e2e-tests|cypress)/"]
+    },
+    {
+      "id": "app-shell",
+      "team": "ui-app-shell",
+      "reviewers": ["rrosatti", "sahil143"],
+      "patterns": [
+        "^src/components/Applications/",
+        "^src/components/ApplicationDetails/",
+        "^src/components/Overview/",
+        "^src/components/ComponentGroups/",
+        "^src/components/Header/",
+        "^src/components/KonfluxBanner/",
+        "^src/routes/page-routes/(application|namespace)\\.tsx$"
+      ]
+    },
+    {
+      "id": "mintmaker",
+      "team": "ui-mintmaker",
+      "reviewers": ["marcin-michal", "JoaoPedroPP"],
+      "patterns": [
+        "^src/components/MintMaker/",
+        "^src/routes/page-routes/mintmaker-schedule\\.tsx$",
+        "^src/(hooks/useMintMaker|utils/mintmaker-)"
+      ]
+    },
+    {
+      "id": "conforma",
+      "team": "ui-conforma",
+      "reviewers": ["rrosatti", "janaki29", "milantaky"],
+      "patterns": [
+        "^src/components/Conforma/",
+        "^src/utils/conforma-",
+        "^src/types/conforma"
+      ]
+    }
+  ]
+}
