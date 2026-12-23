@@ -1,5 +1,7 @@
 import * as React from 'react';
 import {
+  Button,
+  ButtonVariant,
   DescriptionList,
   DescriptionListDescription,
   DescriptionListGroup,
@@ -7,10 +9,14 @@ import {
   Flex,
   FlexItem,
 } from '@patternfly/react-core';
-import HelpPopover from '../../../../../src/components/HelpPopover';
-import usePACState, { PACState } from '../../../../hooks/usePACState';
-import { ComponentKind } from '../../../../types';
-import ComponentPACStateLabel from '../../../CustomizedPipeline/ComponentPACStateLabel';
+import ComponentPACStateLabel from '~/components/CustomizedPipeline/ComponentPACStateLabel';
+import { createCustomizeComponentPipelineModalLauncher } from '~/components/CustomizedPipeline/CustomizePipelinesModal';
+import HelpPopover from '~/components/HelpPopover';
+import { useModalLauncher } from '~/components/modal/ModalProvider';
+import usePACState, { PACState } from '~/hooks/usePACState';
+import { useNamespace } from '~/shared/providers/Namespace';
+import { ComponentKind } from '~/types';
+import { TrackEvents, useTrackEvent } from '~/utils/analytics';
 
 type ComponentBuildSettingsProps = {
   component: ComponentKind;
@@ -29,9 +35,28 @@ export const getBuildTriggerText = (pacState) => {
 const ComponentBuildSettings: React.FC<React.PropsWithChildren<ComponentBuildSettingsProps>> = ({
   component,
 }) => {
+  const namespace = useNamespace();
+  const track = useTrackEvent();
+  const showModal = useModalLauncher();
   const pacState = usePACState(component);
   const helpPopoverText = getHelpPopoverText(pacState);
   const buildTriggerText = getBuildTriggerText(pacState);
+
+  const customizePipeline = () => {
+    track(TrackEvents.ButtonClicked, {
+      link_name: 'manage-build-pipeline',
+      link_location: 'component-list-label',
+      component_name: component.metadata.name,
+      app_name: component.spec.application,
+      namespace,
+    });
+    showModal(
+      createCustomizeComponentPipelineModalLauncher(
+        component.metadata.name,
+        component.metadata.namespace,
+      ),
+    );
+  };
 
   return (
     <>
@@ -46,6 +71,10 @@ const ComponentBuildSettings: React.FC<React.PropsWithChildren<ComponentBuildSet
               <DescriptionListTerm>Build pipeline plan</DescriptionListTerm>
               <DescriptionListDescription data-test="edit-build-pipeline">
                 <ComponentPACStateLabel component={component} enableAction />
+                {` `}
+                <Button variant={ButtonVariant.link} isInline onClick={customizePipeline}>
+                  Edit build pipeline plan
+                </Button>
               </DescriptionListDescription>
             </DescriptionListGroup>
           </DescriptionList>
