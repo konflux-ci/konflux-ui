@@ -45,6 +45,7 @@ import { useNamespace } from '~/shared/providers/Namespace';
 import { getErrorState } from '~/shared/utils/error-utils';
 import { getCommitSha, getCommitShortName } from '~/utils/commits-utils';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
+import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import { getSourceUrl } from '~/utils/pipelinerun-utils';
 import { PLRStatus } from '~/utils/plr-status-config';
 
@@ -67,10 +68,10 @@ const NamespacePipelineRunDetailsTab = () => {
 
   const labels = run.metadata.labels;
   const groupName = labels?.[PipelineRunLabel.COMPONENT_GROUP];
-  const componentName = labels?.[PipelineRunLabel.COMPONENT];
+  const componentName = getPipelineRunMetadata(run, 'component');
   const snapshotName =
     run.metadata.annotations?.[PipelineRunLabel.SNAPSHOT] || labels?.[PipelineRunLabel.SNAPSHOT];
-  const integrationTestName = labels?.[PipelineRunLabel.TEST_SERVICE_SCENARIO];
+  const integrationTestName = getPipelineRunMetadata(run, 'scenario');
   const params = { workspaceName: namespace, groupName };
   const status = PLRStatus.registry.deriveStatus(run);
   const snippet = getPLRLogSnippet(run, tasks);

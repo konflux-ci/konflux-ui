@@ -196,6 +196,31 @@ describe('NamespacePipelineRunDetailsTab', () => {
     expect(screen.queryByRole('link', { name: 'abcdef1' })).not.toBeInTheDocument();
   });
 
+  it('links the component for a konflux-labelled run', () => {
+    const labels = {
+      'build.konflux-ci.dev/component': 'api',
+      [PipelineRunLabel.TEST_SERVICE_SCENARIO]: 'smoke',
+      [PipelineRunLabel.SNAPSHOT]: 'snapshot',
+    };
+    jest
+      .mocked(usePipelineRunV2)
+      .mockReturnValue([{ ...run, metadata: { ...run.metadata, labels } }, true, undefined]);
+    renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsTab />);
+    expect(screen.getByRole('link', { name: 'api' })).toHaveAttribute(
+      'href',
+      '/ns/team/components/api',
+    );
+  });
+
+  it('looks up the image repository by the konflux component label', () => {
+    const labels = { 'build.konflux-ci.dev/component': 'api' };
+    jest
+      .mocked(usePipelineRunV2)
+      .mockReturnValue([{ ...run, metadata: { ...run.metadata, labels } }, true, undefined]);
+    renderWithQueryClientAndRouter(<NamespacePipelineRunDetailsTab />);
+    expect(useImageRepository).toHaveBeenCalledWith('team', 'api', null, false);
+  });
+
   it('renders snapshot and test as text when no group destination exists', () => {
     const labels = { ...run.metadata.labels };
     delete labels[PipelineRunLabel.COMPONENT_GROUP];
