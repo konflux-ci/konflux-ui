@@ -1,201 +1,94 @@
-import * as React from 'react';
+import React from 'react';
 import { useParams } from 'react-router-dom';
-import { Spinner, Bullseye } from '@patternfly/react-core';
-import { SortByDirection } from '@patternfly/react-table';
-import ListLayout from '~/shared/components/list-layout/ListLayout';
-import { textMatch } from '~/utils/text-filter-utils';
-import { SESSION_STORAGE_KEYS } from '../../consts/constants';
-import { PipelineRunLabel } from '../../consts/pipelinerun';
+import ColumnManagement from '~/components/ColumnManagement/ColumnManagement';
 import {
-  ReleaseColumnKeys,
-  RELEASE_COLUMNS_DEFINITIONS,
-  DEFAULT_VISIBLE_RELEASE_COLUMNS,
-  NON_HIDABLE_RELEASE_COLUMNS,
-  SortableHeaders,
-} from '../../consts/release';
-import { useK8sAndKarchResources } from '../../hooks/useK8sAndKarchResources';
-import { useSortedResources } from '../../hooks/useSortedResources';
-import { useVisibleColumns } from '../../hooks/useVisibleColumns';
-import { ReleaseGroupVersionKind, ReleaseModel } from '../../models';
-import { RouterParams } from '../../routes/utils';
-import { Table, useDeepCompareMemoize } from '../../shared';
-import FilteredEmptyState from '../../shared/components/empty-state/FilteredEmptyState';
-import ColumnManagement from '../../shared/components/table/ColumnManagement';
-import { useNamespace } from '../../shared/providers/Namespace';
-import { ReleaseKind } from '../../types';
-import { FilterContext } from '../Filter/generic/FilterContext';
-import { ReleasesFilterToolbar } from '../Filter/toolbars/ReleasesFilterToolbar';
+  APPLICATION_RELEASES_LIST_COLUMNS,
+  RELEASES_LIST_COLUMN_STATE_KEY,
+  RELEASES_LIST_FILTERS,
+} from '~/components/Release/releases-table-config';
+import { PipelineRunLabel } from '~/consts/pipelinerun';
+import { useReleases } from '~/hooks/useReleases';
+import { RouterParams } from '~/routes/utils';
+import FilteredEmptyState from '~/shared/components/empty-state/FilteredEmptyState';
+import { FilterToolbar, useFilteredData, useFilterState } from '~/shared/components/Filter';
+import ListLayout from '~/shared/components/list-layout/ListLayout';
+import { SortDropdown, Table, TableContainer } from '~/shared/components/TableV2';
+import { useNamespace } from '~/shared/providers/Namespace';
+import { getErrorState } from '~/shared/utils/error-utils';
 import ReleasesEmptyState from './ReleasesEmptyState';
-import { getReleasesListHeader } from './ReleasesListHeader';
-import ReleasesListRow from './ReleasesListRow';
-
-enum FilterTypes {
-  name = 'name',
-  releasePlan = 'release plan',
-  releaseSnapshot = 'release snapshot',
-}
-
-// Using centralized column definitions from consts/release.ts
-const releasesColumns = RELEASE_COLUMNS_DEFINITIONS;
-const defaultVisibleReleaseColumns = DEFAULT_VISIBLE_RELEASE_COLUMNS;
-const nonHidableReleaseColumns = NON_HIDABLE_RELEASE_COLUMNS;
-
-const sortPaths: Record<SortableHeaders, string> = {
-  [SortableHeaders.name]: 'metadata.name',
-  [SortableHeaders.created]: 'metadata.creationTimestamp',
-};
 
 const ReleasesListView: React.FC = () => {
   const { applicationName } = useParams<RouterParams>();
   const namespace = useNamespace();
 
-  // Column management state
-  const [visibleColumns, setVisibleColumns] = useVisibleColumns(
-    SESSION_STORAGE_KEYS.RELEASES_VISIBLE_COLUMNS,
-    defaultVisibleReleaseColumns,
-  );
-
-  const [isColumnManagementOpen, setIsColumnManagementOpen] = React.useState(false);
-
   const {
     data: releases,
     isLoading,
-    hasError,
+    clusterError,
+    archiveError,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useK8sAndKarchResources<ReleaseKind>(
-    {
-      groupVersionKind: ReleaseGroupVersionKind,
-      namespace,
-      isList: true,
-      selector: applicationName
-        ? {
-            matchLabels: {
-              [PipelineRunLabel.APPLICATION]: applicationName,
-            },
-          }
-        : undefined,
-    },
-    ReleaseModel,
+  } = useReleases(
+    namespace,
+    applicationName ? { [PipelineRunLabel.APPLICATION]: applicationName } : undefined,
   );
 
-  const [filterType, setFilterType] = React.useState<FilterTypes>(FilterTypes.name);
-  const [activeSortIndex, setActiveSortIndex] = React.useState<number>(SortableHeaders.created);
-  const [activeSortDirection, setActiveSortDirection] = React.useState<SortByDirection>(
-    SortByDirection.desc,
+  const { clientFilterValues, clearAll } = useFilterState(RELEASES_LIST_FILTERS);
+  const { filteredData } = useFilteredData(
+    RELEASES_LIST_FILTERS,
+    releases ?? [],
+    clientFilterValues,
   );
 
-  const { filters: unparsedFilters, setFilters, onClearFilters } = React.useContext(FilterContext);
-  const filters = useDeepCompareMemoize({
-    [filterType]: unparsedFilters[filterType] ? (unparsedFilters[filterType] as string) : '',
-  });
+  const isClusterError404 =
+    typeof clusterError === 'object' &&
+    clusterError !== null &&
+    'code' in clusterError &&
+    clusterError.code === 404;
 
-  const { [filterType]: searchFilter } = filters;
-
-  const filteredReleases = React.useMemo(() => {
-    if (isLoading && !releases.length) {
-      return [];
-    }
-
-    switch (filterType) {
-      case FilterTypes.name:
-        return releases.filter((r) => textMatch(r.metadata.name, searchFilter));
-      case FilterTypes.releasePlan:
-        return releases.filter((r) => textMatch(r.spec.releasePlan, searchFilter));
-      case FilterTypes.releaseSnapshot:
-        return releases.filter((r) => textMatch(r.spec.snapshot, searchFilter));
-      default:
-        return releases;
-    }
-  }, [filterType, isLoading, releases, searchFilter]);
-
-  const sortedReleases = useSortedResources(
-    filteredReleases,
-    activeSortIndex,
-    activeSortDirection,
-    sortPaths,
-  );
-
-  if (isLoading && !releases.length) {
-    return (
-      <Bullseye>
-        <Spinner />
-      </Bullseye>
-    );
+  if (!isLoading && !releases?.length && clusterError && !isClusterError404) {
+    return getErrorState(clusterError, !isLoading, 'releases');
   }
 
-  if (!isLoading && !releases?.length && !hasError) {
-    return <ReleasesEmptyState />;
+  if (!isLoading && !releases?.length && archiveError) {
+    return getErrorState(archiveError, !isLoading, 'releases');
   }
 
   return (
     <ListLayout title="Releases">
-      <>
-        <ReleasesFilterToolbar
-          value={searchFilter}
-          dropdownItems={Object.values(FilterTypes)}
-          onInput={(value) => setFilters({ [filterType]: value })}
-          onFilterTypeChange={(val) => {
-            setFilters({ ...filters, [filterType]: '' });
-            setFilterType(val as FilterTypes);
-          }}
-          totalColumns={releasesColumns.length}
-          openColumnManagement={() => setIsColumnManagementOpen(true)}
+      <TableContainer
+        data={filteredData}
+        unfilteredData={releases ?? []}
+        loaded={!isLoading}
+        emptyState={<FilteredEmptyState onClearFilters={clearAll} />}
+        noDataState={<ReleasesEmptyState />}
+        toolbar={
+          <FilterToolbar configs={RELEASES_LIST_FILTERS}>
+            <SortDropdown
+              columns={APPLICATION_RELEASES_LIST_COLUMNS}
+              columnStateKey={RELEASES_LIST_COLUMN_STATE_KEY}
+            />
+            <ColumnManagement
+              columns={APPLICATION_RELEASES_LIST_COLUMNS}
+              columnStateKey={RELEASES_LIST_COLUMN_STATE_KEY}
+              showColumnManagement
+            />
+          </FilterToolbar>
+        }
+      >
+        <Table
+          data={filteredData}
+          columns={APPLICATION_RELEASES_LIST_COLUMNS}
+          getRowId={(release) => release.metadata?.uid ?? release.metadata?.name ?? ''}
+          aria-label="Release List"
+          columnStateKey={RELEASES_LIST_COLUMN_STATE_KEY}
+          enableSorting
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          fetchNextPage={fetchNextPage}
         />
-        {!sortedReleases?.length ? (
-          <FilteredEmptyState onClearFilters={() => onClearFilters()} />
-        ) : (
-          <Table
-            data-test="releases__table"
-            data={sortedReleases}
-            aria-label="Release List"
-            Header={getReleasesListHeader(
-              activeSortIndex,
-              activeSortDirection,
-              (_, index: number, direction: SortByDirection) => {
-                setActiveSortIndex(index);
-                setActiveSortDirection(direction);
-              },
-              visibleColumns,
-            )}
-            Row={(props) => (
-              <ReleasesListRow
-                obj={props.obj as ReleaseKind}
-                columns={props.columns || []}
-                customData={props.customData as { applicationName: string }}
-                visibleColumns={visibleColumns}
-              />
-            )}
-            loaded={!isLoading || releases.length > 0}
-            getRowProps={(obj: ReleaseKind) => ({
-              id: obj?.metadata?.uid,
-            })}
-            customData={{ applicationName }}
-            isInfiniteLoading={hasNextPage}
-            infiniteLoaderProps={{
-              isRowLoaded: (args) => {
-                return !!sortedReleases[args.index];
-              },
-              loadMoreRows: () => {
-                hasNextPage && !isFetchingNextPage && fetchNextPage?.();
-              },
-              rowCount: hasNextPage ? sortedReleases.length + 1 : sortedReleases.length,
-            }}
-          />
-        )}
-        <ColumnManagement<ReleaseColumnKeys>
-          isOpen={isColumnManagementOpen}
-          onClose={() => setIsColumnManagementOpen(false)}
-          visibleColumns={visibleColumns}
-          onVisibleColumnsChange={setVisibleColumns}
-          columns={releasesColumns}
-          defaultVisibleColumns={defaultVisibleReleaseColumns}
-          nonHidableColumns={nonHidableReleaseColumns}
-          title="Manage release columns"
-          description="Selected columns will be displayed in the releases table."
-        />
-      </>
+      </TableContainer>
     </ListLayout>
   );
 };
