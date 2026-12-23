@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AIChatHeader } from '~/components/AIChat/components/AIChatHeader';
@@ -34,21 +35,29 @@ jest.mock('~/assets/konflux-logo.svg', () => ({
 }));
 
 describe('AIChatHeader', () => {
-  it('renders branding, history toggle, and closes on request', async () => {
+  it('renders branding, history toggle, maximize, and closes on request', async () => {
     const user = userEvent.setup();
     const onClose = jest.fn();
     const onToggleDrawer = jest.fn();
+    const onToggleDisplayMode = jest.fn();
 
     render(
       <AIChatHeader
         isDrawerOpen
         isHistoryEnabled
+        displayMode={ChatbotDisplayMode.default}
         onClose={onClose}
         onToggleDrawer={onToggleDrawer}
+        onToggleDisplayMode={onToggleDisplayMode}
       />,
     );
 
     expect(screen.getByLabelText('Konflux')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Maximize chat' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
     const historyButton = screen.getByRole('button', { name: 'History' });
     expect(historyButton).toHaveAttribute('aria-expanded', 'true');
     await user.click(historyButton);
@@ -63,11 +72,33 @@ describe('AIChatHeader', () => {
       <AIChatHeader
         isDrawerOpen={false}
         isHistoryEnabled={false}
+        displayMode={ChatbotDisplayMode.default}
         onClose={jest.fn()}
         onToggleDrawer={jest.fn()}
+        onToggleDisplayMode={jest.fn()}
       />,
     );
 
     expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+  });
+
+  it('toggles display mode from the header', async () => {
+    const user = userEvent.setup();
+    const onToggleDisplayMode = jest.fn();
+
+    render(
+      <AIChatHeader
+        isDrawerOpen={false}
+        isHistoryEnabled
+        displayMode={ChatbotDisplayMode.fullscreen}
+        onClose={jest.fn()}
+        onToggleDrawer={jest.fn()}
+        onToggleDisplayMode={onToggleDisplayMode}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Minimize chat' }));
+
+    expect(onToggleDisplayMode).toHaveBeenCalledTimes(1);
   });
 });

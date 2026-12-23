@@ -22,6 +22,8 @@ export const useHistoryDrawer = (enabled: boolean) => {
     const opening = generation.current;
     if ((await command).ok && opening === generation.current) {
       setIsDrawerOpen(false);
+      // ChatbotHeaderMenu's internal close focus ref can be null; restore via the
+      // toggle ref we pass into ChatbotHeaderMenu.
       window.requestAnimationFrame(() => toggleRef.current?.focus());
     }
   };

@@ -5,6 +5,9 @@ import { AIChatMessageList } from '~/components/AIChat/components/AIChatMessageL
 import { AIChatPanel } from '~/components/AIChat/components/AIChatPanel';
 import { AIChatToggle } from '~/components/AIChat/components/AIChatToggle';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
+import { useHistoryDrawer } from '~/components/AIChat/history/useHistoryDrawer';
+import { useAIChatEscapeHotkey } from '~/components/AIChat/hooks/useAIChatEscapeHotkey';
+import { useAIChatPanelDisplay } from '~/components/AIChat/hooks/useAIChatPanelDisplay';
 import { Portal } from '~/shared/components/Portal';
 import { useToggle } from '~/shared/hooks/useToggle';
 
@@ -13,36 +16,61 @@ import './AIChat.scss';
 
 const AIChatDock: React.FC = () => {
   const [isVisible, toggle] = useToggle();
+  const { displayMode, isFullscreen, announcement, toggleDisplayMode, resetDisplayMode } =
+    useAIChatPanelDisplay();
   const session = useAIChatSession();
+  const isHistoryEnabled = Boolean(session && !session.isInitializing && !session.initError);
+  const { isDrawerOpen, setIsDrawerOpen, toggleRef, closeOnSuccess } = useHistoryDrawer(
+    isHistoryEnabled && isVisible,
+  );
+
+  const hideChat = React.useCallback(() => {
+    resetDisplayMode();
+    if (isVisible) {
+      toggle();
+    }
+  }, [isVisible, resetDisplayMode, toggle]);
+
+  useAIChatEscapeHotkey({
+    isVisible,
+    isDrawerOpen,
+    isFullscreen,
+    setIsDrawerOpen,
+    toggleRef,
+    resetDisplayMode,
+    hideChat,
+  });
 
   if (!session) return null;
 
   const handleToggle = () => {
-    if (!isVisible) {
-      session.clearSendError();
-      if (session.initError) {
-        session.retryInit();
-      }
+    if (isVisible) {
+      hideChat();
+      return;
+    }
+    session.clearSendError();
+    if (session.initError) {
+      session.retryInit();
     }
     toggle();
   };
-
-  const hideChat = () => {
-    if (isVisible) {
-      toggle();
-    }
-  };
-
-  const isHistoryEnabled = !session.isInitializing && !session.initError;
 
   return (
     <Portal>
       <aside aria-label="AI Chat" className="ai-chat" data-test="ai-chat-dock">
         <AIChatToggle isVisible={isVisible} onToggle={handleToggle} />
-        <AIChatPanel isVisible={isVisible}>
+        <div className="pf-v6-u-screen-reader" role="status">
+          {announcement}
+        </div>
+        <AIChatPanel isVisible={isVisible} displayMode={displayMode}>
           <AIChatHistoryDrawer
             isHistoryEnabled={isHistoryEnabled}
-            isChatVisible={isVisible}
+            isDrawerOpen={isDrawerOpen}
+            setIsDrawerOpen={setIsDrawerOpen}
+            historyToggleRef={toggleRef}
+            closeOnSuccess={closeOnSuccess}
+            displayMode={displayMode}
+            onToggleDisplayMode={toggleDisplayMode}
             onCloseChat={hideChat}
           >
             <AIChatMessageList
