@@ -23,10 +23,13 @@ export const TektonTaskRunLog: React.FC<React.PropsWithChildren<TektonTaskRunLog
   const taskName = taskRun?.spec.taskRef?.name ?? taskRun?.metadata.name;
   const [trResults, trLoaded, trError] = useTRTaskRunLog(taskRun?.metadata.namespace, taskRun);
 
-  const errorMessage =
-    (trError as HttpError)?.code === 404
-      ? `Logs are no longer accessible for ${taskName} task`
-      : null;
+  let errorMessage: string | null = null;
+  if (trError) {
+    errorMessage =
+      trError instanceof HttpError && trError.code === 404
+        ? `Logs are no longer accessible for ${taskName} task`
+        : 'An error occurred while retrieving the requested logs.';
+  }
 
   const normalizedSections = React.useMemo<NormalizedLogSection[]>(() => {
     if (!trResults) return [];

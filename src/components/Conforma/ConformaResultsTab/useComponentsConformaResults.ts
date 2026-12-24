@@ -165,12 +165,13 @@ export const useComponentsConformaResults = (
           appName,
           isKubearchiveTaskRunsEnabled,
         ] as const,
-        queryFn: () =>
+        queryFn: ({ signal }) =>
           fetchLatestSecurityTaskRunForComponent(
             namespace,
             appName,
             componentName,
             isKubearchiveTaskRunsEnabled,
+            signal,
           ),
         staleTime: Infinity,
         enabled: !!namespace && missingComponents.length > 0,
@@ -215,7 +216,8 @@ export const useComponentsConformaResults = (
   const { logData, allSettled: logsSettled, aggregatedLogError } = useQueries({
     queries: latestTaskRuns.map((tr) => ({
       queryKey: ['conforma-log', namespace, tr.metadata?.uid, isKubearchiveLogsEnabled] as const,
-      queryFn: () => resolveConformaResultFromTaskRun(namespace, tr, isKubearchiveLogsEnabled),
+      queryFn: ({ signal }) =>
+        resolveConformaResultFromTaskRun(namespace, tr, isKubearchiveLogsEnabled, signal),
       staleTime: Infinity,
       enabled: !!namespace && !!tr.metadata?.uid,
     })),
