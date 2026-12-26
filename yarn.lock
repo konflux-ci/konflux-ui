@@ -1994,6 +1994,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@corvu/utils@npm:~0.4.2":
+  version: 0.4.2
+  resolution: "@corvu/utils@npm:0.4.2"
+  dependencies:
+    "@floating-ui/dom": "npm:^1.6.11"
+  peerDependencies:
+    solid-js: ^1.8
+  checksum: 10/4354700c74f43eea0c56c3cd33f4401788a7d01980ab94fe6310f403326afd9686fb8ba0697e664fb39dbc2b3222e12e581d0fcd58c23733620bd5a9c36e5311
+  languageName: node
+  linkType: hard
+
 "@csstools/css-parser-algorithms@npm:^3.0.5":
   version: 3.0.5
   resolution: "@csstools/css-parser-algorithms@npm:3.0.5"
@@ -2503,6 +2514,32 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@floating-ui/core@npm:^1.8.1":
+  version: 1.8.1
+  resolution: "@floating-ui/core@npm:1.8.1"
+  dependencies:
+    "@floating-ui/utils": "npm:^0.2.13"
+  checksum: 10/3c1af95ac3107f1c3caf295f398e59e2879ecf039f44a9974bdc688b472e1c278bdc817988a50d78c74e140dc84cdca78a69a8e9304823ab01d70f88f62cfe19
+  languageName: node
+  linkType: hard
+
+"@floating-ui/dom@npm:^1.5.1, @floating-ui/dom@npm:^1.6.11":
+  version: 1.8.1
+  resolution: "@floating-ui/dom@npm:1.8.1"
+  dependencies:
+    "@floating-ui/core": "npm:^1.8.1"
+    "@floating-ui/utils": "npm:^0.2.13"
+  checksum: 10/94b65210e49957651d91414297c94f75771e46cb9999d8cca110bcc952d94a1903553185fe9a6fccbcba496f86af414145f4a713a1437ecc31e7b5e05e313123
+  languageName: node
+  linkType: hard
+
+"@floating-ui/utils@npm:^0.2.13":
+  version: 0.2.13
+  resolution: "@floating-ui/utils@npm:0.2.13"
+  checksum: 10/3e850f2c661a8fd9c681bb7158c31a0b46a2b7ae9c826e58d59fe56980e671853aa89b31b1ea68efd7bcf1b18d4815147ea643818d8abf40a6feb0bc9d0a1720
+  languageName: node
+  linkType: hard
+
 "@hapi/hoek@npm:^9.0.0, @hapi/hoek@npm:^9.3.0":
   version: 9.3.0
   resolution: "@hapi/hoek@npm:9.3.0"
@@ -2541,6 +2578,15 @@ __metadata:
   version: 2.0.3
   resolution: "@humanwhocodes/object-schema@npm:2.0.3"
   checksum: 10/05bb99ed06c16408a45a833f03a732f59bf6184795d4efadd33238ff8699190a8c871ad1121241bb6501589a9598dc83bf25b99dcbcf41e155cdf36e35e937a3
+  languageName: node
+  linkType: hard
+
+"@internationalized/number@npm:^3.2.1":
+  version: 3.6.10
+  resolution: "@internationalized/number@npm:3.6.10"
+  dependencies:
+    "@swc/helpers": "npm:^0.5.0"
+  checksum: 10/300ae347073bd3e21eb44dd40fa16cbe827adf1eeb8f7afef61ae448cb68ebd77d3b79216caf26674bf7adf5f82859df7796adc6dd341a6e2459fb92df7dd162
   languageName: node
   linkType: hard
 
@@ -3458,6 +3504,40 @@ __metadata:
   version: 1.1.1
   resolution: "@keyv/serialize@npm:1.1.1"
   checksum: 10/e3b2cb1377863342acedd5ff785af3e69269bee9b44707c617d1c8bc14eeb5ac763159d6455903ffe92f143c2238e1e783c4f113f9c8910eacccf172894472da
+  languageName: node
+  linkType: hard
+
+"@kobalte/core@npm:^0.13.14":
+  version: 0.13.15
+  resolution: "@kobalte/core@npm:0.13.15"
+  dependencies:
+    "@floating-ui/dom": "npm:^1.5.1"
+    "@internationalized/number": "npm:^3.2.1"
+    "@kobalte/utils": "npm:^0.9.2"
+    "@solid-primitives/props": "npm:^3.1.8"
+    "@solid-primitives/resize-observer": "npm:^2.0.26"
+    solid-presence: "npm:^0.2.0"
+    solid-prevent-scroll: "npm:^0.1.11"
+  peerDependencies:
+    solid-js: ^1.9.8
+  checksum: 10/48f2722e66f160b5805029e68646e835155714048e73f96f28d03a1e852f63e9c61e14bd35e0b644f6159e1e0ab121cf8faddb29ef195b01ac84c14a026e05f5
+  languageName: node
+  linkType: hard
+
+"@kobalte/utils@npm:^0.9.2":
+  version: 0.9.3
+  resolution: "@kobalte/utils@npm:0.9.3"
+  dependencies:
+    "@solid-primitives/event-listener": "npm:^2.2.14"
+    "@solid-primitives/keyed": "npm:^1.2.0"
+    "@solid-primitives/map": "npm:^0.4.7"
+    "@solid-primitives/media": "npm:^2.2.4"
+    "@solid-primitives/props": "npm:^3.1.8"
+    "@solid-primitives/refs": "npm:^1.0.5"
+    "@solid-primitives/utils": "npm:^6.2.1"
+  peerDependencies:
+    solid-js: ^1.9.8
+  checksum: 10/9144df0cc6aab56fdcd68683d6ac54c4ec7515c973fc3c25dfffd04015748fee6032df8696d81239d4d191dd2e0ab5d79eff73dbe17ab11e83d2b5a278fc8746
   languageName: node
   linkType: hard
 
@@ -5083,6 +5163,149 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@solid-primitives/event-listener@npm:^2.2.14, @solid-primitives/event-listener@npm:^2.4.8":
+  version: 2.4.8
+  resolution: "@solid-primitives/event-listener@npm:2.4.8"
+  dependencies:
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/7e34c76b0d1f5ee99073a3619d365f81cf0638c74a8b8422e94e8b8bc160a35752c427046bddef9b6f23bba5114fc191676472cac6f584570fc567dcb38e8ee7
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/keyed@npm:^1.2.0, @solid-primitives/keyed@npm:^1.5.3":
+  version: 1.5.3
+  resolution: "@solid-primitives/keyed@npm:1.5.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/4538b8a1d3d45d32ea9f7eaf4b0d24faf3ddd608c50ba530ad01817dc68826dba1a53984676ef91d415de4a1c24ab7a9634ffb77fdac6e1ec00c4eba28cbd332
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/map@npm:^0.4.7":
+  version: 0.4.13
+  resolution: "@solid-primitives/map@npm:0.4.13"
+  dependencies:
+    "@solid-primitives/trigger": "npm:^1.1.0"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/eece90dd76b1f91fbe9b2d2593c76ba713e7616889191f883901349f6f4122fc901888cf73ad4d00420c13b2eac025533dd7e0673e32ddb310e11253c63ffaa2
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/media@npm:^2.2.4":
+  version: 2.3.8
+  resolution: "@solid-primitives/media@npm:2.3.8"
+  dependencies:
+    "@solid-primitives/event-listener": "npm:^2.4.8"
+    "@solid-primitives/rootless": "npm:^1.5.6"
+    "@solid-primitives/static-store": "npm:^0.1.6"
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/ff3f374405d3b1dad27d55f33c938ce6a58cc9bfa581f5cc5b561d5de6a4d39cadce667814810ab2e0601218219e98a3dff4c23c0ad80787be196fef806a6f28
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/props@npm:^3.1.8":
+  version: 3.2.6
+  resolution: "@solid-primitives/props@npm:3.2.6"
+  dependencies:
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/08094252acb37fe3ff147a2baf2b2c50298d74a033e98460cc5220b7cd568a9b6e382f3e7fbfbcba233276ff11fa74ba352261d4e2019db212e6893141125d93
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/refs@npm:^1.0.5":
+  version: 1.1.6
+  resolution: "@solid-primitives/refs@npm:1.1.6"
+  dependencies:
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/aa03bd70b225ed1e9cb412bcf695da94919243b34d124afd84746cf1425a5d60eef075f7e47c1a45b0ea48d8077e535acd6cbd10110a223581678673c5d2c999
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/resize-observer@npm:^2.0.26, @solid-primitives/resize-observer@npm:^2.2.0":
+  version: 2.2.2
+  resolution: "@solid-primitives/resize-observer@npm:2.2.2"
+  dependencies:
+    "@solid-primitives/event-listener": "npm:^2.4.8"
+    "@solid-primitives/rootless": "npm:^1.5.6"
+    "@solid-primitives/static-store": "npm:^0.1.6"
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/3da08629c5182c5cdcbd719f97c056eefb582df86f37f537d7e6352aa56a81dd5a683faf35667bc4df5163e9fa3f6e5454a5b1fed8fa11956990e479a1dc8bb5
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/rootless@npm:^1.5.6":
+  version: 1.5.6
+  resolution: "@solid-primitives/rootless@npm:1.5.6"
+  dependencies:
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/c018ddfe1f5dca78b7f8cf095597b67ae97f269a1f47e8dea08f080996059d8bfef1d1d210d55a2f40e41ab13a1c1524dd50610d1103559caa90986b1e442855
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/static-store@npm:^0.1.6":
+  version: 0.1.6
+  resolution: "@solid-primitives/static-store@npm:0.1.6"
+  dependencies:
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/25aec1191bd5ab01f5a8f6bc4b16ec9f389db63547096d2aa240be07c88abd7ca56714a113c0434051e8a422410dadb90953458a61175dcea5996b8aaeab914f
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/storage@npm:^1.3.11":
+  version: 1.3.11
+  resolution: "@solid-primitives/storage@npm:1.3.11"
+  dependencies:
+    "@solid-primitives/utils": "npm:^6.2.0"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/e58e96af336b523ae6f88efe15a7e449c92b80354c28e3c8794a319e8fba6443d4377e0a9358940c1b2cedac772334fa29ff67d9ac6013141ec86a086038d7d8
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/transition-group@npm:^1.0.2":
+  version: 1.1.2
+  resolution: "@solid-primitives/transition-group@npm:1.1.2"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/ae7d3f8dd16e8e5f0227b8153384aeeb2ff53f6b842df3a64d5b38faea9b1e9eeeb60a9a28a964f235558261f5a9ab3531469afb9d5279542568f31806fb23d2
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/trigger@npm:^1.1.0":
+  version: 1.2.6
+  resolution: "@solid-primitives/trigger@npm:1.2.6"
+  dependencies:
+    "@solid-primitives/utils": "npm:^6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/d9e332384bd6bb182c8411e2112b01c8795eb620a8d5f8015bb8e8cc517b28c1209fd2b9b5c6c3729d7a7420dbf817387634f964d6fd425a7abe409d83262b9f
+  languageName: node
+  linkType: hard
+
+"@solid-primitives/utils@npm:^6.2.0, @solid-primitives/utils@npm:^6.2.1, @solid-primitives/utils@npm:^6.4.3":
+  version: 6.4.3
+  resolution: "@solid-primitives/utils@npm:6.4.3"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/61bb86936b69f44dbe811e1e8075089792eecee0b0ef52ff65b4ae88b8d5547afa11f074437d34130c5c59d0dc977036010de9b69d4a217e7d12c545c16b254e
+  languageName: node
+  linkType: hard
+
 "@standard-schema/spec@npm:1.1.0":
   version: 1.1.0
   resolution: "@standard-schema/spec@npm:1.1.0"
@@ -5608,6 +5831,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@swc/helpers@npm:^0.5.0":
+  version: 0.5.24
+  resolution: "@swc/helpers@npm:0.5.24"
+  checksum: 10/8e42d7b15d173c54003f4e66bd9d4bf120f6a5a662d232f942e528aaf057fc4ef176e562967c4fa05cf38bd85fa4b21ddb9a512016ebd74996eb0c9e3a4a7fad
+  languageName: node
+  linkType: hard
+
 "@swc/jest@npm:^0.2.36, @swc/jest@npm:^0.2.38":
   version: 0.2.39
   resolution: "@swc/jest@npm:0.2.39"
@@ -5630,40 +5860,68 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/query-core@npm:5.102.8":
-  version: 5.102.8
-  resolution: "@tanstack/query-core@npm:5.102.8"
-  checksum: 10/4e3e72281e54dc5c00157d42ba662c75640d1109b5f087c447ca40ed22af643fb442ab3d5c46a878db96e72f85a883866d7c662e98ae5100ac5d1e91d9c9a299
-  languageName: node
-  linkType: hard
-
-"@tanstack/query-devtools@npm:5.102.8":
-  version: 5.102.8
-  resolution: "@tanstack/query-devtools@npm:5.102.8"
-  checksum: 10/d2534f81f76a16679f209bf5330c56aad738d6801c23d8280387aa11cdc72051710ea92c699a03a0098ea42e120604b0bb4c34d32f4a21baa64ca3c5e9c0141f
-  languageName: node
-  linkType: hard
-
-"@tanstack/react-query-devtools@npm:5.102.8":
-  version: 5.102.8
-  resolution: "@tanstack/react-query-devtools@npm:5.102.8"
+"@tanstack/match-sorter-utils@npm:^9.1.2":
+  version: 9.2.6
+  resolution: "@tanstack/match-sorter-utils@npm:9.2.6"
   dependencies:
-    "@tanstack/query-devtools": "npm:5.102.8"
-  peerDependencies:
-    "@tanstack/react-query": ^5.102.8
-    react: ^18 || ^19
-  checksum: 10/57d0d5777adb87e4eb6c3d1d8b111e2fa7255f47d6f6c09ec7636db6a613689519aa1e9e3c9b133464538e863316ddc1166d2492328643d902d99590d4144893
+    remove-accents: "npm:0.5.0"
+  checksum: 10/22949a1bf43e90f420c59c2ccf4b146ea7e725fc5d6ac35c8636fcf3f8519f2c89b0a5f9b0a9a1e55dad2792a51db2f059060790769c8d1ac9b6c1ae6cbc407c
   languageName: node
   linkType: hard
 
-"@tanstack/react-query@npm:5.102.8":
-  version: 5.102.8
-  resolution: "@tanstack/react-query@npm:5.102.8"
+"@tanstack/query-core@npm:5.108.9":
+  version: 5.108.9
+  resolution: "@tanstack/query-core@npm:5.108.9"
+  checksum: 10/e8d834f7d3be1fe611fee52507a72955da2f85e56ea4f1fce50805c1488b6a8b941bc8afb1763decc0760482a263ba8fead28d7c527f018082d87a250b8f6193
+  languageName: node
+  linkType: hard
+
+"@tanstack/query-devtools@npm:5.108.9":
+  version: 5.108.9
+  resolution: "@tanstack/query-devtools@npm:5.108.9"
   dependencies:
-    "@tanstack/query-core": "npm:5.102.8"
+    "@kobalte/core": "npm:^0.13.14"
+    "@solid-primitives/keyed": "npm:^1.5.3"
+    "@solid-primitives/resize-observer": "npm:^2.2.0"
+    "@solid-primitives/storage": "npm:^1.3.11"
+    "@tanstack/match-sorter-utils": "npm:^9.1.2"
+    "@tanstack/query-core": "npm:5.108.9"
+    "@tanstack/solid-virtual": "npm:^3.13.52"
+    solid-js: "npm:^1.9.20"
+    solid-transition-group: "npm:^0.2.3"
+    superjson: "npm:^2.2.6"
+  checksum: 10/211e3dc16c95ae5edefafc614afd333a20cbbfcb1e0c01640b823fffb0288f1d301c13bd5aff901d06e5341b2ba84401f7dfac67abb7dbbdcdd9747017d971e4
+  languageName: node
+  linkType: hard
+
+"@tanstack/react-query-devtools@npm:5.108.9":
+  version: 5.108.9
+  resolution: "@tanstack/react-query-devtools@npm:5.108.9"
+  dependencies:
+    "@tanstack/query-devtools": "npm:5.108.9"
   peerDependencies:
+    "@tanstack/react-query": ^5.108.9
+    "@types/react": ^18 || ^19
     react: ^18 || ^19
-  checksum: 10/b778fbc43c2d3276195e76582430dedf74687c23fcf904f96a2e4da8d22af497a46c7b5bb185a7b7d22cb1ed8c4476eb137ed581e2f929de71745e140c9b5909
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10/9b4dee27801e1941f350a4690e04cf4cc8c87be8f834b83b92589be43812d35d7403b4918447be823f3ce153b87f382f1a847fe7624b8c9b27b861fe78e512ac
+  languageName: node
+  linkType: hard
+
+"@tanstack/react-query@npm:5.108.9":
+  version: 5.108.9
+  resolution: "@tanstack/react-query@npm:5.108.9"
+  dependencies:
+    "@tanstack/query-core": "npm:5.108.9"
+  peerDependencies:
+    "@types/react": ^18 || ^19
+    react: ^18 || ^19
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10/584ff7720673cc45d3ce03905ea2c40e7327825ba5bff4120750ccbf48c8c919efb2f0d65ce6c66de477be387db0af2c4bc8b71776c0749bd5feb2bdfc334d94
   languageName: node
   linkType: hard
 
@@ -5691,6 +5949,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@tanstack/solid-virtual@npm:^3.13.52":
+  version: 3.14.4
+  resolution: "@tanstack/solid-virtual@npm:3.14.4"
+  dependencies:
+    "@tanstack/virtual-core": "npm:3.22.2"
+  peerDependencies:
+    solid-js: ^1.3.0
+  checksum: 10/5a187d22f92cb6530b175f0a8484fdb0a9e718fc07995ce0e42d2148caf7b654fb1e74d2285485aeabc6879fb7b84e2e75aee61d3f80346404f1f0d0d6ebf621
+  languageName: node
+  linkType: hard
+
 "@tanstack/table-core@npm:8.21.3":
   version: 8.21.3
   resolution: "@tanstack/table-core@npm:8.21.3"
@@ -5702,6 +5971,13 @@ __metadata:
   version: 3.20.0
   resolution: "@tanstack/virtual-core@npm:3.20.0"
   checksum: 10/6740ca2cefacd8958aab7e3b7f4d6044128e26b694d29cb70ee1979034da317e73a7e0e185d2c78d8961be54d3de70b0f05e6d782681c4a0a1ed9dfd537ac578
+  languageName: node
+  linkType: hard
+
+"@tanstack/virtual-core@npm:3.22.2":
+  version: 3.22.2
+  resolution: "@tanstack/virtual-core@npm:3.22.2"
+  checksum: 10/eaab44aa046cd69cfbea5bbdd29bda0bce8f0dd3d8760daff9591eb18d94e1f3000dbb41a84d2959455e67d1dd2bc0879aeadbbf43db9bc1d365bbcdc4039638
   languageName: node
   linkType: hard
 
@@ -8991,6 +9267,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"copy-anything@npm:^4":
+  version: 4.1.5
+  resolution: "copy-anything@npm:4.1.5"
+  checksum: 10/cea600c6472cbf561762bb6adfb3ada0a56f8fe4eb30fe9f31f19b7adda153d13f0e3134a9fa73f61c4601f946069571c756d09ffde305e8990f9adbf4bc0cc6
+  languageName: node
+  linkType: hard
+
 "core-js-compat@npm:^3.48.0":
   version: 3.48.0
   resolution: "core-js-compat@npm:3.48.0"
@@ -9345,6 +9628,13 @@ __metadata:
   version: 3.2.3
   resolution: "csstype@npm:3.2.3"
   checksum: 10/ad41baf7e2ffac65ab544d79107bf7cd1a4bb9bab9ac3302f59ab4ba655d5e30942a8ae46e10ba160c6f4ecea464cc95b975ca2fefbdeeacd6ac63f12f99fe1f
+  languageName: node
+  linkType: hard
+
+"csstype@npm:^3.1.0":
+  version: 3.2.4
+  resolution: "csstype@npm:3.2.4"
+  checksum: 10/e4d214eacb6607738c2e3f7bb5298358be5c06e2a8370c939c0287103ad8f649f40711c02011d8bcf9ff5512c1af10ccaa32bd87b68f4ff281e2b0429248bda7
   languageName: node
   linkType: hard
 
@@ -14871,8 +15161,8 @@ __metadata:
     "@svgr/webpack": "npm:^8.1.0"
     "@swc/core": "npm:^1.6.13"
     "@swc/jest": "npm:^0.2.36"
-    "@tanstack/react-query": "npm:5.102.8"
-    "@tanstack/react-query-devtools": "npm:5.102.8"
+    "@tanstack/react-query": "npm:5.108.9"
+    "@tanstack/react-query-devtools": "npm:5.108.9"
     "@tanstack/react-table": "npm:^8.21.3"
     "@tanstack/react-virtual": "npm:^3.13.18"
     "@testing-library/dom": "npm:^10.3.2"
@@ -18916,6 +19206,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"remove-accents@npm:0.5.0":
+  version: 0.5.0
+  resolution: "remove-accents@npm:0.5.0"
+  checksum: 10/4aa1a9d0c18468515a33c6760b0f8e28dfbceddcb846fac90b2189445445b27b11cc1df9fbceb97b4449438bc13250d77b27d4ab325b2d69933acc156d6c5b50
+  languageName: node
+  linkType: hard
+
 "renderkid@npm:^3.0.0":
   version: 3.0.0
   resolution: "renderkid@npm:3.0.0"
@@ -19450,6 +19747,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"seroval-plugins@npm:~1.6.8":
+  version: 1.6.12
+  resolution: "seroval-plugins@npm:1.6.12"
+  peerDependencies:
+    seroval: ^1.0
+  checksum: 10/c42479555cdc12f21033682da10491b905e6fbf12e5bcd2bb28538875bd73c8f4d1a0befee28e16d36bd99b00e38f3dc08608db04748d288ed72f83b8c87490b
+  languageName: node
+  linkType: hard
+
+"seroval@npm:~1.6.11":
+  version: 1.6.12
+  resolution: "seroval@npm:1.6.12"
+  checksum: 10/839b5cb6850d3de89436077fae6eb90fcce743ceb1cd9a1cc5e571df12404997ac2ae8f2b96618303b03ceb1f77f6c39dafd9154d1e9cc3155473859ed35291e
+  languageName: node
+  linkType: hard
+
 "serve-index@npm:^1.9.1":
   version: 1.9.2
   resolution: "serve-index@npm:1.9.2"
@@ -19755,6 +20068,51 @@ __metadata:
     ip-address: "npm:^10.0.1"
     smart-buffer: "npm:^4.2.0"
   checksum: 10/d19366c95908c19db154f329bbe94c2317d315dc933a7c2b5101e73f32a555c84fb199b62174e1490082a593a4933d8d5a9b297bde7d1419c14a11a965f51356
+  languageName: node
+  linkType: hard
+
+"solid-js@npm:^1.9.20":
+  version: 1.9.21
+  resolution: "solid-js@npm:1.9.21"
+  dependencies:
+    csstype: "npm:^3.1.0"
+    seroval: "npm:~1.6.11"
+    seroval-plugins: "npm:~1.6.8"
+  checksum: 10/3dc371cca48a0ed3b0582b7012e5a2091f86b5f14467ceca042db7485c3e1c69e6951a4c0fbaa674ab29249a6d2787fde4ebd3fe5bcd2a7e16cb2a2968f68181
+  languageName: node
+  linkType: hard
+
+"solid-presence@npm:^0.2.0":
+  version: 0.2.0
+  resolution: "solid-presence@npm:0.2.0"
+  dependencies:
+    "@corvu/utils": "npm:~0.4.2"
+  peerDependencies:
+    solid-js: ^1.8
+  checksum: 10/248fc7d509c66f3022955b8937b702d9f979a08be34a95b9404c6f3b8d1b013cfd69058fbe2f3526b6ca9f154d1c6f9d681068ba91ae7cf17c5412aa1c81616e
+  languageName: node
+  linkType: hard
+
+"solid-prevent-scroll@npm:^0.1.11":
+  version: 0.1.11
+  resolution: "solid-prevent-scroll@npm:0.1.11"
+  dependencies:
+    "@corvu/utils": "npm:~0.4.2"
+  peerDependencies:
+    solid-js: ^1.8
+  checksum: 10/0231e8cbf9034401e068b30df069eed14d36ef2373c4defcddcb61a4690b9d9c71836cf16b290c7f42db4c9230cab79929a01eaae4013ed95a04d4a2f7bbc157
+  languageName: node
+  linkType: hard
+
+"solid-transition-group@npm:^0.2.3":
+  version: 0.2.3
+  resolution: "solid-transition-group@npm:0.2.3"
+  dependencies:
+    "@solid-primitives/refs": "npm:^1.0.5"
+    "@solid-primitives/transition-group": "npm:^1.0.2"
+  peerDependencies:
+    solid-js: ^1.6.12
+  checksum: 10/b89de30f2dd4eae0568905cde3085ef03c2623a4b3ba21e1d958c1ece2f3e080dab1e111a64a2efe184827948eef9fe2407c2adc1840e8da3d944f1f9558a547
   languageName: node
   linkType: hard
 
@@ -20385,6 +20743,15 @@ __metadata:
   bin:
     stylelint: bin/stylelint.mjs
   checksum: 10/c6b34ee66dfe20f91ed0831340581667254e4ea231ff4da0be2a77ecfcb0fc4a2f6b68b1719822adadcfdcf6a1f3499278b7d8c989ea6a402673aa9f7a9f108d
+  languageName: node
+  linkType: hard
+
+"superjson@npm:^2.2.6":
+  version: 2.2.7
+  resolution: "superjson@npm:2.2.7"
+  dependencies:
+    copy-anything: "npm:^4"
+  checksum: 10/57e2d185067e5a0a32674fdbc26896a0df3c049615cfa266d1f305b5c412c1390f2b98f2ab8ee7f20b0c85ecf40039b7468b744e8329ae1235636dd439237240
   languageName: node
   linkType: hard
 
