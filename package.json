@@ -31,6 +31,7 @@
     "analyze": "source-map-explorer 'dist/*.js'",
     "analyze:webpack": "webpack --analyze -c ./webpack.prod.config.js",
     "size-limit": "size-limit",
+    "bundle-size:compare": "node scripts/bundle-size/compare.mjs",
     "generate:analytics-types": "node scripts/generate-analytics-types.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
