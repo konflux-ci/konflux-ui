@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { FilterType } from '~/components/Filter/utils/filter-utils';
+import { NAMESPACE_THRESHOLD } from '~/consts/release-monitor';
 import { NamespaceKind } from '~/types';
 
 interface UseNamespacesToFetchParams {
@@ -12,8 +13,6 @@ interface UseNamespacesToFetchParams {
   threshold?: number;
 }
 
-const DEFAULT_THRESHOLD = 10;
-
 /**
  * Custom hook to manage which namespaces should be fetched for release monitoring.
  * Handles initialization logic based on namespace count threshold and filter state.
@@ -25,7 +24,7 @@ export const useNamespacesToFetch = ({
   lastUsedNamespace,
   setFilters,
   selectedNamespaces,
-  threshold = DEFAULT_THRESHOLD,
+  threshold = NAMESPACE_THRESHOLD,
 }: UseNamespacesToFetchParams) => {
   const [namespacesToFetch, setNamespacesToFetch] = React.useState<string[]>([]);
   const namespaceFilterInitializedRef = React.useRef<boolean>(false);
