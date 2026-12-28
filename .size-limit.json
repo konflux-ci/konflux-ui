@@ -28,6 +28,36 @@
     "gzip": true
   },
   {
+    "name": "ai-chat-dock",
+    "path": "dist/ai-chat-dock.*.js",
+    "limit": "6.8 kB",
+    "gzip": true
+  },
+  {
+    "name": "component-activity",
+    "path": "dist/component-activity.*.js",
+    "limit": "4.1 kB",
+    "gzip": true
+  },
+  {
+    "name": "component-commit-details",
+    "path": "dist/component-commit-details.*.js",
+    "limit": "3.7 kB",
+    "gzip": true
+  },
+  {
+    "name": "component-groups",
+    "path": "dist/component-groups.*.js",
+    "limit": "2.3 kB",
+    "gzip": true
+  },
+  {
+    "name": "mintmaker-schedule",
+    "path": "dist/mintmaker-schedule.*.js",
+    "limit": "2.5 kB",
+    "gzip": true
+  },
+  {
     "name": "main-css",
     "path": "dist/main.css",
     "limit": "8 kB",
