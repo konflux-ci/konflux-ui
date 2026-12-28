@@ -11,6 +11,7 @@ import {
 } from '~/components/Filter/utils/monitoredreleases-filter-utils';
 import PageLayout from '~/components/PageLayout/PageLayout';
 import { PipelineRunLabel } from '~/consts/pipelinerun';
+import { NAMESPACE_THRESHOLD } from '~/consts/release-monitor';
 import { getReleaseStatus } from '~/hooks/useReleaseStatus';
 import { useSortedResources } from '~/hooks/useSortedResources';
 import { Table } from '~/shared';
@@ -34,8 +35,6 @@ const sortPaths: Record<SortableHeaders, string> = {
   [SortableHeaders.name]: 'metadata.name',
   [SortableHeaders.completionTime]: 'status.completionTime',
 };
-
-const NAMESPACE_THRESHOLD = 10;
 
 const ReleaseMonitorListView: React.FunctionComponent = () => {
   const { filters: unparsedFilters, setFilters, onClearFilters } = React.useContext(FilterContext);
