@@ -36,6 +36,14 @@ function statusFromCounts(
   return 'unknown';
 }
 
+/**
+ * Returns available reports while discovery and log requests continue.
+ *
+ * @param applicationName - Application whose components and Conforma reports are loaded.
+ * @returns Progressive report data. `error` is set for component-list failures or TaskRun-list
+ * failures when there are no components available for fallback; `partialLogError` reports
+ * incomplete discovery or log results while keeping the view available.
+ */
 export const useApplicationConformaResults = (
   applicationName: string,
 ): ApplicationConformaResults => {
@@ -59,9 +67,16 @@ export const useApplicationConformaResults = (
     applicationName,
   });
 
-  const loaded = Boolean(namespace?.length && componentsLoaded && taskRunsLoaded);
-  const settling = !fillInSettled || !logsSettled;
-  const fatalError = componentsError ?? taskRunsError;
+  const hasResults = conformaByComponent.size > 0;
+  const loaded = Boolean(
+    namespace?.length &&
+    (componentsLoaded || componentsError) &&
+    (taskRunsLoaded || hasResults || componentsError),
+  );
+  const settling = !taskRunsLoaded || !fillInSettled || !logsSettled;
+  const fatalError = componentsError ?? (appComponents.length === 0 ? taskRunsError : undefined);
+  const partialError =
+    aggregatedLogError ?? (!fillInSettled ? taskRunsError : undefined);
 
   return React.useMemo((): ApplicationConformaResults => {
     if (!namespace?.length) {
@@ -131,11 +146,11 @@ export const useApplicationConformaResults = (
       loaded,
       settling,
       error: fatalError,
-      partialLogError: aggregatedLogError,
+      partialLogError: partialError,
       refresh,
     };
   }, [
-    aggregatedLogError,
+    partialError,
     appComponents,
     conformaByComponent,
     fatalError,

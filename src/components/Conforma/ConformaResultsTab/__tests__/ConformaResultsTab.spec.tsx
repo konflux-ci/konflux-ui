@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { POLICY_EXCEPTION_RULE_CODES } from '~/components/Conforma/policy-exception-utils';
 import { POLICY_EXCEPTION_FILTER_KEY } from '~/components/Conforma/usePolicyExceptionFilter';
 import type { ApplicationConformaResults, ConformaResultRow } from '~/types/conforma';
@@ -582,6 +583,32 @@ describe('ConformaResultsTab', () => {
       expect(tableText()).toContain('volatile_config.expiring_rule');
       expect(tableText()).not.toContain('cve.missing_cve_scan_results');
       expect(tableText()).not.toContain('tasks.deprecated_api');
+    });
+
+    it('keeps the policy filter active as results arrive and partial loading settles', async () => {
+      const user = userEvent.setup();
+      mockUseApplicationConformaResults.mockReturnValue({
+        ...mixedResults,
+        settling: true,
+        allResults: [plainWarningRow],
+      });
+      const { rerender } = routerRenderer(<ConformaResultsTab />);
+      await user.click(screen.getByRole('switch', { name: /show policy exceptions/i }));
+      expect(screen.queryByText('No results match the current filters.')).not.toBeInTheDocument();
+
+      mockUseApplicationConformaResults.mockReturnValue({
+        ...mixedResults,
+        partialLogError: new Error('One component failed'),
+      });
+      rerender(<ConformaResultsTab />);
+      expect(screen.getByRole('switch', { name: /show policy exceptions/i })).toBeChecked();
+      expect(screen.getByTestId('conforma-grouped-table')).toHaveTextContent(exceptionRow.code);
+      expect(screen.getByTestId('conforma-grouped-table')).not.toHaveTextContent(
+        plainWarningRow.code,
+      );
+      expect(screen.getByTestId('conforma-grouped-table')).not.toHaveTextContent(violationRow.code);
+      expect(screen.queryByLabelText('Updating summary')).not.toBeInTheDocument();
+      expect(screen.getByTestId('conforma-partial-log-error')).toBeInTheDocument();
     });
 
     it('attaches the Warning status label and a label for every policy exception rule', () => {

@@ -177,6 +177,17 @@ describe('useTaskRunsV2', () => {
     ]);
   });
 
+  it('requests the full bounded batch from KubeArchive instead of its default 30 records', () => {
+    renderHookWithQueryClient(() => useTaskRunsV2('large-ns', { limit: 183 }), {
+      client: queryClient,
+    });
+    expect(mockUseKubearchiveListResourceQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ namespace: 'large-ns', limit: 183 }),
+      TaskRunModel,
+      expect.anything(),
+    );
+  });
+
   describe('when using Tekton Results (feature flag disabled)', () => {
     beforeEach(() => {
       mockUseIsOnFeatureFlag.mockReturnValue(false);

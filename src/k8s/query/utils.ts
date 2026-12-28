@@ -76,8 +76,14 @@ export const createListqueryOptions = <TResource extends K8sResourceCommon[]>(
 ): UseQueryOptions<TResource> => {
   return {
     queryKey: createQueryKeys({ ...args, prefix: args.fetchOptions?.requestInit?.pathPrefix }),
-    queryFn: () => {
-      return K8sListResourceItems(args).then(filterData);
+    queryFn: ({ signal }) => {
+      return K8sListResourceItems({
+        ...args,
+        fetchOptions: {
+          ...args.fetchOptions,
+          requestInit: { ...args.fetchOptions?.requestInit, signal },
+        },
+      }).then(filterData);
     },
     ...options,
   };

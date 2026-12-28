@@ -39,15 +39,19 @@ export function useKubearchiveListResourceQuery<
   queryOptions?: TQueryInfiniteOptions<T[], Error, TData>,
 ): UseInfiniteQueryResult<TData, Error> {
   const k8sQueryOptions = convertToKubearchiveQueryParams(resourceInit);
-  const queryKey = createQueryKeys({ model, queryOptions: k8sQueryOptions, prefix: 'kubearchive' });
+  const queryKey = [
+    ...createQueryKeys({ model, queryOptions: k8sQueryOptions, prefix: 'kubearchive' }),
+    { limit: resourceInit?.limit ?? KUBEARCHIVE_RESOURCE_LIMIT },
+  ];
   const { isKubearchiveEnabled } = useIsKubeArchiveEnabled();
   return useInfiniteQuery<T[], Error, TData>({
     ...(queryOptions ?? {}),
     enabled: isKubearchiveEnabled && (queryOptions?.enabled ?? true),
     queryKey,
-    queryFn: async ({ pageParam = undefined }) => {
+    queryFn: async ({ pageParam = undefined, signal }) => {
       const pagedOptions = {
         model,
+        fetchOptions: { requestInit: { signal } },
         queryOptions: {
           ...(k8sQueryOptions || {}),
           queryParams: {

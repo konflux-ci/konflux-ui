@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Alert, AlertVariant, Card, CardBody, CardTitle } from '@patternfly/react-core';
+import { Alert, AlertVariant, Card, CardBody, CardTitle, Spinner } from '@patternfly/react-core';
 import { OutlinedClockIcon } from '@patternfly/react-icons/dist/esm/icons/outlined-clock-icon';
 import { t_global_icon_color_subtle as subtleColor } from '@patternfly/react-tokens/dist/js/t_global_icon_color_subtle';
 import { ConformaSummaryBarSection } from '~/components/Conforma/ConformaSummaryBarSection';
@@ -52,6 +52,11 @@ const IssuesPolicyExceptionCard: React.FC = () => {
             />
             <PolicyExceptionList exceptions={exceptions} className="pf-v6-u-mt-md" />
           </>
+        )}
+        {loaded && !error && settling && (
+          <div role="status" className="pf-v6-u-mt-md">
+            <Spinner isInline aria-hidden="true" /> Loading more policy results…
+          </div>
         )}
         {loaded && !error && partialError && (
           <Alert
