@@ -1,3 +1,5 @@
+import * as React from 'react';
+import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { KONFLUX_AI_ERROR_PERMISSION } from '~/components/AIChat/chat-errors';
@@ -21,6 +23,18 @@ beforeEach(() => {
 
 jest.mock('~/components/AIChat/history/useConversationList');
 jest.mock('~/components/AIChat/history/useConversationNavigation');
+
+const HistoryDrawerHarness: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <AIChatHistoryDrawer
+    isHistoryEnabled
+    isChatVisible
+    displayMode={ChatbotDisplayMode.default}
+    onCloseChat={jest.fn()}
+  >
+    {children}
+  </AIChatHistoryDrawer>
+);
+
 const openRowMenu = async () => {
   const user = userEvent.setup();
   const selectConversation = jest.fn();
@@ -46,9 +60,7 @@ const openRowMenu = async () => {
   });
   renderWithQueryClient(
     <ModalProvider>
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        Transcript
-      </AIChatHistoryDrawer>
+      <HistoryDrawerHarness>Transcript</HistoryDrawerHarness>
     </ModalProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Chat history drawer' }));
@@ -157,6 +169,7 @@ it('opens a row action without selecting that conversation and preserves search 
   await user.click(screen.getByRole('textbox', { name: /name/i }));
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog', { name: 'Rename conversation' })).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Search conversations' })).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Search conversations' })).toHaveValue('Build');
   expect(selectConversation).not.toHaveBeenCalled();
 });

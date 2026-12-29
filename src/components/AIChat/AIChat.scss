@@ -18,6 +18,9 @@
 
   .pf-chatbot {
     z-index: var(--pf-t--global--z-index--xl);
+  }
+
+  .pf-chatbot--default {
     // PF default is 30rem; widen the floating overlay panel
     width: 45rem;
 

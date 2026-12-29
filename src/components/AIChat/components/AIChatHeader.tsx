@@ -14,6 +14,7 @@ type AIChatHeaderProps = {
   isHistoryEnabled: boolean;
   onToggleDrawer: () => void;
   historyToggleRef?: React.Ref<HTMLButtonElement>;
+  actions?: React.ReactNode;
 };
 
 export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
@@ -22,6 +23,7 @@ export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
   isHistoryEnabled,
   onToggleDrawer,
   historyToggleRef,
+  actions,
 }) => (
   <ChatbotHeader>
     <ChatbotHeaderMain>
@@ -33,10 +35,15 @@ export const AIChatHeader: React.FC<AIChatHeaderProps> = ({
         />
       ) : null}
       <ChatbotHeaderTitle>
-        <KonfluxLogo aria-label="Konflux" className="ai-chat__brand" height={36} />
+        <KonfluxLogo
+          aria-label="Konflux"
+          className="ai-chat__brand pf-v6-u-flex-shrink-0"
+          height={36}
+        />
       </ChatbotHeaderTitle>
     </ChatbotHeaderMain>
     <ChatbotHeaderActions>
+      {actions}
       <ChatbotHeaderCloseButton onClick={onClose} />
     </ChatbotHeaderActions>
   </ChatbotHeader>

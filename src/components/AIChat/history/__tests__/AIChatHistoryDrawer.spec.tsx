@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { ChatbotDisplayMode } from '@patternfly/chatbot/dist/dynamic/Chatbot';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AIChatHistoryDrawer } from '~/components/AIChat/history/AIChatHistoryDrawer';
@@ -22,20 +23,30 @@ jest.mock('~/components/AIChat/components/AIChatHeader', () => ({
     onToggleDrawer,
     historyToggleRef,
     isDrawerOpen,
+    actions,
+    onClose,
   }: {
     onToggleDrawer: () => void;
     historyToggleRef?: React.Ref<HTMLButtonElement>;
     isDrawerOpen: boolean;
+    actions?: React.ReactNode;
+    onClose: () => void;
   }) => (
-    <button
-      type="button"
-      ref={historyToggleRef}
-      aria-expanded={isDrawerOpen}
-      aria-label="Chat history menu"
-      onClick={onToggleDrawer}
-    >
-      History
-    </button>
+    <>
+      <button
+        type="button"
+        ref={historyToggleRef}
+        aria-expanded={isDrawerOpen}
+        aria-label="Chat history menu"
+        onClick={onToggleDrawer}
+      >
+        History
+      </button>
+      {actions}
+      <button type="button" aria-label="Close" onClick={onClose}>
+        Close
+      </button>
+    </>
   ),
 }));
 
@@ -123,6 +134,42 @@ jest.mock('@patternfly/chatbot/dist/dynamic/ChatbotAlert', () => ({
   ),
 }));
 
+const DrawerHarness: React.FC<{
+  displayMode?: ChatbotDisplayMode;
+  headerActions?: React.ReactNode;
+  onCloseChat?: () => void;
+}> = ({ displayMode = ChatbotDisplayMode.default, headerActions, onCloseChat }) => (
+  <AIChatHistoryDrawer
+    isHistoryEnabled
+    isChatVisible
+    displayMode={displayMode}
+    headerActions={headerActions}
+    onCloseChat={onCloseChat ?? jest.fn()}
+  >
+    <div>chat body</div>
+  </AIChatHistoryDrawer>
+);
+
+const renderDrawer = (
+  overrides: {
+    displayMode?: ChatbotDisplayMode;
+    headerActions?: React.ReactNode;
+    onCloseChat?: jest.Mock;
+  } = {},
+) => {
+  const onCloseChat = overrides.onCloseChat ?? jest.fn();
+
+  render(
+    <DrawerHarness
+      displayMode={overrides.displayMode}
+      headerActions={overrides.headerActions}
+      onCloseChat={onCloseChat}
+    />,
+  );
+
+  return { onCloseChat };
+};
+
 describe('AIChatHistoryDrawer', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -152,11 +199,7 @@ describe('AIChatHistoryDrawer', () => {
 
   it('refreshes once on open and filters by displayed label without extra refreshes', async () => {
     const user = userEvent.setup();
-    render(
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        <div>chat body</div>
-      </AIChatHistoryDrawer>,
-    );
+    renderDrawer();
 
     await user.click(screen.getByRole('button', { name: 'Chat history menu' }));
     expect(mockRefresh).toHaveBeenCalledTimes(1);
@@ -171,11 +214,7 @@ describe('AIChatHistoryDrawer', () => {
     const user = userEvent.setup();
     mockSelectConversation.mockResolvedValue({ ok: false, message: 'gone' });
 
-    render(
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        <div>chat body</div>
-      </AIChatHistoryDrawer>,
-    );
+    renderDrawer();
 
     await user.click(screen.getByRole('button', { name: 'Chat history menu' }));
     await user.click(screen.getByRole('button', { name: 'Pipeline failure' }));
@@ -186,14 +225,11 @@ describe('AIChatHistoryDrawer', () => {
     expect(screen.getByTestId('history-panel')).toBeInTheDocument();
   });
 
-  it('closes the drawer after a successful selection', async () => {
+  it('closes the drawer after a successful selection without closing the chat', async () => {
     const user = userEvent.setup();
+    const onCloseChat = jest.fn();
 
-    render(
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        <div>chat body</div>
-      </AIChatHistoryDrawer>,
-    );
+    renderDrawer({ onCloseChat });
 
     await user.click(screen.getByRole('button', { name: 'Chat history menu' }));
     await user.click(screen.getByRole('button', { name: 'Pipeline failure' }));
@@ -201,6 +237,22 @@ describe('AIChatHistoryDrawer', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('history-panel')).not.toBeInTheDocument();
     });
+    expect(onCloseChat).not.toHaveBeenCalled();
+  });
+
+  it('closes only the drawer when Close is pressed while history is open', async () => {
+    const user = userEvent.setup();
+    const onCloseChat = jest.fn();
+
+    renderDrawer({ onCloseChat });
+
+    await user.click(screen.getByRole('button', { name: 'Chat history menu' }));
+    expect(screen.getByTestId('history-panel')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByTestId('history-panel')).not.toBeInTheDocument();
+    expect(onCloseChat).not.toHaveBeenCalled();
   });
 
   it('keeps a reopened drawer open when an earlier selection completes', async () => {
@@ -210,11 +262,7 @@ describe('AIChatHistoryDrawer', () => {
       finish = resolve;
     });
     mockSelectConversation.mockReturnValue(selection);
-    render(
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        Chat
-      </AIChatHistoryDrawer>,
-    );
+    renderDrawer();
 
     const toggle = screen.getByRole('button', { name: 'Chat history menu' });
     await user.click(toggle);
@@ -241,11 +289,7 @@ describe('AIChatHistoryDrawer', () => {
       startNewChat: mockStartNewChat,
     });
 
-    render(
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        <div>chat body</div>
-      </AIChatHistoryDrawer>,
-    );
+    renderDrawer();
 
     await user.click(screen.getByRole('button', { name: 'Chat history menu' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/Conversation not found/);
@@ -262,16 +306,29 @@ describe('AIChatHistoryDrawer', () => {
       refresh: mockRefresh,
     });
 
-    render(
-      <AIChatHistoryDrawer isHistoryEnabled isChatVisible onCloseChat={jest.fn()}>
-        <div>chat body</div>
-      </AIChatHistoryDrawer>,
-    );
+    renderDrawer();
 
     await user.click(screen.getByRole('button', { name: 'Chat history menu' }));
     await user.click(screen.getByRole('button', { name: 'Retry loading conversations' }));
 
     expect(mockRefresh).toHaveBeenCalledTimes(2);
     expect(mockClearCommandError).not.toHaveBeenCalled();
+  });
+
+  it('renders header actions in the chat header', async () => {
+    const user = userEvent.setup();
+    const onToggleDisplayMode = jest.fn();
+
+    renderDrawer({
+      headerActions: (
+        <button type="button" onClick={onToggleDisplayMode}>
+          Display mode
+        </button>
+      ),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Display mode' }));
+
+    expect(onToggleDisplayMode).toHaveBeenCalledTimes(1);
   });
 });
