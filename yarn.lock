@@ -22626,8 +22626,8 @@ __metadata:
   linkType: hard
 
 "zustand@npm:^5.0.4":
-  version: 5.0.16
-  resolution: "zustand@npm:5.0.16"
+  version: 5.1.1
+  resolution: "zustand@npm:5.1.1"
   peerDependencies:
     "@types/react": ">=18.0.0"
     immer: ">=9.0.6"
@@ -22642,7 +22642,7 @@ __metadata:
       optional: true
     use-sync-external-store:
       optional: true
-  checksum: 10/45368207c592cb958007090b85736c78a618f137a996cdd2f3c1975cff784d59897adbe79a7a59f8742eef0b20b35b10dcbdf9e6300e14ec2ea7fe11cc4540ce
+  checksum: 10/58a586a2a27bf59663e8cb4bcaf69be38aa420e6314b0adefadfb18b3c66aea1dc07380cee2e5d65c7000d2628cb1785045dc22058243c1bf66a7e09c978433e
   languageName: node
   linkType: hard
 
