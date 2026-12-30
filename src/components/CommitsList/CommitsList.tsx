@@ -176,7 +176,7 @@ const CommitsList: React.FC<CommitsListProps> = ({ componentName, versionRevisio
         getRowId={(row) => row.sha}
         aria-label="Commit list"
         columnStateKey={COMMITS_LIST_COLUMN_STATE_KEY}
-        hasNextPage={hasNextPage}
+        hasNextPage={hasNextPage && !needsMoreRows}
         isFetchingNextPage={isFetchingNextPage}
         fetchNextPage={getNextPage}
         enableSorting
