@@ -382,7 +382,7 @@ describe('BuildSidePanel', () => {
       expect(screen.getByText('Created at')).toBeInTheDocument();
     });
 
-    it('should handle missing duration (no startTime or completionTime)', () => {
+    it('should show a dash for duration when startTime and completionTime are missing', () => {
       const pipelineRun = createMockPipelineRun({
         status: {
           pipelineSpec: {
@@ -395,7 +395,8 @@ describe('BuildSidePanel', () => {
       render(<BuildSidePanel workflowNode={workflowNode} onClose={mockOnClose} />);
 
       expect(screen.getByText('Duration')).toBeInTheDocument();
-      expect(screen.getByText('less than a second')).toBeInTheDocument();
+      expect(screen.getByText('Duration').closest('div')).toHaveTextContent('-');
+      expect(screen.queryByText('less than a second')).not.toBeInTheDocument();
     });
 
     it('should handle different pipeline statuses', () => {

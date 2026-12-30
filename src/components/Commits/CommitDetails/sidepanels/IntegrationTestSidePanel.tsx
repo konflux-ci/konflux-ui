@@ -16,6 +16,7 @@ import {
 import { ElementModel, GraphElement } from '@patternfly/react-topology';
 import { FeatureFlagIndicator } from '~/feature-flags/FeatureFlagIndicator';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
+import { Duration } from '~/shared/components/duration';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import { getPipelineRunMetadata } from '~/utils/pipelinerun-metadata';
 import PipelineIcon from '../../../../assets/pipelineIcon.svg';
@@ -32,7 +33,6 @@ import { getPLRLogSnippet } from '../../../../shared/components/pipeline-run-log
 import { Timestamp } from '../../../../shared/components/timestamp/Timestamp';
 import { useNamespace } from '../../../../shared/providers/Namespace';
 import { PipelineRunKind } from '../../../../types';
-import { calculateDuration } from '../../../../utils/pipeline-utils';
 import ScanDescriptionListGroup from '../../../PipelineRun/PipelineRunDetailsView/tabs/ScanDescriptionListGroup';
 import { StatusIconWithTextLabel } from '../../../topology/StatusIcon';
 import { CommitWorkflowNodeModelData } from '../visualization/commit-visualization-types';
@@ -61,17 +61,6 @@ const IntegrationTestSidePanel: React.FC<
     namespace,
     integrationTestPipeline?.metadata.name,
   );
-
-  const duration = integrationTestPipeline
-    ? calculateDuration(
-        typeof integrationTestPipeline.status?.startTime === 'string'
-          ? integrationTestPipeline.status?.startTime
-          : '',
-        typeof integrationTestPipeline.status?.completionTime === 'string'
-          ? integrationTestPipeline.status?.completionTime
-          : '',
-      )
-    : '-';
 
   const pipelineRunFailed = (getPLRLogSnippet(integrationTestPipeline, taskRuns) ||
     {}) as ErrorDetailsWithStaticLog;
@@ -126,7 +115,12 @@ const IntegrationTestSidePanel: React.FC<
           </DescriptionListGroup>
           <DescriptionListGroup>
             <DescriptionListTerm>Duration</DescriptionListTerm>
-            <DescriptionListDescription>{duration ?? '-'}</DescriptionListDescription>
+            <DescriptionListDescription>
+              <Duration
+                startTime={integrationTestPipeline?.status?.startTime}
+                endTime={integrationTestPipeline?.status?.completionTime}
+              />
+            </DescriptionListDescription>
           </DescriptionListGroup>
           <DescriptionListGroup>
             <DescriptionListTerm>Type</DescriptionListTerm>

@@ -14,6 +14,7 @@ import {
 import { ElementModel, GraphElement } from '@patternfly/react-topology';
 import { FeatureFlagIndicator } from '~/feature-flags/FeatureFlagIndicator';
 import { useTaskRunsForPipelineRuns } from '~/hooks/useTaskRunsV2';
+import { Duration } from '~/shared/components/duration';
 import { useNamespace } from '~/shared/providers/Namespace';
 import { getPipelineRunDetailsPath } from '~/utils/pipeline-run-routes';
 import PipelineIcon from '../../../../assets/pipelineIcon.svg';
@@ -26,11 +27,7 @@ import {
 } from '../../../../routes/paths';
 import { Timestamp } from '../../../../shared/components/timestamp/Timestamp';
 import { PipelineRunKind } from '../../../../types';
-import {
-  calculateDuration,
-  pipelineRunStatus,
-  isPipelineV1Beta1,
-} from '../../../../utils/pipeline-utils';
+import { pipelineRunStatus, isPipelineV1Beta1 } from '../../../../utils/pipeline-utils';
 import { getPipelineRunMetadata } from '../../../../utils/pipelinerun-metadata';
 import RunParamsList from '../../../PipelineRun/PipelineRunDetailsView/tabs/RunParamsList';
 import RunResultsList from '../../../PipelineRun/PipelineRunDetailsView/tabs/RunResultsList';
@@ -58,13 +55,6 @@ const BuildSidePanel: React.FC<React.PropsWithChildren<PipelineSidePanelBodyProp
   if (!pipelineRun) {
     return null;
   }
-
-  const duration = calculateDuration(
-    typeof pipelineRun.status?.startTime === 'string' ? pipelineRun.status?.startTime : '',
-    typeof pipelineRun.status?.completionTime === 'string'
-      ? pipelineRun.status?.completionTime
-      : '',
-  );
 
   const pipelineStatus = pipelineRunStatus(pipelineRun);
 
@@ -117,7 +107,12 @@ const BuildSidePanel: React.FC<React.PropsWithChildren<PipelineSidePanelBodyProp
           </DescriptionListGroup>
           <DescriptionListGroup>
             <DescriptionListTerm>Duration</DescriptionListTerm>
-            <DescriptionListDescription>{duration ?? '-'}</DescriptionListDescription>
+            <DescriptionListDescription>
+              <Duration
+                startTime={pipelineRun.status?.startTime}
+                endTime={pipelineRun.status?.completionTime}
+              />
+            </DescriptionListDescription>
           </DescriptionListGroup>
           <DescriptionListGroup>
             <DescriptionListTerm>Type</DescriptionListTerm>
