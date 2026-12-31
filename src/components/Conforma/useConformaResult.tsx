@@ -72,7 +72,13 @@ export const useConformaResultFromLogs = (
     if (!currentTaskRun) return;
 
     let cancelled = false;
-    resolveConformaResultFromTaskRun(namespace, currentTaskRun, isKubearchiveEnabled)
+    const controller = new AbortController();
+    resolveConformaResultFromTaskRun(
+      namespace,
+      currentTaskRun,
+      isKubearchiveEnabled,
+      controller.signal,
+    )
       .then((result) => {
         if (!cancelled) {
           setCrJson(result);
@@ -90,6 +96,7 @@ export const useConformaResultFromLogs = (
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     loaded,
