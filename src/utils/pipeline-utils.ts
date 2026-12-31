@@ -278,11 +278,23 @@ export const taskResultsStatus = (taskResults: TektonResultsRun[]): runStatus =>
 
 const TASKRUN_POD_WARNING_DIAGNOSTIC_PREFIX = 'Last observed Pod warning:';
 
+/**
+ * Extracts a Pod warning from the first Succeeded condition, regardless of its status.
+ *
+ * @param taskRun - TaskRun whose condition message may contain a Pod warning.
+ * @returns The exact suffix starting at the first `Last observed Pod warning:` marker,
+ * or undefined when that condition has no message or the marker is absent. Quoted markers
+ * are also recognized; the unstructured message does not establish the warning's origin.
+ */
 export const getTaskRunInfrastructureDiagnostic = (taskRun?: TaskRunKind): string | undefined => {
   const message = taskRun?.status?.conditions?.find(
     (condition) => condition.type === 'Succeeded',
   )?.message;
-  return message?.startsWith(TASKRUN_POD_WARNING_DIAGNOSTIC_PREFIX) ? message : undefined;
+  if (!message) {
+    return undefined;
+  }
+  const warningIndex = message.indexOf(TASKRUN_POD_WARNING_DIAGNOSTIC_PREFIX);
+  return warningIndex === -1 ? undefined : message.slice(warningIndex);
 };
 
 export const taskRunStatus = (taskRun: TaskRunKind): runStatus => {

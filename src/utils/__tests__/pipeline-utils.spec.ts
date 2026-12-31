@@ -43,7 +43,14 @@ describe('getTaskRunInfrastructureDiagnostic', () => {
       name: 'no message',
       resource: { ...taskRun, status: { conditions: [{ type: 'Succeeded', status: 'False' }] } },
     },
-    ...['', 'Task failed', `Failure: ${message}`, ` ${message}`].map((value) => ({
+    ...[
+      '',
+      'Task failed',
+      'TaskRun failed to finish within "1m30s".',
+      'TaskRun was cancelled.',
+      'last observed Pod warning: FailedMount: secret "missing" not found',
+      'Last observed Pod warning FailedMount: secret "missing" not found',
+    ].map((value) => ({
       name: `nonmatching message ${JSON.stringify(value)}`,
       resource: {
         ...taskRun,
@@ -62,6 +69,93 @@ describe('getTaskRunInfrastructureDiagnostic', () => {
         },
       },
     },
+    {
+      name: 'warning only in a later Succeeded condition',
+      resource: {
+        ...taskRun,
+        status: {
+          conditions: [
+            { type: 'Succeeded', status: 'False', message: 'Task failed' },
+            { type: 'Succeeded', status: 'False', message },
+          ],
+        },
+      },
+    },
+    {
+      name: 'the first Succeeded warning when a later condition also has a warning',
+      resource: {
+        ...taskRun,
+        status: {
+          conditions: [
+            { type: 'Succeeded', status: 'False', message },
+            {
+              type: 'Succeeded',
+              status: 'False',
+              message: 'Last observed Pod warning: FailedScheduling: insufficient memory',
+            },
+          ],
+        },
+      },
+      expected: message,
+    },
+    ...[
+      { name: 'a failure prefix', value: `Failure: ${message}`, expected: message },
+      { name: 'leading whitespace', value: ` ${message}`, expected: message },
+      {
+        name: 'a timeout prefix',
+        value:
+          'TaskRun failed to finish within "1m30s". Last observed Pod warning: FailedMount: secret "missing" not found',
+        expected: 'Last observed Pod warning: FailedMount: secret "missing" not found',
+      },
+      {
+        name: 'a synthetic cancellation prefix (real output not yet captured)',
+        value:
+          'TaskRun was cancelled. Last observed Pod warning: FailedMount: secret "missing" not found',
+        expected: 'Last observed Pod warning: FailedMount: secret "missing" not found',
+      },
+      {
+        name: 'a newline separator',
+        value:
+          'TaskRun failed to finish within "1m30s".\nLast observed Pod warning: FailedMount: secret "missing" not found',
+        expected: 'Last observed Pod warning: FailedMount: secret "missing" not found',
+      },
+      {
+        name: 'an exact suffix containing Unicode, line breaks, markup, and trailing spaces',
+        value:
+          'TaskRun failed. Last observed Pod warning: FailedMount: 資源 unavailable\n  <strong>missing</strong>  ',
+        expected:
+          'Last observed Pod warning: FailedMount: 資源 unavailable\n  <strong>missing</strong>  ',
+      },
+      {
+        name: 'a marker without a payload',
+        value: 'Last observed Pod warning:',
+        expected: 'Last observed Pod warning:',
+      },
+      {
+        name: 'an embedded marker without a payload',
+        value: 'TaskRun failed. Last observed Pod warning:',
+        expected: 'Last observed Pod warning:',
+      },
+      {
+        name: 'multiple markers beginning at the first occurrence',
+        value:
+          'TaskRun failed. Last observed Pod warning: FailedMount\nLast observed Pod warning: FailedScheduling',
+        expected:
+          'Last observed Pod warning: FailedMount\nLast observed Pod warning: FailedScheduling',
+      },
+      {
+        name: 'a quoted exact marker even when its origin is unverified',
+        value: 'Another message quoted "Last observed Pod warning: FailedMount"',
+        expected: 'Last observed Pod warning: FailedMount"',
+      },
+    ].map(({ name, value, expected }) => ({
+      name,
+      resource: {
+        ...taskRun,
+        status: { conditions: [{ type: 'Succeeded', status: 'False', message: value }] },
+      },
+      expected,
+    })),
     ...['False', 'Unknown', 'True'].map((status) => ({
       name: `matching message with status ${status} after another condition`,
       resource: {
