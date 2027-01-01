@@ -1,4 +1,4 @@
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, fireEvent } from '@testing-library/react';
 import { mockedValidBannerConfig } from '~/components/KonfluxBanner/__data__/banner-data';
 import { IssueSeverity } from '~/kite/issue-type';
 import { useCriticalAndMajorIssues } from '~/kite/kite-hooks';
@@ -121,7 +121,7 @@ describe('AppRoot', () => {
     expect(screen.getByRole('banner')).toBeInTheDocument();
   });
 
-  it('should set CSS custom property when banner is present', async () => {
+  it('should set CSS custom property when banner is present', () => {
     (useActiveRouteChecker as jest.Mock).mockReturnValue(() => false);
     k8sWatchMock.mockReturnValue({ data: mockedValidBannerConfig, isLoading: false, error: null });
 
@@ -139,15 +139,20 @@ describe('AppRoot', () => {
     // Mock getElementById to return our mock element
     const mockGetElementById = jest.spyOn(document, 'getElementById').mockReturnValue(mockElement);
 
-    routerRenderer(<AppRoot />);
+    jest.useFakeTimers();
+    try {
+      routerRenderer(<AppRoot />);
 
-    // Wait for the CSS custom property to be set
-    await waitFor(() => {
+      // Run the resize observer callback and the banner's 100 ms debounce.
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
       expect(mockSetProperty).toHaveBeenCalledWith('--konflux-banner-height', '60px');
-    });
-
-    mockSetProperty.mockRestore();
-    mockGetElementById.mockRestore();
+    } finally {
+      jest.useRealTimers();
+      mockSetProperty.mockRestore();
+      mockGetElementById.mockRestore();
+    }
   });
 
   it('should render AppRoot with header and sidebar', () => {
