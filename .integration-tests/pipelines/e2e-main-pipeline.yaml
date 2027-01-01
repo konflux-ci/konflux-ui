@@ -360,6 +360,7 @@ spec:
           value: '$(params.artifact-browser-url)'
 
     - name: send-slack-notification
+      timeout: 5m
       when:
         - input: '$(params.skip-slack-notification)'
           operator: notin
