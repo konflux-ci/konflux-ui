@@ -11,17 +11,13 @@ import {
 import MetadataList from '~/components/MetadataList';
 import { StatusIconWithText } from '~/components/StatusIcon/StatusIcon';
 import { useReleaseStatus } from '~/hooks/useReleaseStatus';
+import { Duration } from '~/shared/components/duration';
 import { Timestamp } from '~/shared/components/timestamp/Timestamp';
 import { ReleaseKind } from '~/types';
-import { calculateDuration } from '~/utils/pipeline-utils';
 
 type Props = { release: ReleaseKind; namespace: string; component: ReactNode; snapshot: ReactNode };
 const ReleaseMetadata = ({ release, namespace, component, snapshot }: Props) => {
   const status = useReleaseStatus(release);
-  const duration = calculateDuration(
-    typeof release.status?.startTime === 'string' ? release.status?.startTime : '',
-    typeof release.status?.completionTime === 'string' ? release.status?.completionTime : '',
-  );
 
   return (
     <>
@@ -44,7 +40,12 @@ const ReleaseMetadata = ({ release, namespace, component, snapshot }: Props) => 
             </DescriptionListGroup>
             <DescriptionListGroup>
               <DescriptionListTerm>Duration</DescriptionListTerm>
-              <DescriptionListDescription>{duration ?? '-'}</DescriptionListDescription>
+              <DescriptionListDescription>
+                <Duration
+                  startTime={release.status?.startTime}
+                  endTime={release.status?.completionTime}
+                />
+              </DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
               <DescriptionListTerm>Release Plan</DescriptionListTerm>
