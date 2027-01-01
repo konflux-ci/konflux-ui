@@ -6,3 +6,4 @@ node_modules/*
 static/*
 dist/*
 docs/**/*.md
+.agents/**/*.md
