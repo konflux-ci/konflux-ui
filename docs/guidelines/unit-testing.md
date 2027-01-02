@@ -373,6 +373,15 @@ it('should show feature when flag is enabled', () => {
 });
 ```
 
+### Pattern 10: Regression tests for bug fixes
+
+Name the test after the behavior that broke. Keep the new test in place, revert just the fix, and run the test. At least one assertion should fail for the expected reason. Restore the fix and confirm the test passes.
+
+For example, a test named `positions the experimental features tooltip below the button` must check placement. The button can have the correct accessible name even when the tooltip opens above it.
+
+- Use `userEvent.setup()` and await the hover interaction. For a tooltip rendered in a portal, use `screen.findByRole('tooltip')` to search the whole document.
+- If the rendered tooltip exposes a stable placement class or attribute, assert its value. If the library calculates placement from layout that jsdom cannot reproduce, spy on the tooltip component and check that the relevant call received `position: 'bottom'`. In that case, name the test after the prop passed to the component.
+
 ## Query Conventions
 
 ### Prefer Semantic Queries
