@@ -499,5 +499,6 @@ const [visibleColumns, setVisibleColumns] = useVisibleColumns(
 | Feature flags                 | `useIsOnFeatureFlag`                                 | `src/feature-flags/hooks`          |
 | URL filter state              | `useSearchParamBatch`                                | `src/hooks/useSearchParam`         |
 | Persistent preferences        | `useLocalStorage`                                    | `src/shared/hooks/useLocalStorage` |
+| Session-scoped state          | `useSessionStorage`                                  | `src/shared/hooks/useSessionStorage` |
 | Namespace context             | `useNamespace`                                       | `src/shared/providers/Namespace/`  |
 | RBAC permissions              | `useAccessReviewForModel`                            | `src/utils/rbac`                   |
