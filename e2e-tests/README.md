@@ -207,11 +207,10 @@ The test step runs `pr_check.sh`, which sets up the environment and executes Cyp
 
 Periodics run on a schedule (`workflow_dispatch` is also supported) and report results to Slack (`#konflux-ui-job-reports`) via `pr_check.sh send-report`.
 
-| Workflow                                                                                    | Schedule (UTC)    | Behavior                                                                                                               |
-| ------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [`periodic-job-local.yaml`](../.github/workflows/periodic-job-local.yaml)                   | Daily `0 0 * * *` | Deploys Kind + Konflux (`JOB_TYPE=periodic-local`), runs the default suite with coverage, uploads Codecov, posts Slack |
-| [`periodic-job-stage.yaml`](../.github/workflows/periodic-job-stage.yaml)                   | Daily `0 0 * * *` | Hits staging UI (`JOB_TYPE=periodic-stage`, no Kind deploy), runs the default suite, posts Slack                       |
-| [`periodic-job-stage-features.yaml`](../.github/workflows/periodic-job-stage-features.yaml) | Manual only       | Staging feature-flag suite (`SUITE=features`)                                                                          |
+| Workflow                                                                  | Schedule (UTC)    | Behavior                                                                                                               |
+| ------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [`periodic-job-local.yaml`](../.github/workflows/periodic-job-local.yaml) | Daily `0 0 * * *` | Deploys Kind + Konflux (`JOB_TYPE=periodic-local`), runs the default suite with coverage, uploads Codecov, posts Slack |
+| [`periodic-job-stage.yaml`](../.github/workflows/periodic-job-stage.yaml) | Daily `0 0 * * *` | Hits staging UI (`JOB_TYPE=periodic-stage`, no Kind deploy), runs the default suite, posts Slack                       |
 
 Related maintenance workflows (not the Cypress suite itself): [`periodic-cleanup.yaml`](../.github/workflows/periodic-cleanup.yaml) (weekly GH/Quay cleanup), [`periodic-update.yaml`](../.github/workflows/periodic-update.yaml) (weekly merge of [konflux-ci/testrepo](https://github.com/konflux-ci/testrepo) into the [hac-test/testrepo](https://github.com/hac-test/testrepo) E2E template fork via `scripts/sync_testrepo_fork.sh`), and [`periodic-watch-changes.yaml`](../.github/workflows/periodic-watch-changes.yaml) (daily Slack alert when Kind-deploy related files change on `main`).
 
