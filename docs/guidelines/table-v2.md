@@ -62,7 +62,7 @@ The main orchestrator. Composes hooks and sub-components into a full-featured ta
 | `hasNextPage`         | `boolean`                                             | No       | Whether more data is available for infinite scroll                  |
 | `isFetchingNextPage`  | `boolean`                                             | No       | Whether next page is currently loading                              |
 | `fetchNextPage`       | `() => void`                                          | No       | Callback to fetch the next page                                     |
-| `columnStateKey`      | `string`                                              | No       | localStorage key for persisting column state                        |
+| `columnStateKey`      | `string`                                              | No       | Shared key for layout in `localStorage` and sort in `sessionStorage` |
 | `scrollElement`       | `HTMLElement \| null`                                 | No       | External scroll container for virtualization                        |
 | `data-test`           | `string`                                              | No       | Custom data-test attribute for the table root element (default: `table-v2`) |
 
@@ -137,7 +137,7 @@ Standalone collapsible group header row for grouped tables. Renders the group na
 
 ### `useColumnState(key, columns)`
 
-Manages column visibility, order, and sort state with optional localStorage persistence.
+With a key, `useColumnState` saves column visibility and order in `localStorage` and the sort selection in `sessionStorage`. Without a key, state resets when the component unmounts.
 
 ```tsx
 import { useColumnState } from '~/shared/components/TableV2';
@@ -341,9 +341,12 @@ Columns with `width` are excluded from the flex calculation and rendered at the 
 
 ## Column State & Persistence
 
-### Internal State (with localStorage)
+### Internal State (localStorage + sessionStorage)
 
-Pass a `columnStateKey` to persist column visibility, order, and sort:
+Pass a stable `columnStateKey` to save two preferences under the same key in separate stores.
+
+- **Layout** (column visibility and order) persists across browser sessions in `localStorage`.
+- **Sort** (column and direction) survives reloads in the same tab via `sessionStorage` and resets when the tab session ends.
 
 ```tsx
 <Table
